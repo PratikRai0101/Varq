@@ -79,6 +79,10 @@ enum VarqLayout {
 enum VarqMotion {
     /// Hover lifts, selection and other small direct responses.
     static let direct = Animation.spring(response: 0.2, dampingFraction: 0.86)
+    /// A cover coming off the shelf.
+    static let lift = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.14)
+    /// Time for the shelf to be laid out before a cover returns to it.
+    static let shelfSettleMilliseconds = 40
     /// A cover growing into its page and back.
     static let open = Animation.spring(response: 0.42, dampingFraction: 0.86)
     static let reducedMotionOpen = Animation.easeInOut(duration: 0.18)

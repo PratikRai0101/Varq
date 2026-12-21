@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -5,7 +6,10 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @Environment(\.varqPalette) private var palette
     @State private var window: LibraryWindowViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDropTargeted = false
+    @State private var zoom = CoverZoom()
+    @State private var size = CGSize.zero
 
     init(makeWindow: () -> LibraryWindowViewModel) {
         _window = State(initialValue: makeWindow())
@@ -18,14 +22,28 @@ struct LibraryView: View {
                     LibraryRail()
                     LibraryMainView(isDropTargeted: isDropTargeted)
                 }
+                .opacity(1 - (1 - CoverZoomLayout.shelfOpacity) * zoom.lift)
                 .disabled(window.openBook != nil)
                 .accessibilityHidden(window.openBook != nil)
+                CoverZoomView(zoom: zoom)
                 if let open = window.openBook {
                     BookView(open: open, fileURL: window.url(for: open.book), keyCache: window.privateShelf.keyCache, close: window.closeBook)
                         .id(open.id)
+                        .coverZoomReader(zoom, id: open.id)
                 }
             } else {
                 LibraryRecoveryView()
+            }
+        }
+        .coordinateSpace(.named(CoverZoom.space))
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .onChange(of: window.openBook) { closed, opened in
+            if let opened {
+                zoom.open(opened, in: size, reduceMotion: reduceMotion)
+            } else if let book = closed?.book, book.modelContext != nil, !book.isPrivate || window.privateShelf.isUnlocked {
+                zoom.close(book, in: size, reduceMotion: reduceMotion)
+            } else {
+                zoom.cancel()
             }
         }
         .ignoresSafeArea(edges: .top)
@@ -44,6 +62,7 @@ struct LibraryView: View {
         .modifier(LibrarySheets(window: window))
         .modifier(LibraryAlerts(window: window))
         .environment(window)
+        .environment(zoom)
         .focusedSceneValue(\.libraryWindow, window)
     }
 }

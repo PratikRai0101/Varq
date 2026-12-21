@@ -7,6 +7,7 @@ struct ReaderView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.varqDarkTheme) private var darkTheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isReaderSettled) private var isSettled
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @State private var model: ReaderViewModel
     @State private var screen: ReaderScreen
@@ -73,6 +74,7 @@ struct ReaderView: View {
             try? await Task.sleep(for: .milliseconds(VarqMotion.openingDelayMilliseconds))
             isOpeningShown = true
         }
+        .onChange(of: isSettled, initial: true) { model.isSavingHeld = !isSettled }
         .onChange(of: colorScheme) { followAppearance() }
         .onChange(of: darkTheme) { followAppearance() }
         .onChange(of: model.readingAidInProgress) { _, kind in if kind != nil { screen.showAssistant() } }
@@ -127,13 +129,14 @@ struct ReaderView: View {
 
 private struct ReaderGround: View {
     @Environment(\.varqPalette) private var palette
-    var body: some View { palette.land }
+    var body: some View { palette.land.preference(key: ReaderGroundKey.self, value: palette.land) }
 }
 
 /// The bar, the panels and the page between them.
 private struct ReaderDesk: View {
     @Environment(\.varqPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isReaderSettled) private var isSettled
     let model: ReaderViewModel
     let screen: ReaderScreen
     let isBarShown: Bool
@@ -145,6 +148,7 @@ private struct ReaderDesk: View {
                 .background(barGround)
                 .opacity(isBarShown ? 1 : 0)
                 .animation(reduceMotion ? nil : VarqMotion.chromeFade, value: isBarShown)
+                .opacity(isSettled ? 1 : 0)
             HStack(spacing: 0) {
                 if screen.isSidebarShown, !model.supportsComicControls { ReaderSidebar(model: model, screen: screen) }
                 page.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -193,10 +197,12 @@ private struct ReaderDesk: View {
                 ReaderRunningHead(model: model)
                     .padding(.horizontal, inset)
                     .padding(.bottom, VarqReaderLayout.runningHeadGap)
+                    .opacity(isSettled ? 1 : 0)
                 canvas
                 ReaderFooter(model: model)
                     .padding(.horizontal, inset)
                     .padding(.top, VarqReaderLayout.footerGap)
+                    .opacity(isSettled ? 1 : 0)
             }
             .padding(.top, VarqReaderLayout.pageTopPadding)
             .padding(.bottom, VarqReaderLayout.pageBottomPadding)

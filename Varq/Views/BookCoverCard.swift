@@ -67,6 +67,7 @@ struct BookCoverCard: View {
 
     private var cover: some View {
         BookCoverImage(book: book, width: width)
+            .coverZoomSource(book)
             .opacity(isMissing ? VarqLibraryLayout.missingCoverOpacity : 1)
             .saturation(isMissing ? 0 : 1)
             .overlay {

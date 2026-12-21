@@ -28,6 +28,7 @@ struct LibraryHero: View {
             )
             .padding(.trailing, VarqLibraryLayout.heroSunTrailing * scale)
             BookCoverImage(book: book, width: coverWidth)
+                .coverZoomSource(book)
                 .padding(.trailing, VarqLibraryLayout.heroCoverTrailing * scale)
                 .onTapGesture { window.open(book) }
         }
@@ -137,7 +138,7 @@ struct LibraryContinueStrip: View {
     var body: some View {
         let status = BookStatus(book: book)
         HStack(spacing: VarqSpacing.cozy) {
-            BookCoverImage(book: book, width: VarqLibraryLayout.stripCoverWidth)
+            BookCoverImage(book: book, width: VarqLibraryLayout.stripCoverWidth).coverZoomSource(book)
             Text(verbatim: book.title).font(VarqTypography.stripTitle)
             Text([status.chapterText, status.detailText].compactMap { $0 }.joined(separator: " · "))
                 .font(VarqTypography.control)

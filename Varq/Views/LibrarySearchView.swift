@@ -99,7 +99,7 @@ private struct SearchRow: View {
         let status = BookStatus(book: book)
         Button { window.open(book) } label: {
             HStack(spacing: VarqSpacing.regular) {
-                BookCoverImage(book: book, width: VarqLibraryLayout.searchCoverWidth)
+                BookCoverImage(book: book, width: VarqLibraryLayout.searchCoverWidth).coverZoomSource(book)
                 VStack(alignment: .leading, spacing: VarqSpacing.tight) {
                     marked(book.title).font(VarqTypography.searchTitle)
                     marked(book.hasUnknownAuthor ? "Unknown author" : book.author)
