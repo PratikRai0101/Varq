@@ -130,6 +130,27 @@ struct ReaderViewModelTests {
         #expect(book.readingProgress?.percentComplete == 0.4)
     }
 
+    @Test func remembersThePageAndChapterForTheLibrary() async throws {
+        let container = try ModelContainer(for: Book.self, ReadingProgress.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        let book = Book(title: "Book", author: "A", libraryRelativePath: "book.epub", contentHash: "h", format: .epub)
+        context.insert(book)
+        let renderer = FakeBookRenderer(
+            locator: try BookLocator(format: .epub, spineIndex: 0, resourceHref: "chapter.xhtml", progression: 0.25)
+        )
+        let viewModel = ReaderViewModel(book: book, bookURL: URL(fileURLWithPath: "/tmp/book.epub"), renderer: renderer)
+        viewModel.configurePersistence(using: context)
+
+        await viewModel.open()
+
+        #expect(viewModel.currentChapterTitle == "Chapter 1")
+        #expect(viewModel.timeLeftLabel == nil)
+        let progress = try #require(book.readingProgress)
+        #expect(progress.currentPage == 5)
+        #expect(progress.pageCount == 20)
+        #expect(progress.chapterTitle == "Chapter 1")
+    }
+
     @Test func persistsTheLocatorAfterNavigation() async throws {
         let initialLocator = try epubLocator(progression: 0)
         let advancedLocator = try epubLocator(progression: 0.5)
@@ -808,6 +829,7 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
 
     private(set) var currentLocator: BookLocator?
     var readingProgressFraction: Double { reportedProgressFraction ?? currentLocator?.progression ?? 0 }
+    var pagePosition: ReaderPagePosition? { currentLocator == nil ? nil : ReaderPagePosition(firstPage: 5, pageCount: 20) }
     private(set) var openedLocator: BookLocator?
     private(set) var updatedAppearance: ReadingAppearance?
     private(set) var viewportUpdateCount = 0
@@ -853,7 +875,7 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
 
     func tableOfContents() async throws -> [ReaderTableOfContentsEntry] {
         let locator = currentLocator ?? initialLocator
-        return [ReaderTableOfContentsEntry(id: 0, title: "Chapter 1", locator: locator)]
+        return [ReaderTableOfContentsEntry(id: 0, title: "Chapter 1", locator: locator, page: 1)]
     }
 
     func setAnnotationActionHandler(_ handler: @escaping (ReaderAnnotationAction) -> Void) {

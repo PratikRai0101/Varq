@@ -28,11 +28,12 @@ final class ReaderViewModel {
     private let aiAssistantService: AIAssistantService
     private let visiblePageOCRService: VisiblePageOCRService
     private let readingSessionService = ReadingSessionService()
-    private let readingEstimateService = ReadingEstimateService()
     private let readingGoalService = ReadingGoalService()
     private let intelligenceConsentService: ReadingIntelligenceConsentService
     private var pendingReadingAidKind: ReadingAidKind?
     private var modelContext: ModelContext?
+    private var pace = ReadingPace()
+    private var pageShownAt = Date.now
 
     private(set) var openState = ReaderOpenState.opening
     private(set) var currentLocator: BookLocator?
@@ -52,11 +53,17 @@ final class ReaderViewModel {
     var supportsTextHighlights: Bool { renderer is any TextSelectionProviding }
     var supportsVisiblePageExplanation: Bool { renderer is any VisiblePageProviding }
     var readingSessionLabel: String { readingSessionService.formattedElapsed() }
-    var estimatedTimeRemainingLabel: String? {
-        readingEstimateService.formattedRemainingTime(
-            totalReadingSeconds: readingSessionService.elapsedSeconds,
-            progressFraction: renderer.readingProgressFraction
-        )
+    private(set) var pagePosition: ReaderPagePosition?
+    private(set) var progress = 0.0
+    var bookTitle: String { book.title }
+    /// The contents entry the current page belongs to.
+    var currentChapterTitle: String? { currentContentsEntry?.title }
+    var timeLeftLabel: String? {
+        pace.timeLeft(at: progress).map { ReadingDurationText.estimate(for: $0) + " left" }
+    }
+    var currentContentsEntry: ReaderTableOfContentsEntry? {
+        guard let page = pagePosition?.lastPage else { return nil }
+        return tableOfContents.last { ($0.page ?? .max) <= page && $0.locator.spineIndex <= (currentLocator?.spineIndex ?? 0) }
     }
     var readingGoalProgress: ReadingGoalProgress { readingGoalService.progress() }
 
@@ -140,12 +147,17 @@ final class ReaderViewModel {
             try await renderer.open(bookURL: readerURL, at: initialLocator)
             try await renderer.updateReadingAppearance(readingAppearance)
             currentLocator = renderer.currentLocator
+            if let saved = book.readingProgress {
+                pace = ReadingPace(secondsRead: saved.secondsRead ?? 0, progressRead: saved.progressRead ?? 0)
+            }
+            pageShownAt = .now
             readingSessionService.begin()
             persistCurrentLocator()
             await renderer.renderHighlights(book.highlights)
             await renderer.renderNotes(book.notes)
             errorMessage = nil
             openState = .open
+            await loadTableOfContents()
         } catch PrivateBookKeyStoreError.authenticationCancelled {
             openState = .cancelled
         } catch {
@@ -160,6 +172,7 @@ final class ReaderViewModel {
         }
         do {
             tableOfContents = try await contentsProvider.tableOfContents()
+            if openState == .open { persistCurrentLocator() }
         } catch {
             errorMessage = "Varq could not load this book’s contents."
         }
@@ -177,7 +190,13 @@ final class ReaderViewModel {
     }
 
     func goForward() async -> Bool {
-        await navigate { try await renderer.goForward() }
+        let start = renderer.readingProgressFraction
+        let secondsOnPage = Date.now.timeIntervalSince(pageShownAt)
+        return await navigate {
+            guard try await renderer.goForward() else { return false }
+            pace.turnedPage(after: secondsOnPage, progress: renderer.readingProgressFraction - start)
+            return true
+        }
     }
 
     func goBackward() async -> Bool {
@@ -611,6 +630,7 @@ final class ReaderViewModel {
             let didNavigate = try await operation()
             currentLocator = renderer.currentLocator
             if didNavigate {
+                pageShownAt = .now
                 persistCurrentLocator()
                 await renderer.renderNotes(book.notes)
             }
@@ -760,26 +780,29 @@ final class ReaderViewModel {
     }
 
     private func persistCurrentLocator() {
+        pagePosition = renderer.pagePosition
+        progress = max(0, min(1, renderer.readingProgressFraction))
         guard let currentLocator, let modelContext else {
             return
         }
 
         do {
             let locatorData = try JSONEncoder().encode(currentLocator)
-            let percentComplete = max(0, min(1, renderer.readingProgressFraction))
-            if let readingProgress = book.readingProgress {
-                readingProgress.locatorData = locatorData
-                readingProgress.lastReadDate = .now
-                readingProgress.percentComplete = percentComplete
+            let readingProgress: ReadingProgress
+            if let saved = book.readingProgress {
+                readingProgress = saved
             } else {
-                let readingProgress = ReadingProgress(
-                    locatorData: locatorData,
-                    lastReadDate: .now,
-                    percentComplete: percentComplete,
-                    book: book
-                )
+                readingProgress = ReadingProgress(locatorData: locatorData, book: book)
                 modelContext.insert(readingProgress)
             }
+            readingProgress.locatorData = locatorData
+            readingProgress.lastReadDate = .now
+            readingProgress.percentComplete = progress
+            readingProgress.currentPage = pagePosition?.firstPage
+            readingProgress.pageCount = pagePosition?.pageCount
+            if let currentChapterTitle { readingProgress.chapterTitle = currentChapterTitle }
+            readingProgress.secondsRead = pace.secondsRead
+            readingProgress.progressRead = pace.progressRead
             try modelContext.save()
         } catch {
             errorMessage = error.localizedDescription

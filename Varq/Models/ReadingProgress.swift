@@ -7,6 +7,13 @@ final class ReadingProgress {
     var locatorData: Data
     var lastReadDate: Date
     var percentComplete: Double
+    /// Where the reader was, in the words the library uses. Nil until the book is opened again.
+    var currentPage: Int?
+    var pageCount: Int?
+    var chapterTitle: String?
+    /// Time spent turning pages forward and how much of the book that covered.
+    var secondsRead: Double?
+    var progressRead: Double?
     var book: Book?
 
     init(

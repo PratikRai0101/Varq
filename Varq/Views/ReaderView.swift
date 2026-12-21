@@ -94,7 +94,7 @@ struct ReaderView: View {
                     Text(viewModel.readingSessionLabel)
                         .font(VarqTypography.ui(.caption))
                 }
-                .help(viewModel.estimatedTimeRemainingLabel ?? "Reading session time")
+                .help(viewModel.timeLeftLabel ?? "Reading session time")
             }
 
             ToolbarItem {
