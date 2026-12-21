@@ -41,6 +41,23 @@ struct VarqPaletteTests {
         #expect(ReaderPalette.palette(for: .dark, nightStyle: .black).page.css == "#000000")
     }
 
+    @Test func readerControlsStayReadable() throws {
+        var palettes = [VarqPalette.comic(.indigo), .comic(.black), .comic(.monochrome)]
+        for tone in ReaderPageTone.allCases {
+            for style in [VarqDarkTheme.indigo, .black, .monochrome] {
+                palettes.append(.reader(.palette(for: tone, nightStyle: style)))
+            }
+        }
+        for palette in palettes {
+            for ground in [palette.sky, palette.land, palette.raised] {
+                #expect(try contrast(palette.inkSecondary, ground) >= 4.5)
+                #expect(try contrast(palette.inkTertiary, ground) >= 4.5)
+            }
+            #expect(try contrast(palette.danger, palette.raised) >= 4.5)
+            #expect(try contrast(palette.onSun, palette.sun) >= 4.5)
+        }
+    }
+
     @Test func highlightedTextStaysReadableOnEveryPage() throws {
         for tone in ReaderPageTone.allCases {
             for style in [VarqDarkTheme.indigo, .black, .monochrome] {

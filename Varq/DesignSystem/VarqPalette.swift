@@ -106,6 +106,34 @@ struct VarqPalette: Equatable, Sendable {
     }
 }
 
+extension VarqPalette {
+    /// The page's own colours, so the reader's bar, panels and sheets match the paper.
+    static func reader(_ page: ReaderPalette, increasedContrast: Bool = false) -> VarqPalette {
+        VarqPalette(
+            sky: page.page.hex, rail: page.raised.hex, land: page.page.hex, raised: page.raised.hex,
+            ink: page.ink.hex, inkSecondary: page.inkSecondary.hex, inkTertiary: page.inkSecondary.hex,
+            sun: page.sun.hex, onSun: page.onSun.hex, accentInk: page.ink.hex, danger: page.isDark ? 0xF2A493 : 0xA8321F,
+            rule: page.rule.opacity, selection: page.rule.opacity, field: page.rule.opacity,
+            increasedContrast: increasedContrast
+        )
+    }
+
+    /// Comics sit on a dark stage in both appearances, so the art is the brightest thing in the window.
+    static func comic(_ style: VarqDarkTheme, increasedContrast: Bool = false) -> VarqPalette {
+        switch style {
+        case .indigo:
+            VarqPalette(
+                sky: 0x2F3F7E, rail: 0x2A3466, land: 0x141936, raised: 0x2A3466,
+                ink: 0xF6F1E7, inkSecondary: 0xD3D7EA, inkTertiary: 0xB3B9D9,
+                sun: 0xF4BE4F, onSun: 0x1D2552, accentInk: 0xF4BE4F, danger: 0xF2A493,
+                rule: 0.16, selection: 0.14, field: 0.10, increasedContrast: increasedContrast
+            )
+        case .black, .monochrome:
+            night(style, increasedContrast: increasedContrast)
+        }
+    }
+}
+
 private struct VarqPaletteKey: EnvironmentKey {
     static let defaultValue = VarqPalette.day()
 }

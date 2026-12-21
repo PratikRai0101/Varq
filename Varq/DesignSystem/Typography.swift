@@ -123,9 +123,16 @@ enum VarqTypography {
     static let searchTitle = Font.system(size: 19, weight: .regular, design: .serif)
     static let stripTitle = Font.system(size: 16, weight: .regular, design: .serif)
     static let bookTitle = Font.system(size: 15, weight: .regular, design: .serif)
+    static let quote = Font.system(size: 16, weight: .regular, design: .serif)
+    static let toneSample = Font.system(size: 15, weight: .medium, design: .serif)
+    static let sizeSmall = Font.system(size: 13, weight: .regular, design: .serif)
+    static let sizeLarge = Font.system(size: 20, weight: .regular, design: .serif)
     static let sourceQuote = Font.system(size: 14, weight: .regular, design: .serif)
 
     // SF Pro: everything you operate.
+    static let reviewNote = Font.system(size: 17)
+    static let stateSymbol = Font.system(size: 34)
+    static let path = Font.system(size: 12, design: .monospaced)
     static let lead = Font.system(size: 15)
     static let leadStrong = Font.system(size: 15, weight: .semibold)
     static let leadMedium = Font.system(size: 15, weight: .medium)
@@ -145,6 +152,12 @@ enum VarqTypography {
     static let emptyTitleTracking: CGFloat = -2
     static let titleTracking: CGFloat = -0.4
     static let formatTracking: CGFloat = 0.6
+    static let furnitureTracking: CGFloat = 0.2
+    static let quoteTracking: CGFloat = -0.5
+    /// Extra leading for running text in SF Pro and for quotes in New York.
+    static let bodyLineSpacing: CGFloat = 5
+    static let quoteLineSpacing: CGFloat = 3
+    static let reviewLineSpacing: CGFloat = 8
 
     static let readingFontName = "Georgia"
     static let defaultReadingSize: CGFloat = 17

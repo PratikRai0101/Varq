@@ -92,6 +92,10 @@ The page tone is separate from the library's appearance, so a sepia page can be 
 
 Night follows the dark style in Settings, so Black gives a true black page. The reader takes the whole window and the page tone runs edge to edge; panels use the tone's raised color.
 
+Inside the reader the shared controls take their colors from the page (`VarqPalette.reader(_:)`), so a bar, sheet or button never brings the library's blue onto a sepia page. Comics use `VarqPalette.comic(_:)`, a dark stage in both appearances. PDFs keep their own white pages: only `ReaderPalette.surround` around them follows the system appearance.
+
+Highlights are `HighlightColorTag.ink(onDarkPage:)`: a translucent fill that keeps the text on it above 4.5:1, plus a line under yellow on dark pages. A note is an ink circle with its number.
+
 ## Reference mockup
 
 The Blue hour screens (library, reader, comics, PDF, settings and edge states, in day and night) are the target look. Compare new screens with them before calling them done.
