@@ -101,8 +101,10 @@ See `docs/adr/0006-encrypt-private-books-before-marking-them-private.md`: protec
 
 ## Export pipeline
 
-- `ExportService` converts `Highlight`, `ReadingNote`, and associated `Book` metadata into: (a) a Markdown file with YAML frontmatter (Obsidian-compatible), (b) a flat JSON structure, on demand
-- Keep the Markdown template itself as a separate, easily-editable string template — this will likely need iteration based on real Obsidian/Notion user feedback post-launch
+- `HighlightMarkdown` turns a book's highlights and notes into Markdown: each quote with its color tag, and its note directly beneath it.
+- `ObsidianVaultExportService` writes book, author and collection pages into its own folder inside the folder the user chose. Exporting one book keeps the books exported earlier on the author and collection pages.
+- `ObsidianVaultExportViewModel` holds the choices in the export sheet: one book or all of them. Private books are never exported.
+- `ExportService` also produces Notion-ready Markdown and JSON, with tests. No screen offers them yet.
 
 ## Testing strategy
 

@@ -58,6 +58,8 @@ Measurements live in `VarqSpacing`, `VarqRadius`, `VarqStroke`, `VarqControlSize
 - `VarqBarButtonStyle` — toolbar buttons, 30 pt high.
 - `VarqSheetButtonStyle` — secondary, primary and destructive buttons on sheets. A destructive action that isn't the sheet's purpose sits alone at the left as danger-colored text.
 - `VarqSegmentedPicker`, `varqField()`, `varqFocusRing(_:)`, `varqSheet(width:)`.
+- `VarqRadioButton` — a choice where each option needs a line of explanation, as in the export sheet.
+- Popovers, sheets and menus from a book look the same in the library and in a book's own window; both use `LibrarySheets`.
 
 ## Iconography and motifs
 
@@ -71,7 +73,7 @@ Measurements live in `VarqSpacing`, `VarqRadius`, `VarqStroke`, `VarqControlSize
 - A page turn wipes the old page away over the next one in 420 ms. Only a narrow shadow (`VarqLayout.pageTurnEdgeWidth`, 90 pt, umber `varqTurnShadowDeep` to terracotta `varqTurnShadowSoft`) travels with the edge, and it is clipped to the page: it never tints the whole page or falls on a sidebar.
 - Prefer spring animations (`'.spring(response:dampingFraction:)'`) over linear/ease-in-out for anything the user directly triggers (swipes, taps) — this is what makes SwiftUI feel "fluid" versus a web-wrapper.
 - Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow.
-
+- Opening a book lifts its cover 140 ms, then grows it into the page (`VarqMotion.open`); closing returns it to the shelf. The page's ground fills in behind it, and the shelf keeps its order until the cover has landed. With Reduce Motion both are a 180 ms cross-fade.
 - Hover lifts a cover 4 pt; other direct responses use `VarqMotion.direct`. All of them are instant with Reduce Motion.
 
 ## Settings / preferences
