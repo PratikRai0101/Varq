@@ -1,0 +1,56 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Varq
+
+@MainActor
+struct VarqPaletteTests {
+    private static let palettes: [(String, VarqPalette)] = [
+        ("day", .day()), ("blue hour", .night(.indigo)), ("black", .night(.black)), ("monochrome", .night(.monochrome)),
+    ]
+
+    @Test func textMeetsReadableContrastOnEveryGround() throws {
+        for (name, palette) in Self.palettes {
+            for ground in [palette.sky, palette.rail, palette.land, palette.raised] {
+                for ink in [palette.ink, palette.inkSecondary, palette.inkTertiary] {
+                    #expect(try contrast(ink, ground) >= 4.5, "\(name)")
+                }
+            }
+            #expect(try contrast(palette.accentInk, palette.land) >= 4.5, "\(name) accent text")
+            #expect(try contrast(palette.danger, palette.land) >= 4.5, "\(name) danger text")
+            #expect(try contrast(palette.onSun, palette.sun) >= 4.5, "\(name) primary button")
+        }
+    }
+
+    @Test func increasedContrastStrengthensSecondaryText() throws {
+        let normal = VarqPalette.day()
+        let increased = VarqPalette.day(increasedContrast: true)
+        #expect(try contrast(increased.inkTertiary, increased.land) > contrast(normal.inkTertiary, normal.land))
+        #expect(increased.inkSecondary == increased.ink)
+    }
+
+    @Test func cssMatchesTheToken() {
+        #expect(VarqColor(0xF0E6D2).css == "#F0E6D2")
+        #expect(VarqColor(0x2E2717, opacity: 0.16).css == "rgba(46, 39, 23, 0.16)")
+    }
+
+    @Test func appearanceChoosesTheDarkStyle() {
+        #expect(AppAppearance.system.darkStyle == .indigo)
+        #expect(AppAppearance.black.darkStyle == .black)
+        #expect(AppAppearance.monochrome.darkStyle == .monochrome)
+    }
+
+    private func contrast(_ first: Color, _ second: Color) throws -> Double {
+        let a = try luminance(first), b = try luminance(second)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    private func luminance(_ color: Color) throws -> Double {
+        let rgb = try #require(NSColor(color).usingColorSpace(.sRGB))
+        let channels = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map { value -> Double in
+            let value = Double(value)
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    }
+}

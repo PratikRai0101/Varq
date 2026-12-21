@@ -1,9 +1,28 @@
 import SwiftUI
 
 enum VarqSpacing {
+    static let hairline: CGFloat = 1
+    static let micro: CGFloat = 2
+    static let tight: CGFloat = 4
+    static let snug: CGFloat = 6
     static let compact: CGFloat = 8
+    static let small: CGFloat = 10
+    static let cozy: CGFloat = 12
+    static let medium: CGFloat = 14
     static let regular: CGFloat = 16
+    static let roomy: CGFloat = 20
     static let large: CGFloat = 24
+    static let extraLarge: CGFloat = 32
+    /// The library's left and right inset, shared by the bar, the sky and the shelf.
+    static let pageInset: CGFloat = 48
+}
+
+enum VarqRadius {
+    static let cover: CGFloat = 3
+    static let small: CGFloat = 6
+    static let control: CGFloat = 8
+    static let panel: CGFloat = 12
+    static let dropZone: CGFloat = 16
 }
 
 enum VarqLayout {
@@ -38,6 +57,13 @@ enum VarqLayout {
 }
 
 enum VarqMotion {
+    /// Hover lifts, selection and other small direct responses.
+    static let direct = Animation.spring(response: 0.2, dampingFraction: 0.86)
+    /// A cover growing into its page and back.
+    static let open = Animation.spring(response: 0.42, dampingFraction: 0.86)
+    static let reducedMotionOpen = Animation.easeInOut(duration: 0.18)
+    static let settle = Animation.easeOut(duration: 0.12)
+    static let chromeFade = Animation.easeInOut(duration: 0.24)
     static let pageTurnDuration = 0.42
     static let reducedMotionPageTurnDuration = 0.12
     static let readerViewportReflowDebounceMilliseconds = 100
@@ -56,6 +82,42 @@ enum VarqOpacity {
 }
 
 enum VarqTypography {
+    // New York: titles, authors and anything quoted from a book.
+    static let wordmark = Font.system(size: 30, weight: .medium, design: .serif).italic()
+    static let heroTitle = Font.system(size: 92, weight: .regular, design: .serif)
+    static let emptyTitle = Font.system(size: 76, weight: .regular, design: .serif)
+    static let stateTitle = Font.system(size: 40, weight: .regular, design: .serif)
+    static let reviewQuote = Font.system(size: 38, weight: .regular, design: .serif)
+    static let noticeTitle = Font.system(size: 32, weight: .regular, design: .serif)
+    static let dropTitle = Font.system(size: 26, weight: .regular, design: .serif)
+    static let statValue = Font.system(size: 26, weight: .regular, design: .serif)
+    static let sectionTitle = Font.system(size: 24, weight: .regular, design: .serif)
+    static let sheetTitle = Font.system(size: 20, weight: .regular, design: .serif)
+    static let heroAuthor = Font.system(size: 20, weight: .regular, design: .serif).italic()
+    static let typesetTitle = Font.system(size: 17, weight: .medium, design: .serif)
+    static let bookTitle = Font.system(size: 15, weight: .regular, design: .serif)
+    static let sourceQuote = Font.system(size: 14, weight: .regular, design: .serif)
+
+    // SF Pro: everything you operate.
+    static let lead = Font.system(size: 15)
+    static let leadStrong = Font.system(size: 15, weight: .semibold)
+    static let leadMedium = Font.system(size: 15, weight: .medium)
+    static let row = Font.system(size: 14)
+    static let rowStrong = Font.system(size: 14, weight: .semibold)
+    static let control = Font.system(size: 13)
+    static let controlMedium = Font.system(size: 13, weight: .medium)
+    static let controlStrong = Font.system(size: 13, weight: .semibold)
+    static let caption = Font.system(size: 12)
+    static let captionMedium = Font.system(size: 12, weight: .medium)
+    static let captionStrong = Font.system(size: 12, weight: .semibold)
+    static let micro = Font.system(size: 11)
+    static let microStrong = Font.system(size: 11, weight: .semibold)
+
+    static let heroTracking: CGFloat = -2.6
+    static let emptyTitleTracking: CGFloat = -2
+    static let titleTracking: CGFloat = -0.4
+    static let formatTracking: CGFloat = 0.6
+
     static let readingFontName = "Georgia"
     static let defaultReadingSize: CGFloat = 17
 

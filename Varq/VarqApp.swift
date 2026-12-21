@@ -11,7 +11,6 @@ import SwiftData
 @main
 struct VarqApp: App {
     @NSApplicationDelegateAdaptor(VarqAppDelegate.self) var appDelegate
-    @AppStorage(AppSettingsKey.appearance) private var appearanceRawValue = AppAppearance.system.rawValue
 
     let importViewModel: ImportViewModel
     let privateBookViewModel: PrivateBookViewModel
@@ -66,19 +65,8 @@ struct VarqApp: App {
                 privateBookViewModel: privateBookViewModel,
                 managedLibraryDirectory: managedLibraryDirectory
             )
-            .environment(\.varqDarkTheme, darkTheme)
+            .varqPalette()
         }
         .modelContainer(sharedModelContainer)
-    }
-
-    private var darkTheme: VarqDarkTheme {
-        switch AppAppearance(rawValue: appearanceRawValue) ?? .system {
-        case .black:
-            .black
-        case .monochrome:
-            .monochrome
-        case .system, .light, .indigo:
-            .indigo
-        }
     }
 }

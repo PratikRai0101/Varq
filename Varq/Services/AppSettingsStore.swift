@@ -31,9 +31,18 @@ enum AppAppearance: String, CaseIterable, Sendable {
         switch self {
         case .system: "System"
         case .light: "Light"
-        case .indigo: "Indigo"
-        case .black: "Black with accents"
+        case .indigo: "Blue hour"
+        case .black: "Black"
         case .monochrome: "Monochrome"
+        }
+    }
+
+    /// The look of dark mode under this appearance. System and Light fall back to Blue hour.
+    var darkStyle: VarqDarkTheme {
+        switch self {
+        case .black: .black
+        case .monochrome: .monochrome
+        case .system, .light, .indigo: .indigo
         }
     }
 }
