@@ -21,6 +21,7 @@ enum VarqRadius {
     static let cover: CGFloat = 3
     static let small: CGFloat = 6
     static let control: CGFloat = 8
+    static let search: CGFloat = 10
     static let panel: CGFloat = 12
     static let dropZone: CGFloat = 16
 }
@@ -29,6 +30,9 @@ enum VarqStroke {
     static let focus: CGFloat = 2
     static let strongFocus: CGFloat = 3
     static let focusGap: CGFloat = 2
+    static let weekTrack: CGFloat = 1.5
+    static let weekDash: CGFloat = 2
+    static let weekGap: CGFloat = 5
 }
 
 enum VarqControlSize {
@@ -81,11 +85,16 @@ enum VarqMotion {
     static let reducedMotionPageTurnDuration = 0.12
     /// How long a finished import list stays up when every file was added.
     static let importListLinger = 1.6
+    static let focusDelayMilliseconds = 60
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 
 enum VarqOpacity {
     static let segmentShadow = 0.35
+    static let weekArcTrack = 0.5
+    static let typesetAuthor = 0.85
+    static let typesetFormat = 0.8
+    static let horizon = 0.5
     static let settingsTabBorder = 0.35
     static let settingsSecondaryText = 0.72
     static let settingsDividerLight = 0.24
@@ -100,7 +109,6 @@ enum VarqOpacity {
 enum VarqTypography {
     // New York: titles, authors and anything quoted from a book.
     static let wordmark = Font.system(size: 30, weight: .medium, design: .serif).italic()
-    static let heroTitle = Font.system(size: 92, weight: .regular, design: .serif)
     static let emptyTitle = Font.system(size: 76, weight: .regular, design: .serif)
     static let stateTitle = Font.system(size: 40, weight: .regular, design: .serif)
     static let reviewQuote = Font.system(size: 38, weight: .regular, design: .serif)
@@ -111,6 +119,8 @@ enum VarqTypography {
     static let sheetTitle = Font.system(size: 20, weight: .regular, design: .serif)
     static let heroAuthor = Font.system(size: 20, weight: .regular, design: .serif).italic()
     static let typesetTitle = Font.system(size: 17, weight: .medium, design: .serif)
+    static let searchTitle = Font.system(size: 19, weight: .regular, design: .serif)
+    static let stripTitle = Font.system(size: 16, weight: .regular, design: .serif)
     static let bookTitle = Font.system(size: 15, weight: .regular, design: .serif)
     static let sourceQuote = Font.system(size: 14, weight: .regular, design: .serif)
 
@@ -129,7 +139,8 @@ enum VarqTypography {
     static let micro = Font.system(size: 11)
     static let microStrong = Font.system(size: 11, weight: .semibold)
 
-    static let heroTracking: CGFloat = -2.6
+    /// New York's own leading is loose at display sizes.
+    static let heroLineTightening: CGFloat = 0.18
     static let emptyTitleTracking: CGFloat = -2
     static let titleTracking: CGFloat = -0.4
     static let formatTracking: CGFloat = 0.6

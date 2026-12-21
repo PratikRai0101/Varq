@@ -42,7 +42,7 @@ enum VarqLibraryLayout {
     static let heroCoverTrailing: CGFloat = 248
     static let heroArtReferenceWidth: CGFloat = 1032
     static let heroArtMinimumScale: CGFloat = 0.62
-    static let emptySkyHeight: CGFloat = 356
+    static let emptySkyHeight: CGFloat = 380
     static let emptySun: CGFloat = 300
     static let emptySunTrailing: CGFloat = 220
 
@@ -59,6 +59,8 @@ enum VarqLibraryLayout {
     static let hoverLift: CGFloat = 4
     static let missingCoverOpacity = 0.35
     static let progressTrackOpacity = 0.14
+    /// Typeset covers are laid out at this width and scaled to the size shown.
+    static let typesetReferenceWidth: CGFloat = 134
     static let typesetPadding = EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12)
     static let letterIndexWidth: CGFloat = 22
     static let letterMarker: CGFloat = 18

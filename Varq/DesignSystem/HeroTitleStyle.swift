@@ -1,0 +1,36 @@
+import AppKit
+import SwiftUI
+
+/// Title sizes for the sky, biggest first. A title takes the first one that fits its width and line count.
+struct HeroTitleStyle: Equatable {
+    let size: CGFloat
+    let tracking: CGFloat
+    let lineLimit: Int
+
+    static let steps = [
+        HeroTitleStyle(size: 92, tracking: -2.6, lineLimit: 1),
+        HeroTitleStyle(size: 76, tracking: -2, lineLimit: 2),
+        HeroTitleStyle(size: 56, tracking: -1.2, lineLimit: 2),
+        HeroTitleStyle(size: 44, tracking: -0.8, lineLimit: 3),
+    ]
+
+    var font: Font { .system(size: size, design: .serif) }
+
+    static func fitting(_ title: String, in width: CGFloat) -> HeroTitleStyle {
+        steps.first { $0.fits(title, in: width) } ?? steps[steps.count - 1]
+    }
+
+    private func fits(_ title: String, in width: CGFloat) -> Bool {
+        let base = NSFont.systemFont(ofSize: size)
+        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .kern: tracking]
+        // A word wider than the column would be broken in the middle.
+        let widestWord = title.split(separator: " ").map { NSAttributedString(string: String($0), attributes: attributes).size().width }.max() ?? 0
+        guard widestWord <= width else { return false }
+        let line = NSAttributedString(string: "X", attributes: attributes).size().height
+        let bounds = NSAttributedString(string: title, attributes: attributes).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        return bounds.height <= line * (CGFloat(lineLimit) + 0.5)
+    }
+}
