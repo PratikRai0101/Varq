@@ -61,7 +61,7 @@ Measurements live in `VarqSpacing`, `VarqRadius`, `VarqStroke`, `VarqControlSize
 
 ## Iconography and motifs
 
-- App mark: a minimal geometric compass/star shape (see mockup reference) in `varqTerracotta` or `varqSaffron` on `varqIndigo` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.
+- App mark: a minimal geometric compass/star shape (see mockup reference) in terracotta `#B5502A` or saffron `#E6AA5A` on indigo `#241F3D` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.
 - Dividers are 1 pt `rule`. The horizon under the sky is the only decorative line in the library.
 - Do not use literal cultural iconography (flags, deities, literal lotus flowers, generic "ethnic pattern" borders). The Indian-ness of this design should live in color, warmth, and restraint — not in decorative motifs that read as costume.
 - System SF Symbols are fine for standard UI actions (search, settings, bookmark) — tint them with `ink` tokens rather than the system accent.

@@ -25,7 +25,6 @@ enum VarqLibraryLayout {
     static let barControlHeight: CGFloat = 30
     static let searchWidth: CGFloat = 270
     static let searchMinimumWidth: CGFloat = 150
-    static let clearButton: CGFloat = 16
 
     // Sky
     static let heroHeight: CGFloat = 386
