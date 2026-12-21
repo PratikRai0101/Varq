@@ -25,7 +25,7 @@ struct VarqApp: App {
             ReadingNote.self,
             BookCollection.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: AppEnvironment.isRunningTests)
+        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: AppEnvironment.isTemporary)
 
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
@@ -52,7 +52,11 @@ struct VarqApp: App {
         recoveryViewModel.setImportActivityCheck { [weak importingViewModel] in
             importingViewModel?.isImporting == true
         }
-
+        #if DEBUG
+        if AppEnvironment.usesSampleLibrary {
+            SampleLibrary.fill(sharedModelContainer.mainContext, libraryDirectory: managedLibraryDirectory)
+        }
+        #endif
     }
 
     var body: some Scene {

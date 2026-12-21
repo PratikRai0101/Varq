@@ -8,18 +8,30 @@ nonisolated enum AppEnvironment {
     static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         || ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil
 
+    /// Debug builds opened with `--sample-library` show made-up books, for trying out and photographing screens.
+    static let usesSampleLibrary: Bool = {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--sample-library")
+        #else
+        return false
+        #endif
+    }()
+
+    /// Nothing is kept, and the person's own library is never opened.
+    static let isTemporary = isRunningTests || usesSampleLibrary
+
     static let applicationSupportDirectory: URL? = {
-        guard isRunningTests else {
+        guard isTemporary else {
             return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         }
         return FileManager.default.temporaryDirectory
-            .appendingPathComponent("VarqTestHost-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            .appendingPathComponent("VarqTemporary-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
     }()
 
     // UserDefaults is documented as thread-safe but is not marked Sendable.
     nonisolated(unsafe) static let defaults: UserDefaults = {
-        guard isRunningTests else { return .standard }
-        let suiteName = "dev.pratikrai.Varq.TestHost"
+        guard isTemporary else { return .standard }
+        let suiteName = "dev.pratikrai.Varq.Temporary"
         guard let defaults = UserDefaults(suiteName: suiteName) else { return .standard }
         defaults.removePersistentDomain(forName: suiteName)
         return defaults
