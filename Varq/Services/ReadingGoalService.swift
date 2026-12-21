@@ -15,7 +15,7 @@ struct ReadingGoalService {
     private let goalKey = "readingGoalMinutes"
     private let historyKey = "readingGoalDailySeconds"
 
-    init(defaults: UserDefaults = .standard, calendar: Calendar = .current) {
+    init(defaults: UserDefaults = AppEnvironment.defaults, calendar: Calendar = .current) {
         self.defaults = defaults
         self.calendar = calendar
     }

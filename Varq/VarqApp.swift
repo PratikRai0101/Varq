@@ -25,7 +25,7 @@ struct VarqApp: App {
             ReadingNote.self,
             BookCollection.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: AppEnvironment.isRunningTests)
 
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
@@ -35,10 +35,7 @@ struct VarqApp: App {
     }()
 
     init() {
-        guard let applicationSupportDirectory = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first else {
+        guard let applicationSupportDirectory = AppEnvironment.applicationSupportDirectory else {
             fatalError("The app sandbox did not provide an Application Support directory.")
         }
 

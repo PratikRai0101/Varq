@@ -17,7 +17,7 @@ final class ObsidianVaultDestinationService: ObsidianVaultFolderSelecting, Obsid
     private let defaults: UserDefaults
     private let bookmarkKey = "obsidianVaultBookmark"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppEnvironment.defaults) {
         self.defaults = defaults
     }
 
