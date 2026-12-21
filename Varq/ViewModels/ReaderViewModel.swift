@@ -112,7 +112,7 @@ final class ReaderViewModel {
         self.book = book
         self.bookURL = bookURL
         self.renderer = renderer
-        self.readingAppearance = initialReadingAppearance
+        self.readingAppearance = Self.savedAppearance(for: book) ?? initialReadingAppearance
         self.privateBookSessionService = privateBookSessionService
         self.aiAssistantService = aiAssistantService
         self.visiblePageOCRService = visiblePageOCRService
@@ -242,12 +242,27 @@ final class ReaderViewModel {
         await updateReadingAppearance(appearance)
     }
 
-    func setLineHeight(_ lineHeight: Double) async {
-        guard ReadingAppearance.lineHeights.contains(lineHeight) else {
+    func setLineSpacing(_ lineSpacing: ReadingLineSpacing) async {
+        var appearance = readingAppearance
+        appearance.lineHeight = lineSpacing.lineHeight
+        await updateReadingAppearance(appearance)
+    }
+
+    /// Follows the app's dark style without counting as a change to this book.
+    func setNightStyle(_ nightStyle: VarqDarkTheme) async {
+        guard readingAppearance.nightStyle != nightStyle else { return }
+        var appearance = readingAppearance
+        appearance.nightStyle = nightStyle
+        guard openState == .open else {
+            readingAppearance = appearance
             return
         }
+        await updateReadingAppearance(appearance, savesToBook: false)
+    }
+
+    func setComicCoverOnItsOwn(_ coverOnItsOwn: Bool) async {
         var appearance = readingAppearance
-        appearance.lineHeight = lineHeight
+        appearance.comicCoverOnItsOwn = coverOnItsOwn
         await updateReadingAppearance(appearance)
     }
 
@@ -575,10 +590,11 @@ final class ReaderViewModel {
         }
     }
 
-    private func updateReadingAppearance(_ appearance: ReadingAppearance) async {
+    private func updateReadingAppearance(_ appearance: ReadingAppearance, savesToBook: Bool = true) async {
         do {
             try await renderer.updateReadingAppearance(appearance)
             readingAppearance = appearance
+            if savesToBook { book.readingAppearanceData = try JSONEncoder().encode(appearance) }
             currentLocator = renderer.currentLocator
             persistCurrentLocator()
             await renderer.renderHighlights(book.highlights)
@@ -727,6 +743,10 @@ final class ReaderViewModel {
             return
         }
         noteEditorState = NoteEditorState(note: note, anchor: anchor)
+    }
+
+    private static func savedAppearance(for book: Book) -> ReadingAppearance? {
+        book.readingAppearanceData.flatMap { try? JSONDecoder().decode(ReadingAppearance.self, from: $0) }
     }
 
     private func storedLocator() -> BookLocator? {

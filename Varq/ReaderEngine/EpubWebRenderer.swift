@@ -783,19 +783,28 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
 
     private func applyPaginationStyle() async throws {
-        let margin = appearance.horizontalMargin
-        let columns = appearance.epubPageLayout == .twoPageSpread ? 2 : 1
-        // The gap is at least as wide as both page margins, so a neighbouring page never shows at the edge.
-        let columnGap = columns > 1 ? max(2 * margin, EpubPagination.minimumSpreadGap) : 2 * margin
+        let palette = appearance.palette
+        let prefersSpread = appearance.epubPageLayout == .twoPageSpread
         let js = """
         (() => {
             const width = Math.max(window.innerWidth, 1);
             const height = Math.max(window.innerHeight, 1);
-            const margin = \(margin);
-            const columns = \(columns);
-            const columnGap = \(columnGap);
-            const availableWidth = Math.max(width - 2 * margin, 1);
-            const columnWidth = Math.max(Math.floor((availableWidth - (columns - 1) * columnGap) / columns), 1);
+            const fontSize = \(appearance.fontSize);
+            // Narrow windows give up margin before they give up text.
+            const minimumMargin = Math.min(\(appearance.horizontalMargin), Math.floor(width * 0.14));
+            // Two pages need room for two readable columns; otherwise show one.
+            const spreadGap = \(EpubPagination.preferredSpreadGap);
+            const minimumColumn = \(EpubPagination.minimumSpreadMeasure) * fontSize;
+            const columns = \(prefersSpread) && width - 2 * minimumMargin - spreadGap >= 2 * minimumColumn ? 2 : 1;
+            // Lines stop growing at a comfortable measure, and the page stays centred.
+            const measure = \(EpubPagination.maximumMeasure) * fontSize;
+            const innerGap = columns > 1 ? spreadGap : 0;
+            const fittingColumn = (width - 2 * minimumMargin - innerGap) / columns;
+            const columnWidth = Math.max(Math.floor(Math.min(measure, fittingColumn)), 1);
+            // The gap is never narrower than the margin, so a neighbouring page cannot show at the edge.
+            const spare = width - columns * columnWidth;
+            const columnGap = columns > 1 ? Math.max(spreadGap, Math.ceil(spare / 3)) : Math.max(spare, 1);
+            const margin = Math.max(Math.floor((spare - (columns - 1) * columnGap) / 2), 0);
             const bodyWidth = columns * columnWidth + (columns - 1) * columnGap;
             const existingStyle = document.getElementById('varq-pagination-style');
             const style = existingStyle || document.createElement('style');
@@ -810,7 +819,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     margin: 0 !important;
                     padding: 0 !important;
                     overflow: hidden !important;
-                    background: \(appearance.pageTone.cssBackgroundColor) !important;
+                    background: \(palette.page.css) !important;
                 }
                 body {
                     box-sizing: content-box !important;
@@ -827,15 +836,20 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     column-width: ${columnWidth}px !important;
                     column-gap: ${columnGap}px !important;
                     column-fill: auto !important;
-                    background: \(appearance.pageTone.cssBackgroundColor) !important;
-                    color: \(appearance.pageTone.cssTextColor) !important;
+                    background: \(palette.page.css) !important;
+                    color: \(palette.ink.css) !important;
                     font-family: \(appearance.fontFamily.cssFamily) !important;
                     font-size: \(appearance.fontSize)px !important;
                     line-height: \(appearance.lineHeight) !important;
-                    text-align: justify !important;
+                    text-align: left !important;
                     -webkit-hyphens: auto !important;
                     orphans: 2 !important;
                     widows: 2 !important;
+                }
+                /* Colours set by the book can vanish on another page tone. */
+                body *:not(mark):not(.varq-note-marker) {
+                    color: inherit !important;
+                    background-color: transparent !important;
                 }
                 /* Only reset elements that commonly break columns; keep relative positioning intact */
                 body > *, body section > *, body article > *, body div > * {
@@ -844,7 +858,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 }
                 p, li, blockquote, dd, td, th, figcaption {
                     overflow-wrap: break-word !important;
-                    text-align: justify !important;
+                    text-align: left !important;
                 }
                 img, svg, video, canvas, figure {
                     max-width: 100% !important;

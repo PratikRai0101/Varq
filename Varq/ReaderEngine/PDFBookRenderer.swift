@@ -15,7 +15,7 @@ protocol PDFNavigationView: AnyObject {
 
     func selectedTextSelection(on page: PDFPage) -> PDFTextSelection?
     func go(to page: PDFPage)
-    func setPageTone(_ pageTone: ReaderPageTone)
+    func setPalette(_ palette: ReaderPalette)
 }
 
 extension PDFView: PDFNavigationView {
@@ -45,15 +45,8 @@ extension PDFView: PDFNavigationView {
         )
     }
 
-    func setPageTone(_ pageTone: ReaderPageTone) {
-        switch pageTone {
-        case .light:
-            backgroundColor = NSColor(Color.varqParchment)
-        case .dark:
-            backgroundColor = NSColor(Color.varqIndigo)
-        case .sepia:
-            backgroundColor = NSColor(Color.varqSepia)
-        }
+    func setPalette(_ palette: ReaderPalette) {
+        backgroundColor = NSColor(palette.page.color)
     }
 }
 
@@ -237,7 +230,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws {
         // PDFKit renders embedded PDF typography, so only the native view's surrounding page tone changes.
-        navigationView.setPageTone(appearance.pageTone)
+        navigationView.setPalette(appearance.palette)
     }
 
     func visiblePageImage() throws -> CGImage? {

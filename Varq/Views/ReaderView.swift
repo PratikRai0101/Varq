@@ -55,9 +55,13 @@ struct ReaderView: View {
         }
         .task {
             viewModel.configurePersistence(using: modelContext)
+            await viewModel.setNightStyle(darkTheme)
             dailyReadingGoalMinutes = viewModel.readingGoalProgress.dailyGoalMinutes
             await viewModel.open()
             if viewModel.openState == .cancelled { dismiss() }
+        }
+        .onChange(of: darkTheme) { _, style in
+            Task { await viewModel.setNightStyle(style) }
         }
         .onDisappear { Task { await viewModel.close() } }
         .sheet(isPresented: $isAnnotationReplayPresented) {
@@ -224,8 +228,8 @@ struct ReaderView: View {
                     setFontSize: { fontSize in
                         Task { await viewModel.setFontSize(fontSize) }
                     },
-                    setLineHeight: { lineHeight in
-                        Task { await viewModel.setLineHeight(lineHeight) }
+                    setLineSpacing: { lineSpacing in
+                        Task { await viewModel.setLineSpacing(lineSpacing) }
                     },
                     setHorizontalMargin: { horizontalMargin in
                         Task { await viewModel.setHorizontalMargin(horizontalMargin) }

@@ -158,7 +158,7 @@ struct ReaderViewModelTests {
         await viewModel.setComicPageLayout(.dualPage)
         await viewModel.setComicPageFit(.fitHeight)
         await viewModel.setFontSize(ReadingAppearance.maximumFontSize)
-        await viewModel.setLineHeight(1.9)
+        await viewModel.setLineSpacing(.airy)
         await viewModel.setHorizontalMargin(ReadingAppearance.maximumHorizontalMargin)
         await viewModel.setFontFamily(.newYork)
 
@@ -167,10 +167,31 @@ struct ReaderViewModelTests {
         #expect(viewModel.readingAppearance.comicPageLayout == .dualPage)
         #expect(viewModel.readingAppearance.comicPageFit == .fitHeight)
         #expect(viewModel.readingAppearance.fontSize == ReadingAppearance.maximumFontSize)
-        #expect(viewModel.readingAppearance.lineHeight == 1.9)
+        #expect(viewModel.readingAppearance.lineHeight == ReadingLineSpacing.airy.lineHeight)
         #expect(viewModel.readingAppearance.horizontalMargin == ReadingAppearance.maximumHorizontalMargin)
         #expect(viewModel.readingAppearance.fontFamily == .newYork)
         #expect(renderer.updatedAppearance == viewModel.readingAppearance)
+    }
+
+    @Test func remembersTheAppearanceChosenForOneBook() async throws {
+        let locator = try epubLocator(progression: 0)
+        let first = book()
+        let viewModel = ReaderViewModel(book: first, bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        await viewModel.open()
+        #expect(first.readingAppearanceData == nil)
+
+        await viewModel.setNightStyle(.black)
+        #expect(viewModel.readingAppearance.nightStyle == .black)
+        #expect(first.readingAppearanceData == nil)
+
+        await viewModel.setPageTone(.dark)
+        await viewModel.setFontSize(24)
+
+        let reopened = ReaderViewModel(book: first, bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        #expect(reopened.readingAppearance.pageTone == .dark)
+        #expect(reopened.readingAppearance.fontSize == 24)
+        let other = ReaderViewModel(book: book(), bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        #expect(other.readingAppearance.fontSize == ReadingAppearance.defaultFontSize)
     }
 
     @Test func reflowsTheRendererWhenTheReaderViewportChanges() async throws {

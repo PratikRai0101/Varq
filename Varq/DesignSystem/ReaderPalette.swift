@@ -1,0 +1,40 @@
+import SwiftUI
+
+/// Colours for one page tone. The same values reach SwiftUI, PDFKit and the EPUB stylesheet.
+struct ReaderPalette: Equatable, Sendable {
+    let page: VarqColor
+    let ink: VarqColor
+    let inkSecondary: VarqColor
+    let rule: VarqColor
+    let raised: VarqColor
+    let isDark: Bool
+
+    static func palette(for tone: ReaderPageTone, nightStyle: VarqDarkTheme) -> ReaderPalette {
+        switch tone {
+        case .light:
+            make(page: 0xF5EFE3, ink: 0x2E2717, secondary: 0x6B5C42, raised: 0xFBF8F1, rule: 0.14, isDark: false)
+        case .sepia:
+            make(page: 0xF0E6D2, ink: 0x2E2717, secondary: 0x6E5A35, raised: 0xF8F1E3, rule: 0.16, isDark: false)
+        case .dark:
+            switch nightStyle {
+            case .indigo:
+                make(page: 0x1B2246, ink: 0xE9E4D8, secondary: 0xBAC0DC, raised: 0x252D57, rule: 0.14, isDark: true)
+            case .black:
+                make(page: 0x000000, ink: 0xDAD5C9, secondary: 0xA5A198, raised: 0x17181C, rule: 0.18, isDark: true)
+            case .monochrome:
+                make(page: 0x000000, ink: 0xE4E4E7, secondary: 0xA3A3A7, raised: 0x1C1C1E, rule: 0.18, isDark: true)
+            }
+        }
+    }
+
+    private static func make(page: UInt32, ink: UInt32, secondary: UInt32, raised: UInt32, rule: Double, isDark: Bool) -> ReaderPalette {
+        ReaderPalette(
+            page: VarqColor(page),
+            ink: VarqColor(ink),
+            inkSecondary: VarqColor(secondary),
+            rule: VarqColor(ink, opacity: rule),
+            raised: VarqColor(raised),
+            isDark: isDark
+        )
+    }
+}

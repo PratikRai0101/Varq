@@ -12,6 +12,8 @@ final class Book {
     var formatRawValue: String
     var dateAdded: Date
     var isPrivate: Bool
+    /// Page tone, type and layout chosen for this book. Nil until something is changed in its reader.
+    var readingAppearanceData: Data?
 
     @Relationship(deleteRule: .cascade, inverse: \ReadingProgress.book)
     var readingProgress: ReadingProgress?

@@ -144,7 +144,7 @@ struct PDFBookRendererTests {
 
         try await renderer.updateReadingAppearance(ReadingAppearance(pageTone: .dark))
 
-        #expect(navigationView.pageTone == .dark)
+        #expect(navigationView.palette == .palette(for: .dark, nightStyle: .indigo))
     }
 
     @Test func rejectsAnEpubLocator() async throws {
@@ -174,7 +174,7 @@ private final class FakePDFNavigationView: NSView, PDFNavigationView {
     var document: PDFDocument?
     var textSelection: PDFTextSelection?
     private(set) var displayedPage: PDFPage?
-    private(set) var pageTone: ReaderPageTone?
+    private(set) var palette: ReaderPalette?
 
     var renderedView: NSView { self }
 
@@ -186,7 +186,7 @@ private final class FakePDFNavigationView: NSView, PDFNavigationView {
         displayedPage = page
     }
 
-    func setPageTone(_ pageTone: ReaderPageTone) {
-        self.pageTone = pageTone
+    func setPalette(_ palette: ReaderPalette) {
+        self.palette = palette
     }
 }

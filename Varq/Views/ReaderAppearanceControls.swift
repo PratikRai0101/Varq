@@ -5,13 +5,13 @@ struct ReaderAppearanceControls: View {
     let setPageTone: (ReaderPageTone) -> Void
     let setFontFamily: (ReadingFontFamily) -> Void
     let setFontSize: (Double) -> Void
-    let setLineHeight: (Double) -> Void
+    let setLineSpacing: (ReadingLineSpacing) -> Void
     let setHorizontalMargin: (Double) -> Void
 
     var body: some View {
         Menu("Appearance", systemImage: "textformat") {
             Picker("Page tone", selection: pageTone) {
-                ForEach(ReaderPageTone.allCases, id: \.self) { pageTone in
+                ForEach(ReaderPageTone.displayOrder, id: \.self) { pageTone in
                     Text(pageTone.displayName).tag(pageTone)
                 }
             }
@@ -24,9 +24,9 @@ struct ReaderAppearanceControls: View {
 
             Stepper("Font size: \(Int(appearance.fontSize)) pt", value: fontSize, in: fontSizeRange, step: ReadingAppearance.fontSizeStep)
 
-            Picker("Line height", selection: lineHeight) {
-                ForEach(ReadingAppearance.lineHeights, id: \.self) { lineHeight in
-                    Text("\(lineHeight, format: .number.precision(.fractionLength(1)))").tag(lineHeight)
+            Picker("Line spacing", selection: lineSpacing) {
+                ForEach(ReadingLineSpacing.allCases, id: \.self) { spacing in
+                    Text(spacing.displayName).tag(spacing)
                 }
             }
 
@@ -46,8 +46,8 @@ struct ReaderAppearanceControls: View {
         Binding(get: { appearance.fontSize }, set: setFontSize)
     }
 
-    private var lineHeight: Binding<Double> {
-        Binding(get: { appearance.lineHeight }, set: setLineHeight)
+    private var lineSpacing: Binding<ReadingLineSpacing> {
+        Binding(get: { appearance.lineSpacing }, set: setLineSpacing)
     }
 
     private var horizontalMargin: Binding<Double> {

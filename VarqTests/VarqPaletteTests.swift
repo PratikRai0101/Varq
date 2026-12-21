@@ -29,6 +29,27 @@ struct VarqPaletteTests {
         #expect(increased.inkSecondary == increased.ink)
     }
 
+    @Test func readingTonesStayReadableInEveryDarkStyle() throws {
+        for tone in ReaderPageTone.allCases {
+            for style in [VarqDarkTheme.indigo, .black, .monochrome] {
+                let palette = ReaderPalette.palette(for: tone, nightStyle: style)
+                #expect(try contrast(palette.ink.color, palette.page.color) >= 7)
+                #expect(try contrast(palette.inkSecondary.color, palette.page.color) >= 4.5)
+                #expect(try contrast(palette.inkSecondary.color, palette.raised.color) >= 4.5)
+            }
+        }
+        #expect(ReaderPalette.palette(for: .dark, nightStyle: .black).page.css == "#000000")
+    }
+
+    @Test func savedAppearancesSurviveNewSettings() throws {
+        let saved = Data(#"{"pageTone":"dark","fontSize":22,"lineHeight":1.7}"#.utf8)
+        let appearance = try JSONDecoder().decode(ReadingAppearance.self, from: saved)
+        #expect(appearance.pageTone == .dark)
+        #expect(appearance.fontSize == 22)
+        #expect(appearance.lineSpacing == .comfortable)
+        #expect(appearance.comicCoverOnItsOwn)
+    }
+
     @Test func cssMatchesTheToken() {
         #expect(VarqColor(0xF0E6D2).css == "#F0E6D2")
         #expect(VarqColor(0x2E2717, opacity: 0.16).css == "rgba(46, 39, 23, 0.16)")

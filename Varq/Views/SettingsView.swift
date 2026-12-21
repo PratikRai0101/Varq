@@ -106,7 +106,7 @@ struct SettingsView: View {
                     detail: "The default background for EPUB and PDF pages."
                 ) {
                     Picker("Page tone", selection: readingBinding(\.pageTone)) {
-                        ForEach(ReaderPageTone.allCases, id: \.self) { pageTone in
+                        ForEach(ReaderPageTone.displayOrder, id: \.self) { pageTone in
                             Text(pageTone.displayName).tag(pageTone)
                         }
                     }
@@ -152,18 +152,18 @@ struct SettingsView: View {
                 SettingsDivider()
 
                 SettingsRow(
-                    title: "Line height",
+                    title: "Line spacing",
                     detail: "The default spacing between lines in new EPUB readers."
                 ) {
-                    Picker("Line height", selection: readingBinding(\.lineHeight)) {
-                        ForEach(ReadingAppearance.lineHeights, id: \.self) { lineHeight in
-                            Text("\(lineHeight, format: .number.precision(.fractionLength(1)))").tag(lineHeight)
+                    Picker("Line spacing", selection: lineSpacingBinding) {
+                        ForEach(ReadingLineSpacing.allCases, id: \.self) { spacing in
+                            Text(spacing.displayName).tag(spacing)
                         }
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
                     .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default line height")
+                    .accessibilityLabel("Default line spacing")
                 }
 
                 SettingsDivider()
@@ -323,6 +323,13 @@ struct SettingsView: View {
         Binding(
             get: { viewModel.settings.showsPrivateBookBadges },
             set: viewModel.setShowsPrivateBookBadges
+        )
+    }
+
+    private var lineSpacingBinding: Binding<ReadingLineSpacing> {
+        Binding(
+            get: { viewModel.settings.defaultReadingAppearance.lineSpacing },
+            set: { readingBinding(\.lineHeight).wrappedValue = $0.lineHeight }
         )
     }
 

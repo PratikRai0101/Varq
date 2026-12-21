@@ -7,26 +7,14 @@ enum ReaderPageTone: String, CaseIterable, Codable, Sendable {
 
     var displayName: String {
         switch self {
-        case .light: "Light"
-        case .dark: "Dark"
+        case .light: "Paper"
         case .sepia: "Sepia"
+        case .dark: "Night"
         }
     }
 
-    var cssBackgroundColor: String {
-        switch self {
-        case .light: VarqWebColor.parchment
-        case .dark: VarqWebColor.indigo
-        case .sepia: VarqWebColor.sepia
-        }
-    }
-
-    var cssTextColor: String {
-        switch self {
-        case .light, .sepia: VarqWebColor.inkLight
-        case .dark: VarqWebColor.inkDark
-        }
-    }
+    /// The order the tones are offered in, lightest first.
+    static let displayOrder: [ReaderPageTone] = [.light, .sepia, .dark]
 }
 
 enum ComicReadingDirection: String, CaseIterable, Codable, Sendable {
@@ -48,7 +36,7 @@ enum ComicPageLayout: String, CaseIterable, Codable, Sendable {
     var displayName: String {
         switch self {
         case .singlePage: "Single page"
-        case .dualPage: "Two-page spread"
+        case .dualPage: "Two pages"
         }
     }
 }
@@ -74,7 +62,7 @@ enum EpubPageLayout: String, CaseIterable, Codable, Sendable {
     var displayName: String {
         switch self {
         case .singlePage: "Single page"
-        case .twoPageSpread: "Two-page spread"
+        case .twoPageSpread: "Two pages"
         }
     }
 }
@@ -93,21 +81,47 @@ enum ReadingFontFamily: String, CaseIterable, Codable, Sendable {
     var cssFamily: String {
         switch self {
         case .georgia: "Georgia, serif"
-        case .newYork: "'New York', Georgia, serif"
+        case .newYork: "ui-serif, 'New York', Georgia, serif"
         }
     }
 }
 
+enum ReadingLineSpacing: String, CaseIterable, Sendable {
+    case compact
+    case comfortable
+    case airy
+
+    var displayName: String {
+        switch self {
+        case .compact: "Compact"
+        case .comfortable: "Comfortable"
+        case .airy: "Airy"
+        }
+    }
+
+    var lineHeight: Double {
+        switch self {
+        case .compact: 1.45
+        case .comfortable: 1.62
+        case .airy: 1.8
+        }
+    }
+
+    /// Maps line heights saved before the three named choices onto the closest one.
+    static func nearest(to lineHeight: Double) -> ReadingLineSpacing {
+        allCases.min { abs($0.lineHeight - lineHeight) < abs($1.lineHeight - lineHeight) } ?? .comfortable
+    }
+}
+
 struct ReadingAppearance: Codable, Equatable, Sendable {
-    static let defaultFontSize = 17.0
+    static let defaultFontSize = 19.0
     static let minimumFontSize = 14.0
-    static let maximumFontSize = 28.0
+    static let maximumFontSize = 32.0
     static let fontSizeStep = 1.0
-    static let defaultLineHeight = 1.5
-    static let lineHeights = [1.3, 1.5, 1.7, 1.9]
-    static let defaultHorizontalMargin = 24.0
-    static let minimumHorizontalMargin = 0.0
-    static let maximumHorizontalMargin = 72.0
+    static let defaultLineHeight = ReadingLineSpacing.comfortable.lineHeight
+    static let defaultHorizontalMargin = 96.0
+    static let minimumHorizontalMargin = 24.0
+    static let maximumHorizontalMargin = 168.0
     static let horizontalMarginStep = 8.0
 
     var pageTone: ReaderPageTone
@@ -120,18 +134,24 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
     var fontSize: Double
     var lineHeight: Double
     var horizontalMargin: Double
+    /// What Night looks like. It follows the app's dark style, so it is never saved with a book.
+    var nightStyle: VarqDarkTheme
+
+    var palette: ReaderPalette { .palette(for: pageTone, nightStyle: nightStyle) }
+    var lineSpacing: ReadingLineSpacing { .nearest(to: lineHeight) }
 
     init(
         pageTone: ReaderPageTone = .sepia,
         comicReadingDirection: ComicReadingDirection = .leftToRight,
         comicPageLayout: ComicPageLayout = .singlePage,
-        comicPageFit: ComicPageFit = .fitWidth,
+        comicPageFit: ComicPageFit = .fitHeight,
         comicCoverOnItsOwn: Bool = true,
-        epubPageLayout: EpubPageLayout = .singlePage,
-        fontFamily: ReadingFontFamily = .georgia,
+        epubPageLayout: EpubPageLayout = .twoPageSpread,
+        fontFamily: ReadingFontFamily = .newYork,
         fontSize: Double = Self.defaultFontSize,
         lineHeight: Double = Self.defaultLineHeight,
-        horizontalMargin: Double = Self.defaultHorizontalMargin
+        horizontalMargin: Double = Self.defaultHorizontalMargin,
+        nightStyle: VarqDarkTheme = .indigo
     ) {
         self.pageTone = pageTone
         self.comicReadingDirection = comicReadingDirection
@@ -143,5 +163,28 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
         self.fontSize = fontSize
         self.lineHeight = lineHeight
         self.horizontalMargin = horizontalMargin
+        self.nightStyle = nightStyle
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pageTone, comicReadingDirection, comicPageLayout, comicPageFit, comicCoverOnItsOwn
+        case epubPageLayout, fontFamily, fontSize, lineHeight, horizontalMargin
+    }
+
+    /// Settings added later fall back to their default instead of discarding what was saved.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let fallback = ReadingAppearance()
+        pageTone = try values.decodeIfPresent(ReaderPageTone.self, forKey: .pageTone) ?? fallback.pageTone
+        comicReadingDirection = try values.decodeIfPresent(ComicReadingDirection.self, forKey: .comicReadingDirection) ?? fallback.comicReadingDirection
+        comicPageLayout = try values.decodeIfPresent(ComicPageLayout.self, forKey: .comicPageLayout) ?? fallback.comicPageLayout
+        comicPageFit = try values.decodeIfPresent(ComicPageFit.self, forKey: .comicPageFit) ?? fallback.comicPageFit
+        comicCoverOnItsOwn = try values.decodeIfPresent(Bool.self, forKey: .comicCoverOnItsOwn) ?? fallback.comicCoverOnItsOwn
+        epubPageLayout = try values.decodeIfPresent(EpubPageLayout.self, forKey: .epubPageLayout) ?? fallback.epubPageLayout
+        fontFamily = try values.decodeIfPresent(ReadingFontFamily.self, forKey: .fontFamily) ?? fallback.fontFamily
+        fontSize = try values.decodeIfPresent(Double.self, forKey: .fontSize) ?? fallback.fontSize
+        lineHeight = try values.decodeIfPresent(Double.self, forKey: .lineHeight) ?? fallback.lineHeight
+        horizontalMargin = try values.decodeIfPresent(Double.self, forKey: .horizontalMargin) ?? fallback.horizontalMargin
+        nightStyle = fallback.nightStyle
     }
 }

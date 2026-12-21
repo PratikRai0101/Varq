@@ -8,7 +8,10 @@ struct EpubPaginationLayout: Decodable, Equatable {
 
 /// Page arithmetic for one laid-out EPUB chapter, kept separate from WebKit so it can be tested.
 struct EpubPagination: Equatable {
-    static let minimumSpreadGap = 48.0
+    static let preferredSpreadGap = 88.0
+    /// The longest and shortest comfortable line, in multiples of the font size.
+    static let maximumMeasure = 34.0
+    static let minimumSpreadMeasure = 15.0
     /// Text rectangles can end a fraction of a point into the next column.
     private static let measurementTolerance = 1.0
 

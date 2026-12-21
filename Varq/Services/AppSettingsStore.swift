@@ -58,7 +58,7 @@ protocol AppSettingsStoring {
 final class UserDefaultsAppSettingsStore: AppSettingsStoring {
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppEnvironment.defaults) {
         self.defaults = defaults
     }
 
@@ -71,10 +71,10 @@ final class UserDefaultsAppSettingsStore: AppSettingsStoring {
                 pageTone: stringValue(forKey: AppSettingsKey.defaultPageTone, default: .sepia),
                 comicReadingDirection: stringValue(forKey: AppSettingsKey.defaultComicReadingDirection, default: .leftToRight),
                 comicPageLayout: stringValue(forKey: AppSettingsKey.defaultComicPageLayout, default: .singlePage),
-                comicPageFit: stringValue(forKey: AppSettingsKey.defaultComicPageFit, default: .fitWidth),
+                comicPageFit: stringValue(forKey: AppSettingsKey.defaultComicPageFit, default: .fitHeight),
                 comicCoverOnItsOwn: boolValue(forKey: AppSettingsKey.defaultComicCoverOnItsOwn, default: true),
-                epubPageLayout: stringValue(forKey: AppSettingsKey.defaultEpubPageLayout, default: .singlePage),
-                fontFamily: stringValue(forKey: AppSettingsKey.defaultFontFamily, default: .georgia),
+                epubPageLayout: stringValue(forKey: AppSettingsKey.defaultEpubPageLayout, default: .twoPageSpread),
+                fontFamily: stringValue(forKey: AppSettingsKey.defaultFontFamily, default: .newYork),
                 fontSize: doubleValue(forKey: AppSettingsKey.defaultFontSize, default: ReadingAppearance.defaultFontSize),
                 lineHeight: doubleValue(forKey: AppSettingsKey.defaultLineHeight, default: ReadingAppearance.defaultLineHeight),
                 horizontalMargin: doubleValue(forKey: AppSettingsKey.defaultHorizontalMargin, default: ReadingAppearance.defaultHorizontalMargin)
