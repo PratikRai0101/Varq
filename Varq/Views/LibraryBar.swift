@@ -72,7 +72,7 @@ struct LibraryBar: View {
         .buttonStyle(VarqBarButtonStyle(isFilled: true))
         .fixedSize()
         .popover(isPresented: Bindable(window).isImportListPresented, arrowEdge: .bottom) {
-            ImportListView(importer: window.importer) { window.isImportListPresented = false }
+            ImportListView(importer: window.importer) { window.closeImportList() }
                 .varqPalette()
         }
     }

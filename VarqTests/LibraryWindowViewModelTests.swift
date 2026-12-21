@@ -39,6 +39,18 @@ struct LibraryWindowViewModelTests {
         return Setup(window: window, context: context, directory: directory)
     }
 
+    @Test func closingTheImportListForgetsItsErrors() async throws {
+        let setup = try makeSetup()
+        let broken = setup.directory.appendingPathComponent("broken.epub")
+        try Data("broken".utf8).write(to: broken)
+        await setup.window.importer.importFiles([broken], into: setup.context)
+        setup.window.isImportListPresented = true
+        #expect(setup.window.importer.failedCount == 1)
+        setup.window.closeImportList()
+        #expect(!setup.window.isImportListPresented)
+        #expect(setup.window.importer.failedCount == 0)
+    }
+
     @Test func opensAndClosesABookInTheSameWindow() throws {
         let setup = try makeSetup()
         let book = try setup.addBook("One")

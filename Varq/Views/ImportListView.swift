@@ -31,10 +31,7 @@ struct ImportListView: View {
             HStack {
                 Text("Originals stay where they are.").font(VarqTypography.caption).foregroundStyle(palette.inkTertiary)
                 Spacer()
-                Button(importer.isImporting ? "Hide" : "Done") {
-                    if !importer.isImporting { importer.dismissImportErrors() }
-                    hide()
-                }
+                Button(importer.isImporting ? "Hide" : "Done") { hide() }
                 .buttonStyle(VarqSheetButtonStyle())
                 .keyboardShortcut(.defaultAction)
             }

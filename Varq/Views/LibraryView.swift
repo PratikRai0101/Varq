@@ -176,6 +176,7 @@ private struct LibraryShelfScroller: View {
                 if let book = window.cursorBook { window.booksToDelete = window.targets(for: book) }
             }
             .onExitCommand {
+                if window.isImportListPresented { return window.closeImportList() }
                 window.clearSelection()
                 window.cursor = nil
             }

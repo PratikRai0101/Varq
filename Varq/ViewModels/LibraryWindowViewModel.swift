@@ -48,6 +48,11 @@ final class LibraryWindowViewModel {
     var booksToDelete: [Book] = []
     var collectionToDelete: BookCollection?
     var isImportListPresented = false
+
+    func closeImportList() {
+        if !importer.isImporting { importer.dismissImportErrors() }
+        isImportListPresented = false
+    }
     var isSearchFieldRequested = false
     /// Books picked with ⌘-click, for dragging or filing several at once.
     private(set) var selection: Set<UUID> = []
