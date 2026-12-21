@@ -181,11 +181,24 @@ struct EpubWebRendererTests {
         let anchor = try TextHighlightAnchor(locator: locator, startOffset: offset, endOffset: offset + 4, quote: TextQuoteSelector(exact: "Safe"))
         await renderer.renderHighlights([Highlight(locatorData: try JSONEncoder().encode(anchor), selectedText: "Safe", colorTag: "saffron")])
         #expect(try await browserNumber("document.querySelectorAll('mark.varq-highlight').length", in: webView) == 1)
+        _ = try await browserNumber("""
+            (() => {
+                const node = [...document.querySelector('p').childNodes].find(n => n.textContent.startsWith(' readable '));
+                getSelection().setBaseAndExtent(node, 0, node, 10);
+                return 0;
+            })()
+            """, in: webView)
+        let selected = try #require(try await renderer.currentSelection()?.anchor)
+        #expect(selected.quote.exact == "readable")
+        #expect(selected.startOffset == offset + 5)
+        #expect(selected.endOffset == offset + 13)
         let passage = ReadingNote(anchorData: try JSONEncoder().encode(ReadingNoteAnchor(textSelection: anchor)), body: "On a passage", colorTag: "saffron")
         let textLength = "document.body.textContent.length"
         let lengthBefore = try await browserNumber(textLength, in: webView)
         await renderer.renderNotes([passage])
         #expect(try await browserNumber("Number(document.querySelector('a.varq-note-marker').dataset.number)", in: webView) == 1)
+        // The number has to stand out from the dot it sits in.
+        #expect(try await browserNumber("(() => { const s = getComputedStyle(document.querySelector('a.varq-note-marker')); return s.color === s.backgroundColor ? 1 : 0; })()", in: webView) == 0)
         // Highlight positions are counted in book text, so a marker must not add any.
         #expect(try await browserNumber(textLength, in: webView) == lengthBefore)
         let note = ReadingNote(anchorData: try JSONEncoder().encode(ReadingNoteAnchor(pageLocator: locator)), body: "Local note", colorTag: "saffron")

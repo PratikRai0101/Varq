@@ -57,8 +57,15 @@ extension BookRenderer {
     func renderNotes(_ notes: [ReadingNote]) async {}
 }
 
-enum BookRendererError: Error, Equatable {
+enum BookRendererError: LocalizedError, Equatable {
     case cannotOpenDocument
     case incompatibleLocatorFormat(BookFormat)
     case invalidLocator
+
+    var errorDescription: String? {
+        switch self {
+        case .cannotOpenDocument: "The file may be damaged or incomplete."
+        case .incompatibleLocatorFormat, .invalidLocator: "That place isn't in this copy of the book."
+        }
+    }
 }

@@ -90,10 +90,35 @@ enum ReadingFontFamily: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// The order the typefaces are offered in, the default first.
+    static let displayOrder: [ReadingFontFamily] = [.newYork, .georgia]
+
     var cssFamily: String {
         switch self {
         case .georgia: "Georgia, serif"
         case .newYork: "ui-serif, 'New York', Georgia, serif"
+        }
+    }
+}
+
+/// A word for how wide the margins are.
+enum ReadingMargin: CaseIterable {
+    case narrow, medium, wide
+
+    var displayName: String {
+        switch self {
+        case .narrow: "Narrow"
+        case .medium: "Medium"
+        case .wide: "Wide"
+        }
+    }
+
+    static func nearest(to margin: Double) -> ReadingMargin {
+        let range = ReadingAppearance.maximumHorizontalMargin - ReadingAppearance.minimumHorizontalMargin
+        switch (margin - ReadingAppearance.minimumHorizontalMargin) / range {
+        case ..<(1.0 / 3): return .narrow
+        case ..<(2.0 / 3): return .medium
+        default: return .wide
         }
     }
 }

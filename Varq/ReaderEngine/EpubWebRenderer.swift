@@ -48,6 +48,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     override init() {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        // Its button would sit on top of Varq's own selection bar.
+        configuration.writingToolsBehavior = .none
         webView = ReaderWebView(frame: .zero, configuration: configuration)
         publicationService = EpubPublicationService()
         sessionStorage = .shared
@@ -137,7 +139,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         _ = try? await evaluate(script: "window.getSelection().removeAllRanges(); true;")
     }
 
-    private func currentSelection() async throws -> ReaderSelection? {
+    func currentSelection() async throws -> ReaderSelection? {
         guard let currentLocator else {
             return nil
         }
@@ -149,11 +151,16 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             const rootRange = document.createRange();
             rootRange.selectNodeContents(document.body);
             rootRange.setEnd(range.startContainer, range.startOffset);
-            const startOffset = rootRange.toString().length;
+            let startOffset = rootRange.toString().length;
             rootRange.selectNodeContents(document.body);
             rootRange.setEnd(range.endContainer, range.endOffset);
-            const endOffset = rootRange.toString().length;
+            let endOffset = rootRange.toString().length;
             const content = document.body.textContent || '';
+            // Dragging over a word often catches the space beside it.
+            const picked = content.slice(startOffset, endOffset);
+            if (!picked.trim()) return null;
+            startOffset += picked.length - picked.trimStart().length;
+            endOffset -= picked.length - picked.trimEnd().length;
             // Only the part in the first column counts: text that runs on starts again higher up.
             const lines = [];
             for (const line of range.getClientRects()) {
@@ -168,7 +175,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 height: Math.max(...lines.map(line => line.bottom)) - y,
                 startOffset,
                 endOffset,
-                exact: selection.toString(),
+                exact: selection.toString().trim(),
                 prefix: content.slice(Math.max(0, startOffset - 32), startOffset),
                 suffix: content.slice(endOffset, endOffset + 32)
             });
@@ -912,7 +919,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     -webkit-column-break-inside: avoid !important;
                     text-align: left !important;
                 }
-                a, a:link, a:visited, a:hover, a:active {
+                a:not([href^="varq-note:"]) {
                     color: inherit !important;
                     text-decoration: none !important;
                     border-bottom: none !important;

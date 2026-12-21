@@ -251,17 +251,21 @@ final class LibraryWindowViewModel {
 
     /// Names what goes with the book, so nobody loses notes by surprise.
     var deletionMessage: String {
-        let highlights = booksToDelete.reduce(0) { $0 + $1.highlights.count }
-        let notes = booksToDelete.reduce(0) { $0 + $1.notes.count }
+        let isOne = booksToDelete.count == 1
+        let original = "The original file\(isOne ? "" : "s") on your Mac \(isOne ? "isn't" : "aren't") touched."
+        guard let marks = annotationSummary(for: booksToDelete) else { return original }
+        return "\(isOne ? "Its" : "Their") \(marks.text) \(marks.isOne ? "is" : "are") deleted too. \(original)"
+    }
+
+    /// "12 highlights and 3 notes", or nil when nothing is marked.
+    func annotationSummary(for books: [Book]) -> (text: String, isOne: Bool)? {
+        let highlights = books.reduce(0) { $0 + $1.highlights.count }
+        let notes = books.reduce(0) { $0 + $1.notes.count }
         let parts = [
             highlights > 0 ? Self.count(highlights, "highlight") : nil,
             notes > 0 ? Self.count(notes, "note") : nil,
         ].compactMap { $0 }
-        let isOne = booksToDelete.count == 1
-        let original = "The original file\(isOne ? "" : "s") on your Mac \(isOne ? "isn't" : "aren't") touched."
-        guard !parts.isEmpty else { return original }
-        let verb = highlights + notes == 1 ? "is" : "are"
-        return "\(isOne ? "Its" : "Their") \(parts.joined(separator: " and ")) \(verb) deleted too. \(original)"
+        return parts.isEmpty ? nil : (parts.joined(separator: " and "), highlights + notes == 1)
     }
 
     static func count(_ number: Int, _ noun: String) -> String { "\(number) \(noun)\(number == 1 ? "" : "s")" }

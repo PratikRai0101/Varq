@@ -57,6 +57,20 @@ final class ReaderScreen {
     }
     func revealBar() { isBarRevealed = true }
 
+    // MARK: Turning
+
+    struct Turn: Equatable {
+        let number: Int
+        let direction: PageTurnDirection
+    }
+
+    /// The canvas animates each new request; the number tells two turns the same way apart.
+    private(set) var requestedTurn: Turn?
+
+    func turn(_ direction: PageTurnDirection) {
+        requestedTurn = Turn(number: (requestedTurn?.number ?? 0) + 1, direction: direction)
+    }
+
     // MARK: Panels
 
     func toggleSidebar() {

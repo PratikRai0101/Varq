@@ -625,6 +625,20 @@ struct ReaderViewModelTests {
         #expect(renderer.renderedHighlightIDs.last == [])
     }
 
+    @Test func theSelectionFollowsItsTextWhenThePageIsLaidOutAgain() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, _) = try await openReader(at: locator)
+        let anchor = try passage(at: locator)
+        renderer.selectionAfterLayout = ReaderSelection(anchor: anchor, bounds: CGRect(x: 0, y: 40, width: 10, height: 10))
+        await viewModel.updateReaderViewport()
+        #expect(viewModel.selection == nil)
+
+        renderer.select(ReaderSelection(anchor: anchor, bounds: .zero))
+        await viewModel.updateReaderViewport()
+
+        #expect(viewModel.selection == renderer.selectionAfterLayout)
+    }
+
     @Test func highlightingClearsTheSelection() async throws {
         let locator = try epubLocator(progression: 0)
         let (viewModel, renderer, book) = try await openReader(at: locator)
@@ -803,6 +817,21 @@ struct ReaderViewModelTests {
         #expect(viewModel.currentLocator == nil)
     }
 
+    @Test func opensAtTheStartWhenTheSavedPlaceIsNotInTheFile() async throws {
+        let storedLocator = try epubLocator(progression: 0.25)
+        let start = try epubLocator(progression: 0)
+        let renderer = FakeBookRenderer(locator: start)
+        renderer.missingResource = storedLocator.resourceHref
+        let book = book()
+        book.readingProgress = ReadingProgress(locatorData: try JSONEncoder().encode(storedLocator), book: book)
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer)
+
+        await viewModel.open()
+
+        #expect(viewModel.openState == .open)
+        #expect(viewModel.currentLocator == start)
+    }
+
     private func privateConsentReader() async throws -> (ReaderViewModel, ReaderTestAIAssistantResponder, ReaderTestConsentStore, Book) {
         let locator = try epubLocator(progression: 0)
         let privateBook = book()
@@ -941,6 +970,8 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
     private(set) var currentLocator: BookLocator?
     var readingProgressFraction: Double { reportedProgressFraction ?? currentLocator?.progression ?? 0 }
     var pagePosition: ReaderPagePosition? { currentLocator == nil ? nil : ReaderPagePosition(firstPage: 5, pageCount: 20) }
+    /// Opening at a place in this file fails, as it does when the book was replaced by another edition.
+    var missingResource: String?
     private(set) var openedLocator: BookLocator?
     private(set) var updatedAppearance: ReadingAppearance?
     private(set) var viewportUpdateCount = 0
@@ -965,6 +996,7 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
 
     func open(bookURL: URL, at locator: BookLocator?) async throws {
         openedLocator = locator
+        if let locator, locator.resourceHref == missingResource { throw BookRendererError.invalidLocator }
         currentLocator = locator ?? initialLocator
     }
 
@@ -985,6 +1017,8 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
 
     func setSelectionHandler(_ handler: @escaping (ReaderSelection?) -> Void) { selectionHandler = handler }
     func select(_ selection: ReaderSelection?) { selectionHandler?(selection) }
+    var selectionAfterLayout: ReaderSelection?
+    func currentSelection() async throws -> ReaderSelection? { selectionAfterLayout }
     func clearSelection() async { clearedSelectionCount += 1 }
 
     func currentChapterText() async throws -> String? {

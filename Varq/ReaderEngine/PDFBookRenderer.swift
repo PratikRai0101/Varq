@@ -280,7 +280,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         (navigationView.renderedView as? PDFView)?.clearSelection()
     }
 
-    private func currentSelection() async throws -> ReaderSelection? {
+    func currentSelection() async throws -> ReaderSelection? {
         guard let anchor = try await selectedTextHighlightAnchor(),
               let pdfView = navigationView.renderedView as? PDFView,
               let page = pdfView.document?.page(at: anchor.locator.spineIndex),

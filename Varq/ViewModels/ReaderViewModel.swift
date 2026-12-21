@@ -39,6 +39,7 @@ final class ReaderViewModel {
     private let readingSessionService = ReadingSessionService()
     private let readingGoalService = ReadingGoalService()
     private let intelligenceConsentService: ReadingIntelligenceConsentService
+    private let pasteboard = NSPasteboard.general
     private var pendingReadingAidKind: ReadingAidKind?
     private var modelContext: ModelContext?
     private var pace = ReadingPace()
@@ -68,12 +69,22 @@ final class ReaderViewModel {
     private var dismissedImagesSpineIndex: Int?
     /// How far in from the edge the text starts, so page furniture lines up with it.
     private(set) var pageInset: CGFloat = 0
+    /// Goes up each time the Go to page command wants the page field.
+    private(set) var pageFieldRequests = 0
     private(set) var zoom = 1.0
     /// The reader picked a size, so the page no longer follows the window.
     private(set) var isZoomedByHand = false
     var rendererView: NSView { renderer.view }
     var supportsComicControls: Bool { renderer.supportedFormat == .cbz }
     var supportsEpubLayoutControls: Bool { renderer.supportedFormat == .epub }
+    var readsRightToLeft: Bool { supportsComicControls && readingAppearance.comicReadingDirection == .rightToLeft }
+    /// EPUB pages come and go with the text size, so only fixed pages can be counted on.
+    var fixedPageCount: Int? { supportsEpubLayoutControls ? nil : pagePosition?.pageCount }
+    /// False when the page may be wider than the window and swiping has to scroll it.
+    var canSwipePages: Bool {
+        supportsComicControls ? readingAppearance.comicPageFit != .actualSize : !isZoomedByHand
+    }
+    var supportsPageColumn: Bool { renderer.supportedFormat == .pdf }
     var supportsTextHighlights: Bool { renderer is any TextSelectionProviding }
     var supportsVisiblePageExplanation: Bool { renderer is any VisiblePageProviding || renderer is any VisibleTextProviding }
     var supportsChapterRecap: Bool { renderer is any ChapterTextProviding }
@@ -86,6 +97,9 @@ final class ReaderViewModel {
     var currentChapterTitle: String? { currentContentsEntry?.title }
     var timeLeftLabel: String? {
         pace.timeLeft(at: progress).map { ReadingDurationText.estimate(for: $0) + " left" }
+    }
+    var progressLabel: String {
+        ["\(Int((progress * 100).rounded()))%", timeLeftLabel].compactMap { $0 }.joined(separator: " · ")
     }
     var currentContentsEntry: ReaderTableOfContentsEntry? {
         guard let page = pagePosition?.lastPage else { return nil }
@@ -102,9 +116,9 @@ final class ReaderViewModel {
     var currentChapter: ReaderTableOfContentsEntry? {
         currentLocator.flatMap { chapter(at: $0, page: pagePosition?.lastPage) }
     }
-    func isOnPage(_ annotation: ReaderAnnotation) -> Bool {
-        guard let page = annotation.page, let pagePosition else { return false }
-        return (pagePosition.firstPage...pagePosition.lastPage).contains(page)
+    func isOnPage(_ annotation: ReaderAnnotation) -> Bool { annotation.page.map(isShowing(page:)) ?? false }
+    func isShowing(page: Int) -> Bool {
+        pagePosition.map { ($0.firstPage...$0.lastPage).contains(page) } ?? false
     }
 
     convenience init(book: Book, bookURL: URL, renderer: some BookRenderer, keyCache: PrivateBookKeyCache? = nil) {
@@ -181,7 +195,12 @@ final class ReaderViewModel {
         do {
             let initialLocator = locator ?? storedLocator()
             let readerURL = try privateBookSessionService.readerURL(for: book, managedFileURL: bookURL)
-            try await renderer.open(bookURL: readerURL, at: initialLocator)
+            do {
+                try await renderer.open(bookURL: readerURL, at: initialLocator)
+            } catch BookRendererError.invalidLocator where initialLocator != nil {
+                // The file was replaced by another edition, so the saved place means nothing in it.
+                try await renderer.open(bookURL: readerURL, at: nil)
+            }
             try await renderer.updateReadingAppearance(readingAppearance)
             currentLocator = renderer.currentLocator
             if let saved = book.readingProgress {
@@ -230,6 +249,8 @@ final class ReaderViewModel {
         }
     }
 
+    func requestPageField() { pageFieldRequests += 1 }
+
     /// Opens a page by number, for formats with fixed pages.
     func goToPage(_ number: Int) async {
         guard let pagePosition else { return }
@@ -265,10 +286,17 @@ final class ReaderViewModel {
             persistCurrentLocator()
             await renderer.renderHighlights(book.highlights)
             await renderer.renderNotes(book.notes)
+            await refreshSelection()
             errorMessage = nil
         } catch {
             fail(error.localizedDescription) { [weak self] in await self?.updateReaderViewport() }
         }
+    }
+
+    /// Text that is still selected has moved with the new layout.
+    private func refreshSelection() async {
+        guard selection != nil else { return }
+        selection = try? await (renderer as? any TextSelectionProviding)?.currentSelection()
     }
 
     func setEpubPageLayout(_ pageLayout: EpubPageLayout) async {
@@ -388,10 +416,14 @@ final class ReaderViewModel {
         beginNote(on: anchor)
     }
 
-    /// The text to copy, once it's been taken the selection bar can go.
-    func takeSelectedText() -> String? {
-        defer { selection = nil }
-        return selection?.anchor.quote.exact
+    func copySelectedText() {
+        if let text = selection?.anchor.quote.exact { copy(text) }
+        selection = nil
+    }
+
+    func copy(_ text: String) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
 
     func clearSelection() async {
@@ -562,6 +594,16 @@ final class ReaderViewModel {
         }
     }
 
+    /// Where a note belongs, for the heading over it.
+    func place(of anchor: ReadingNoteAnchor) -> (page: Int?, chapter: String?) {
+        let page = pageNumber(of: anchor)
+        return (page, chapter(at: anchor.locator, page: page)?.title)
+    }
+
+    private func pageNumber(of anchor: ReadingNoteAnchor) -> Int? {
+        anchor.textSelection.map(renderer.pageNumber(for:)) ?? renderer.pageNumber(for: anchor.locator)
+    }
+
     func cancelNoteEditing() {
         noteEditorState = nil
     }
@@ -605,9 +647,7 @@ final class ReaderViewModel {
         annotations = ReaderAnnotations(
             highlights: highlights ?? book.highlights,
             notes: notes ?? book.notes,
-            page: { [renderer] anchor in
-                anchor.textSelection.map(renderer.pageNumber(for:)) ?? renderer.pageNumber(for: anchor.locator)
-            },
+            page: { [weak self] in self?.pageNumber(of: $0) },
             chapter: { [weak self] locator, page in self?.chapter(at: locator, page: page) }
         )
     }
@@ -718,7 +758,6 @@ final class ReaderViewModel {
                 throw ReadingAidError(message: "Select some text on the page first.")
             }
             anchor = ReadingNoteAnchor(textSelection: selected)
-            selection = nil
             aid = try await aiAssistantService.generate(kind, using: BoundedReadingContext(selectedText: selected.quote.exact))
         }
         return GeneratedReadingAidResult(kind: kind, text: aid.text, noteAnchor: anchor)
@@ -753,6 +792,7 @@ final class ReaderViewModel {
             persistCurrentLocator()
             await renderer.renderHighlights(book.highlights)
             await renderer.renderNotes(book.notes)
+            await refreshSelection()
             errorMessage = nil
         } catch {
             if readingAppearance == appearance { readingAppearance = previous }
