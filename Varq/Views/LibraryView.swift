@@ -199,9 +199,9 @@ struct LibraryView: View {
         guard !name.isEmpty else { return }
 
         if let collection = editingCollection {
-            libraryViewModel.updateCollection(collection, name: name, symbolName: collectionEditorIcon, using: modelContext)
+            libraryViewModel.updateCollection(collection, name: name, books: collection.books ?? [], using: modelContext)
         } else {
-            libraryViewModel.createCollection(named: name, symbolName: collectionEditorIcon, using: modelContext)
+            libraryViewModel.createCollection(named: name, using: modelContext)
         }
         isCollectionEditorPresented = false
     }
@@ -222,58 +222,27 @@ struct LibraryView: View {
     }
 
     private var sidebar: some View {
-        List {
+        List(selection: Binding(get: { libraryViewModel.shelf }, set: { libraryViewModel.shelf = $0 ?? .all })) {
+            Section("Shelves") {
+                ForEach(LibraryShelf.automatic, id: \.self) { shelf in
+                    Text(libraryViewModel.title(for: shelf)).tag(shelf)
+                }
+            }
             Section("Collections") {
                 ForEach(libraryViewModel.collections) { collection in
-                    Button {
-                        libraryViewModel.selectedCollection = collection
-                    } label: {
-                        Label(collection.name, systemImage: collection.symbolName ?? "folder")
-                            .foregroundStyle(
-                                libraryViewModel.selectedCollection?.id == collection.id
-                                    ? Color.varqSaffron
-                                    : libraryForegroundColor
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        if collection.name != "All" {
-                            Button("Edit Collection", systemImage: "pencil") {
-                                startEditing(collection)
-                            }
+                    Text(collection.name).tag(LibraryShelf.collection(collection.id))
+                        .contextMenu {
+                            Button("Edit collection") { startEditing(collection) }
+                            Button("Delete collection", role: .destructive) { collectionToDelete = collection }
                         }
-                        if !collection.isDefault {
-                            Divider()
-                            Button("Delete Collection", systemImage: "trash", role: .destructive) {
-                                collectionToDelete = collection
-                            }
-                        }
-                    }
-                }
-                .onDelete { indexSet in
-                    for index in indexSet {
-                        let collection = libraryViewModel.collections[index]
-                        if !collection.isDefault {
-                            libraryViewModel.deleteCollection(collection, using: modelContext)
-                        }
-                    }
                 }
             }
         }
-        .navigationTitle("Library")
         .toolbar {
             ToolbarItem {
-                Button("New collection", systemImage: "folder.badge.plus") {
-                    startCreatingCollection()
-                }
+                Button("New collection", systemImage: "folder.badge.plus") { startCreatingCollection() }
             }
         }
-        .tint(Color.varqSaffron)
-        .navigationSplitViewColumnWidth(
-            min: VarqLayout.sidebarMinimumWidth,
-            ideal: VarqLayout.sidebarIdealWidth,
-            max: VarqLayout.sidebarMaximumWidth
-        )
     }
 
     private var libraryGrid: some View {
@@ -300,7 +269,7 @@ struct LibraryView: View {
         .foregroundStyle(libraryForegroundColor)
         .background(libraryBackgroundColor)
         .tint(Color.varqSaffron)
-        .navigationTitle(libraryViewModel.selectedCollection?.name ?? "Library")
+        .navigationTitle(libraryViewModel.title(for: libraryViewModel.shelf))
         .toolbar {
             ToolbarItem {
                 Picker("Sort books", selection: $libraryViewModel.sortOrder) {
@@ -361,7 +330,7 @@ struct LibraryView: View {
                 .font(VarqTypography.ui(.largeTitle))
                 .foregroundStyle(Color.varqSaffron)
 
-            Text("No books in \(libraryViewModel.selectedCollection?.name ?? "this collection")")
+            Text("No books in \(libraryViewModel.title(for: libraryViewModel.shelf))")
                 .font(VarqTypography.uiMedium(.title2))
                 .foregroundStyle(libraryForegroundColor)
 
@@ -434,13 +403,13 @@ struct LibraryView: View {
         }
 
         Menu("Add to collection") {
-            ForEach(libraryViewModel.collections.filter { $0.name != "All" }) { collection in
+            ForEach(libraryViewModel.collections) { collection in
                 let isInCollection = book.collections?.contains(where: { $0.id == collection.id }) ?? false
                 Button {
                     if isInCollection {
                         libraryViewModel.removeBook(book, from: collection, using: modelContext)
                     } else {
-                        libraryViewModel.addBook(book, to: collection, using: modelContext)
+                        libraryViewModel.add([book], to: collection, using: modelContext)
                     }
                 } label: {
                     Label(

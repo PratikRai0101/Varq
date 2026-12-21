@@ -28,3 +28,10 @@ final class BookCollection {
         self.books = books
     }
 }
+
+extension BookCollection {
+    /// Earlier versions stored these as collections. They are shelves now, so the old rows stay out of sight.
+    var isReplacedByShelf: Bool {
+        isDefault && ["All", "Currently Reading", "Recently Read", "Finished"].contains(name)
+    }
+}

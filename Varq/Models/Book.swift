@@ -56,3 +56,25 @@ final class Book {
         self.notes = []
     }
 }
+
+extension Book {
+    static let unknownAuthor = "Unknown Author"
+
+    enum ReadingState {
+        case notStarted
+        case reading
+        case finished
+    }
+
+    var readingState: ReadingState {
+        guard let readingProgress else { return .notStarted }
+        // The last page of a spread can stop just short of the end.
+        return readingProgress.percentComplete >= 0.995 ? .finished : .reading
+    }
+
+    var isFinished: Bool { readingState == .finished }
+    var lastReadDate: Date { readingProgress?.lastReadDate ?? .distantPast }
+    var hasUnknownAuthor: Bool {
+        author.isEmpty || author.caseInsensitiveCompare(Self.unknownAuthor) == .orderedSame
+    }
+}
