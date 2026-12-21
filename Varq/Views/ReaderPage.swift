@@ -1,0 +1,191 @@
+import SwiftUI
+
+/// The book title and chapter over an EPUB page.
+struct ReaderRunningHead: View {
+    @Environment(\.varqPalette) private var palette
+    let model: ReaderViewModel
+
+    var body: some View {
+        HStack(spacing: VarqSpacing.large) {
+            Text(model.bookTitle)
+            Spacer(minLength: 0)
+            if let chapter = model.currentChapter { Text(chapter.title) }
+        }
+        .font(VarqTypography.captionMedium)
+        .tracking(VarqTypography.furnitureTracking)
+        .foregroundStyle(palette.inkSecondary)
+        .lineLimit(1)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The place in the book: page, a line with the sun on it, and how long is left.
+struct ReaderFooter: View {
+    @Environment(\.varqPalette) private var palette
+    let model: ReaderViewModel
+
+    var body: some View {
+        HStack(spacing: VarqSpacing.regular) {
+            if let position = model.pagePosition { Text(position.label) }
+            ReaderTrack(progress: model.progress)
+            Text(model.progressLabel)
+        }
+        .font(VarqTypography.captionMedium)
+        .monospacedDigit()
+        .foregroundStyle(palette.inkSecondary)
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([model.pagePosition?.label, model.progressLabel].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+private struct ReaderTrack: View {
+    @Environment(\.varqPalette) private var palette
+    let progress: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            let marker = VarqReaderLayout.trackMarker
+            let start = (geometry.size.width - marker) * progress
+            ZStack(alignment: .leading) {
+                Capsule().fill(palette.rule).frame(height: VarqReaderLayout.trackHeight)
+                Capsule().fill(palette.inkSecondary).frame(width: start + marker / 2, height: VarqReaderLayout.trackHeight)
+                Circle()
+                    .fill(palette.sun)
+                    .overlay { if palette.isIncreasedContrast { Circle().strokeBorder(palette.ink) } }
+                    .frame(width: marker, height: marker)
+                    .background {
+                        Circle().fill(palette.land).padding(-VarqReaderLayout.trackMarkerRing)
+                    }
+                    .offset(x: start)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: VarqReaderLayout.trackMarker)
+    }
+}
+
+/// Appears over selected text.
+struct ReaderSelectionBar: View {
+    let model: ReaderViewModel
+    let explain: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(HighlightColorTag.offered, id: \.self) { color in
+                Button { Task { _ = await model.createHighlight(color: color) } } label: {
+                    Circle()
+                        .fill(color.varqColor)
+                        .frame(width: VarqReaderLayout.paletteDot, height: VarqReaderLayout.paletteDot)
+                        .frame(width: VarqReaderLayout.paletteCell, height: VarqReaderLayout.paletteCell)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(SelectionBarButtonStyle())
+                .accessibilityLabel("Highlight in \(color.displayName.lowercased())")
+                .help("Highlight in \(color.displayName.lowercased())")
+            }
+            Color.varqOnSelectionBar.opacity(VarqOpacity.selectionBarDivider)
+                .frame(width: VarqSpacing.hairline, height: VarqReaderLayout.paletteDividerHeight)
+                .padding(.horizontal, VarqSpacing.snug)
+            action("Note", "note.text") { Task { await model.beginNote() } }
+            action("Copy", "doc.on.doc", perform: model.copySelectedText)
+            action("Explain", "text.bubble", perform: explain)
+        }
+        .padding(.horizontal, VarqSpacing.tight)
+        .frame(height: VarqReaderLayout.paletteHeight)
+        .foregroundStyle(Color.varqOnSelectionBar)
+        .background(Color.varqSelectionBar, in: RoundedRectangle(cornerRadius: VarqRadius.search))
+        .overlay { RoundedRectangle(cornerRadius: VarqRadius.search).strokeBorder(Color.varqOnSelectionBar.opacity(VarqOpacity.selectionBarEdge)) }
+        .shadow(color: .varqCardShadow, radius: VarqSpacing.compact, y: VarqSpacing.tight)
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Selected text")
+    }
+
+    private func action(_ title: String, _ symbol: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            HStack(spacing: VarqSpacing.snug) {
+                Image(systemName: symbol).font(VarqTypography.micro)
+                Text(title)
+            }
+            .font(VarqTypography.controlMedium)
+            .padding(.horizontal, VarqSpacing.small)
+            .frame(height: VarqReaderLayout.paletteCell)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SelectionBarButtonStyle())
+    }
+}
+
+private struct SelectionBarButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Content(configuration: configuration) }
+
+    private struct Content: View {
+        @State private var isHovered = false
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label
+                .background(
+                    Color.varqOnSelectionBar.opacity(configuration.isPressed ? VarqOpacity.selectionBarPressed : isHovered ? VarqOpacity.selectionBarHover : 0),
+                    in: RoundedRectangle(cornerRadius: VarqRadius.small)
+                )
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+/// Keeps the selection bar over the selected text and inside the page.
+struct ReaderSelectionBarPlacement<Bar: View>: View {
+    let selection: CGRect
+    let size: CGSize
+    @ViewBuilder let bar: Bar
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let half = VarqReaderLayout.paletteHeight / 2
+        let above = selection.minY - VarqReaderLayout.paletteGap - half
+        let below = selection.maxY + VarqReaderLayout.paletteGap + half
+        let y = above >= half ? above : min(below, size.height - half)
+        let x = min(max(selection.midX, width / 2), max(size.width - width / 2, width / 2))
+        bar
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .position(x: x, y: y)
+    }
+}
+
+/// Something went wrong, but the book is still there to read.
+struct ReaderBanner: View {
+    let message: String
+    let retry: (() -> Void)?
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: VarqSpacing.small) {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.varqErrorIcon).accessibilityHidden(true)
+            Text(message).font(VarqTypography.control).lineSpacing(VarqSpacing.micro).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: VarqSpacing.regular)
+            if let retry {
+                Button("Try again", action: retry)
+                    .buttonStyle(.plain)
+                    .font(VarqTypography.controlStrong)
+                    .padding(.horizontal, VarqSpacing.cozy)
+                    .frame(height: VarqSheetLayout.buttonHeight)
+                    .background(Color.varqErrorButton, in: RoundedRectangle(cornerRadius: VarqRadius.small))
+            }
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(VarqTypography.microStrong)
+                    .frame(width: VarqSheetLayout.buttonHeight, height: VarqSheetLayout.buttonHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+        }
+        .foregroundStyle(Color.varqErrorInk)
+        .padding(.vertical, VarqSpacing.small)
+        .padding(.horizontal, VarqSpacing.cozy)
+        .background(Color.varqErrorSurface, in: RoundedRectangle(cornerRadius: VarqRadius.search))
+        .overlay { RoundedRectangle(cornerRadius: VarqRadius.search).strokeBorder(Color.varqErrorIcon.opacity(VarqOpacity.bannerEdge)) }
+        .accessibilityElement(children: .contain)
+    }
+}
