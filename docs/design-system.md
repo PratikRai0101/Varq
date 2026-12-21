@@ -49,6 +49,16 @@ Do not introduce colors outside `DesignSystem/` without updating this file first
 - **Reading text** is Georgia or New York. Do not use a sans-serif for book text.
 - Sentence case throughout: no Title Case, no ALL CAPS, except the format mark on a typeset cover.
 
+## Controls and layout
+
+Measurements live in `VarqSpacing`, `VarqRadius`, `VarqStroke`, `VarqControlSize`, `VarqLibraryLayout`, `VarqReaderLayout` and `VarqSheetLayout`. Buttons come from `VarqControls.swift`:
+
+- `VarqSunButtonStyle` — the one primary action on a screen, a sun-filled capsule. Disabled, it falls back to `field` and `inkTertiary`.
+- `VarqGhostButtonStyle` — quiet text actions beside it.
+- `VarqBarButtonStyle` — toolbar buttons, 30 pt high.
+- `VarqSheetButtonStyle` — secondary, primary and destructive buttons on sheets. A destructive action that isn't the sheet's purpose sits alone at the left as danger-colored text.
+- `VarqSegmentedPicker`, `varqField()`, `varqFocusRing(_:)`, `varqSheet(width:)`.
+
 ## Iconography and motifs
 
 - App mark: a minimal geometric compass/star shape (see mockup reference) in `varqTerracotta` or `varqSaffron` on `varqIndigo` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.

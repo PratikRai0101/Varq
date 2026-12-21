@@ -25,6 +25,19 @@ enum VarqRadius {
     static let dropZone: CGFloat = 16
 }
 
+enum VarqStroke {
+    static let focus: CGFloat = 2
+    static let strongFocus: CGFloat = 3
+    static let focusGap: CGFloat = 2
+}
+
+enum VarqControlSize {
+    static let sunLarge: CGFloat = 42
+    static let sunSmall: CGFloat = 32
+    static let bar: CGFloat = 30
+    static let segment: CGFloat = 24
+}
+
 enum VarqLayout {
     static let coverGridMinimumWidth: CGFloat = 180
     static let bookCoverAspectRatio: CGFloat = 0.68
@@ -70,6 +83,7 @@ enum VarqMotion {
 }
 
 enum VarqOpacity {
+    static let segmentShadow = 0.35
     static let settingsTabBorder = 0.35
     static let settingsSecondaryText = 0.72
     static let settingsDividerLight = 0.24
