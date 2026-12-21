@@ -76,6 +76,11 @@ struct VarqApp: App {
         .defaultSize(width: VarqLibraryLayout.windowWidth, height: VarqLibraryLayout.windowHeight)
         .commandsRemoved()
         .restorationBehavior(.disabled)
+
+        Settings {
+            SettingsView().varqPalette()
+        }
+        .windowResizability(.contentSize)
     }
 
     /// Every window shares the store, the import queue and the private lock, and keeps its own place in the library.

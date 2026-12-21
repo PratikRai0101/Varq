@@ -303,6 +303,8 @@ struct VarqSegmentedPicker<Value: Hashable>: View {
     var selected: Color?
     /// Sets each label in a font of its own, for choosing a typeface.
     var font: ((Value) -> Font)?
+    /// Room beside each label when the picker is only as wide as its labels.
+    var labelPadding: CGFloat = 0
 
     var body: some View {
         HStack(spacing: VarqSpacing.micro) {
@@ -313,6 +315,7 @@ struct VarqSegmentedPicker<Value: Hashable>: View {
                     Text(option.label)
                         .font(font?(option.value) ?? (option.value == selection ? VarqTypography.captionStrong : VarqTypography.captionMedium))
                         .lineLimit(1)
+                        .padding(.horizontal, labelPadding)
                         .frame(maxWidth: .infinity, minHeight: VarqControlSize.segment)
                         .background {
                             if option.value == selection {
