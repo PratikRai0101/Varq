@@ -203,6 +203,18 @@ struct TextHighlightAnchor: Codable, Equatable, Sendable {
     }
 }
 
+extension TextHighlightAnchor {
+    /// Whether both cover some of the same text. Places without character positions only match when equal.
+    func overlaps(_ other: TextHighlightAnchor) -> Bool {
+        guard locator.isInSameResource(as: other.locator) else { return false }
+        if self == other { return true }
+        guard precision == .exactTextRange, other.precision == .exactTextRange,
+              let start = startOffset, let end = endOffset,
+              let otherStart = other.startOffset, let otherEnd = other.endOffset else { return false }
+        return start < otherEnd && otherStart < end
+    }
+}
+
 /// A PDF page-space rectangle normalized to its media box, so it remains valid across view scale changes.
 struct NormalizedPDFRect: Codable, Equatable, Sendable {
     let x: Double

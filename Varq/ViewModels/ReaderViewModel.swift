@@ -699,7 +699,7 @@ final class ReaderViewModel {
         for note in book.notes {
             guard let noteAnchor = try? JSONDecoder().decode(ReadingNoteAnchor.self, from: note.anchorData),
                   let textSelection = noteAnchor.textSelection,
-                  anchorsOverlap(textSelection, selection) else {
+                  textSelection.overlaps(selection) else {
                 continue
             }
             await deleteNote(note)
@@ -722,7 +722,7 @@ final class ReaderViewModel {
     private func removeHighlight(matching selection: TextHighlightAnchor) async {
         for highlight in book.highlights {
             guard let anchor = try? JSONDecoder().decode(TextHighlightAnchor.self, from: highlight.locatorData),
-                  anchorsOverlap(anchor, selection) else {
+                  anchor.overlaps(selection) else {
                 continue
             }
             _ = await deleteHighlight(highlight)
@@ -730,32 +730,8 @@ final class ReaderViewModel {
         }
     }
 
-    private func anchorsOverlap(_ first: TextHighlightAnchor, _ second: TextHighlightAnchor) -> Bool {
-        guard sameResource(first.locator, second.locator) else {
-            return false
-        }
-        if first == second {
-            return true
-        }
-        guard first.precision == .exactTextRange,
-              second.precision == .exactTextRange,
-              let firstStart = first.startOffset,
-              let firstEnd = first.endOffset,
-              let secondStart = second.startOffset,
-              let secondEnd = second.endOffset else {
-            return false
-        }
-        return firstStart < secondEnd && secondStart < firstEnd
-    }
-
     private func sameReaderLocation(_ first: BookLocator, _ second: BookLocator) -> Bool {
-        sameResource(first, second) && abs(first.progression - second.progression) < 0.03
-    }
-
-    private func sameResource(_ first: BookLocator, _ second: BookLocator) -> Bool {
-        first.format == second.format &&
-            first.spineIndex == second.spineIndex &&
-            first.resourceHref == second.resourceHref
+        first.isInSameResource(as: second) && abs(first.progression - second.progression) < 0.03
     }
 
     private func openNote(id: UUID) {
