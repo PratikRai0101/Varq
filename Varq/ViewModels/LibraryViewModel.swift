@@ -151,17 +151,8 @@ final class LibraryViewModel {
         metadataRefreshError = nil
         do {
             guard !book.isPrivate else { throw LibraryMetadataRefreshError.privateBook }
-            let metadata: (title: String, author: String, coverImageData: Data?)
-            switch book.format {
-            case .pdf:
-                let pdf = try await PDFParserService().parse(at: managedFileURL, fallbackTitle: book.title)
-                metadata = (pdf.title, pdf.author, pdf.coverImageData)
-            case .epub:
-                let epub = try await EpubParserService().parse(at: managedFileURL)
-                metadata = (epub.title, epub.author, epub.coverImageData)
-            case .cbz, .cbr:
-                throw LibraryMetadataRefreshError.unsupportedFormat
-            }
+            let metadata = try await BookMetadataService()
+                .details(for: book.format, at: managedFileURL, fallbackTitle: book.title)
             // Protection can change while the parser actor is running.
             guard !book.isPrivate else { throw LibraryMetadataRefreshError.privateBook }
             let original = (title: book.title, author: book.author, coverImageData: book.coverImageData)
