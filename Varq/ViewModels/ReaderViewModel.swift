@@ -91,7 +91,6 @@ final class ReaderViewModel {
     var canRetry: Bool { failedAction != nil }
     private(set) var pagePosition: ReaderPagePosition?
     private(set) var progress = 0.0
-    var highlightedBook: Book { book }
     var bookTitle: String { book.title }
     /// The contents entry the current page belongs to.
     var currentChapterTitle: String? { currentContentsEntry?.title }
@@ -440,21 +439,6 @@ final class ReaderViewModel {
         aiAssistantService.availability
     }
 
-    func presentIntelligenceUnavailableMessage() {
-        guard case .unavailable(let reason) = localIntelligenceAvailability else {
-            return
-        }
-        intelligenceUnavailableReason = reason
-    }
-
-    func requestChapterRecap() async {
-        await requestReadingAid(.chapterRecap)
-    }
-
-    func requestVisiblePageExplanation() async {
-        await requestReadingAid(.visiblePageExplanation)
-    }
-
     func requestReadingAid(_ kind: ReadingAidKind) async {
         guard case .allowed = intelligenceConsentService.access(for: book) else {
             pendingReadingAidKind = kind
@@ -475,10 +459,6 @@ final class ReaderViewModel {
     func cancelPrivateBookIntelligenceConsent() {
         pendingReadingAidKind = nil
         isPrivateBookIntelligenceConsentPresented = false
-    }
-
-    func dismissGeneratedReadingAid() {
-        generatedReadingAid = nil
     }
 
     func saveGeneratedReadingAidAsNote() {

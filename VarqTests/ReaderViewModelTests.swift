@@ -227,7 +227,7 @@ struct ReaderViewModelTests {
         #expect(viewModel.currentLocator == locator)
     }
 
-    @Test func publishesWhyReadingAidsAreUnavailable() throws {
+    @Test func publishesWhyReadingAidsAreUnavailable() async throws {
         let locator = try epubLocator(progression: 0)
         let assistant = AIAssistantService(
             availabilityProvider: ReaderTestAIAssistantAvailabilityProvider(.unavailable(.appleIntelligenceDisabled)),
@@ -242,7 +242,7 @@ struct ReaderViewModelTests {
             aiAssistantService: assistant
         )
 
-        viewModel.presentIntelligenceUnavailableMessage()
+        await viewModel.requestReadingAid(.chapterRecap)
 
         #expect(viewModel.intelligenceUnavailableReason == .appleIntelligenceDisabled)
     }
@@ -335,7 +335,7 @@ struct ReaderViewModelTests {
         )
         await viewModel.open()
 
-        await viewModel.requestChapterRecap()
+        await viewModel.requestReadingAid(.chapterRecap)
 
         #expect(viewModel.generatedReadingAid?.kind == .chapterRecap)
         #expect(viewModel.generatedReadingAid?.text == "Chapter recap")
@@ -389,7 +389,7 @@ struct ReaderViewModelTests {
             intelligenceConsentService: ReadingIntelligenceConsentService(store: ReaderTestConsentStore())
         )
 
-        await viewModel.requestChapterRecap()
+        await viewModel.requestReadingAid(.chapterRecap)
         #expect(viewModel.isPrivateBookIntelligenceConsentPresented)
         #expect(await responder.prompts.isEmpty)
         await viewModel.grantPrivateBookIntelligenceConsent()
@@ -432,7 +432,6 @@ struct ReaderViewModelTests {
         await viewModel.grantPrivateBookIntelligenceConsent()
 
         #expect(viewModel.generatedReadingAid?.kind == kind)
-        viewModel.dismissGeneratedReadingAid()
         await viewModel.requestReadingAid(.explain)
         #expect(!viewModel.isPrivateBookIntelligenceConsentPresented)
         #expect(viewModel.generatedReadingAid?.kind == .explain)
