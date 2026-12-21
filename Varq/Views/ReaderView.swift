@@ -61,6 +61,7 @@ struct ReaderView: View {
             Text("Varq will read the selected text or this page on your Mac. Nothing leaves the device, and this applies to this book only.")
         }
         .readerPalette(for: model)
+        .focusedSceneValue(\.openReader, OpenReader(model: model, screen: screen, close: close))
         .task {
             model.configurePersistence(using: modelContext)
             await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme)

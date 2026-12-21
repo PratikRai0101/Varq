@@ -67,5 +67,6 @@ struct BookWindow: View {
         }
         .modifier(LibrarySheets(window: window))
         .environment(window)
+        .focusedSceneValue(\.bookWindow, window)
     }
 }

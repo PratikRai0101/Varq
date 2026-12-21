@@ -44,6 +44,7 @@ struct LibraryView: View {
         .modifier(LibrarySheets(window: window))
         .modifier(LibraryAlerts(window: window))
         .environment(window)
+        .focusedSceneValue(\.libraryWindow, window)
     }
 }
 

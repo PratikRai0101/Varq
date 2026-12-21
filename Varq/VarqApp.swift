@@ -67,6 +67,7 @@ struct VarqApp: App {
         .modelContainer(sharedModelContainer)
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: VarqLibraryLayout.windowWidth, height: VarqLibraryLayout.windowHeight)
+        .commands { VarqCommands() }
 
         WindowGroup("Book", id: VarqWindowID.book, for: UUID.self) { $bookID in
             BookWindow(bookID: bookID, makeWindow: makeWindow).varqPalette()

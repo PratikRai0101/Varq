@@ -50,6 +50,29 @@ struct LibraryWindowViewModelTests {
         #expect(setup.window.openBook == nil)
     }
 
+    @Test func theMenusActOnTheShelfOnlyWhileItIsInFront() throws {
+        let setup = try makeSetup()
+        let book = try setup.addBook("One")
+        let missing = try setup.addBook("Gone", hasFile: false)
+        let window = setup.window
+        window.start()
+        #expect(window.isShelfInFront)
+        #expect(window.bookForNewWindow == nil, "Nothing is picked.")
+
+        window.cursor = missing.id
+        #expect(window.bookForNewWindow == nil)
+        window.cursor = book.id
+        #expect(window.bookForNewWindow?.id == book.id)
+
+        window.open(book)
+        #expect(!window.isShelfInFront)
+        #expect(window.bookForNewWindow == nil)
+        window.exportHighlights()
+        guard case let .exportHighlights(exported) = window.sheet else { return #expect(Bool(false), "The export sheet is up.") }
+        #expect(exported?.id == book.id)
+        #expect(!window.canExportHighlights, "One sheet at a time.")
+    }
+
     @Test func aPrivateBookOpensOnlyAfterUnlockingAndClosesWhenLocked() async throws {
         let setup = try makeSetup()
         let book = try setup.addBook("Secret", isPrivate: true)
