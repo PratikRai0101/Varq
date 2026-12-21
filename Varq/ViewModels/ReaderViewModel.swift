@@ -98,7 +98,7 @@ final class ReaderViewModel {
         pace.timeLeft(at: progress).map { ReadingDurationText.estimate(for: $0) + " left" }
     }
     var progressLabel: String {
-        ["\(Int((progress * 100).rounded()))%", timeLeftLabel].compactMap { $0 }.joined(separator: " · ")
+        ["\(Int((progress * 100).rounded(.down)))%", timeLeftLabel].compactMap { $0 }.joined(separator: " · ")
     }
     var currentContentsEntry: ReaderTableOfContentsEntry? {
         guard let page = pagePosition?.lastPage else { return nil }
