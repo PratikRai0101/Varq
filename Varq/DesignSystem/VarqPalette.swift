@@ -148,7 +148,7 @@ extension EnvironmentValues {
 private struct VarqPaletteModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @AppStorage(AppSettingsKey.appearance) private var appearanceRawValue = AppAppearance.system.rawValue
+    @AppStorage(AppSettingsKey.appearance, store: AppEnvironment.defaults) private var appearanceRawValue = AppAppearance.system.rawValue
 
     func body(content: Content) -> some View {
         let increased = contrast == .increased

@@ -78,6 +78,7 @@ final class UserDefaultsAppSettingsStore: AppSettingsStoring {
                 comicPageLayout: stringValue(forKey: AppSettingsKey.defaultComicPageLayout, default: .singlePage),
                 comicPageFit: stringValue(forKey: AppSettingsKey.defaultComicPageFit, default: .fitHeight),
                 comicCoverOnItsOwn: boolValue(forKey: AppSettingsKey.defaultComicCoverOnItsOwn, default: true),
+                pdfPageFit: stringValue(forKey: AppSettingsKey.defaultPDFPageFit, default: .fitPage),
                 epubPageLayout: stringValue(forKey: AppSettingsKey.defaultEpubPageLayout, default: .twoPageSpread),
                 fontFamily: stringValue(forKey: AppSettingsKey.defaultFontFamily, default: .newYork),
                 fontSize: doubleValue(forKey: AppSettingsKey.defaultFontSize, default: ReadingAppearance.defaultFontSize),
@@ -99,6 +100,7 @@ final class UserDefaultsAppSettingsStore: AppSettingsStoring {
         defaults.set(readingAppearance.comicPageLayout.rawValue, forKey: AppSettingsKey.defaultComicPageLayout)
         defaults.set(readingAppearance.comicPageFit.rawValue, forKey: AppSettingsKey.defaultComicPageFit)
         defaults.set(readingAppearance.comicCoverOnItsOwn, forKey: AppSettingsKey.defaultComicCoverOnItsOwn)
+        defaults.set(readingAppearance.pdfPageFit.rawValue, forKey: AppSettingsKey.defaultPDFPageFit)
         defaults.set(readingAppearance.epubPageLayout.rawValue, forKey: AppSettingsKey.defaultEpubPageLayout)
         defaults.set(readingAppearance.fontFamily.rawValue, forKey: AppSettingsKey.defaultFontFamily)
         defaults.set(readingAppearance.fontSize, forKey: AppSettingsKey.defaultFontSize)
@@ -146,6 +148,7 @@ enum AppSettingsKey {
     static let defaultComicPageLayout = "defaultComicPageLayout"
     static let defaultComicPageFit = "defaultComicPageFit"
     static let defaultComicCoverOnItsOwn = "defaultComicCoverOnItsOwn"
+    static let defaultPDFPageFit = "defaultPDFPageFit"
     static let defaultEpubPageLayout = "defaultEpubPageLayout"
     static let defaultFontFamily = "defaultReaderFontFamily"
     static let defaultFontSize = "defaultReaderFontSize"
@@ -162,6 +165,7 @@ enum AppSettingsKey {
         defaultComicPageLayout,
         defaultComicPageFit,
         defaultComicCoverOnItsOwn,
+        defaultPDFPageFit,
         defaultEpubPageLayout,
         defaultFontFamily,
         defaultFontSize,
