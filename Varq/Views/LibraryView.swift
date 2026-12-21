@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -59,6 +60,7 @@ struct LibraryView: View {
             window.privateShelf.applicationDidBecomeActive()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in window.refreshWeek() }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in window.refreshWeek() }
         .modifier(LibrarySheets(window: window))
         .modifier(LibraryAlerts(window: window))
         .environment(window)
