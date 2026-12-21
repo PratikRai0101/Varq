@@ -1,8 +1,15 @@
 import Foundation
 
-nonisolated enum ObsidianVaultExportError: Error, Equatable, Sendable {
+nonisolated enum ObsidianVaultExportError: LocalizedError, Equatable, Sendable {
     case destinationIsNotDirectory
     case unmanagedFileConflict(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .destinationIsNotDirectory: "The vault folder isn't there any more. Choose it again."
+        case let .unmanagedFileConflict(path): "“\(path)” in the vault wasn't made by Varq, so it was left alone. Move or rename it, then export again."
+        }
+    }
 }
 
 nonisolated struct ObsidianVaultExportReport: Equatable, Sendable {
@@ -11,10 +18,13 @@ nonisolated struct ObsidianVaultExportReport: Equatable, Sendable {
 }
 
 /// Writes only Varq-owned Markdown below `Varq/` in a user-selected Obsidian vault.
-nonisolated struct ObsidianVaultExportService {
+@MainActor
+struct ObsidianVaultExportService {
     private static let managedMarker = "<!-- Varq-managed -->"
 
-    func export(books: [Book], to vaultURL: URL) throws -> ObsidianVaultExportReport {
+    /// Author and collection pages also list the books in `library` that were exported before,
+    /// so exporting one book doesn't drop the others from them.
+    func export(books: [Book], among library: [Book] = [], to vaultURL: URL) throws -> ObsidianVaultExportReport {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: vaultURL.path, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw ObsidianVaultExportError.destinationIsNotDirectory
@@ -48,17 +58,25 @@ nonisolated struct ObsidianVaultExportService {
             try writeManaged(artifactsMarkdown(for: book), relativePath: artifactPath, under: root)
         }
 
-        let authors = Dictionary(grouping: publicBooks, by: \Book.author)
-        for (author, authorBooks) in authors {
+        let exportedIDs = Set(publicBooks.map(\.id))
+        let earlierBooks = library.filter { book in
+            !book.isPrivate && !exportedIDs.contains(book.id)
+                && FileManager.default.fileExists(atPath: root.appendingPathComponent("Books/\(book.id.uuidString).md").path)
+        }
+        let linkedBooks = (publicBooks + earlierBooks).sorted { $0.id.uuidString < $1.id.uuidString }
+
+        let authors = Dictionary(grouping: linkedBooks, by: { stableID(for: $0.author) })
+        for book in publicBooks {
+            let author = book.author
             let path = "Authors/\(stableID(for: author)).md"
-            let links = authorBooks.sorted { $0.id.uuidString < $1.id.uuidString }.map { "- [[Books/\($0.id.uuidString)|\($0.title)]]" }.joined(separator: "\n")
+            let links = (authors[stableID(for: author)] ?? []).map { "- [[Books/\($0.id.uuidString)|\($0.title)]]" }.joined(separator: "\n")
             try writeManaged("\(Self.managedMarker)\n---\nvarq_id: \"author-\(stableID(for: author))\"\nvarq_kind: \"author\"\n---\n\n# \(author)\n\n\(links)\n", relativePath: path, under: root)
         }
         let collections = Dictionary(
             uniqueKeysWithValues: publicBooks.flatMap { $0.collections ?? [] }.map { ($0.id, $0) }
         )
         for collection in collections.values {
-            let links = publicBooks.filter { book in
+            let links = linkedBooks.filter { book in
                 (book.collections ?? []).contains { $0.id == collection.id }
             }.map { "- [[Books/\($0.id.uuidString)|\($0.title)]]" }.joined(separator: "\n")
             try writeManaged("\(Self.managedMarker)\n---\nvarq_id: \"collection-\(collection.id.uuidString)\"\nvarq_kind: \"collection\"\n---\n\n# \(collection.name)\n\n\(links)\n", relativePath: "Collections/\(collection.id.uuidString).md", under: root)
@@ -67,9 +85,7 @@ nonisolated struct ObsidianVaultExportService {
     }
 
     private func artifactsMarkdown(for book: Book) -> String {
-        let highlights = book.highlights.sorted { $0.dateCreated < $1.dateCreated }.map { "> \($0.selectedText)\n\n\($0.note ?? "")" }.joined(separator: "\n\n")
-        let notes = book.notes.sorted { $0.dateCreated < $1.dateCreated }.map { "## Note\n\n\($0.body)" }.joined(separator: "\n\n")
-        return "\(Self.managedMarker)\n---\nvarq_id: \"artifacts-\(book.id.uuidString)\"\nvarq_kind: \"reading_artifacts\"\nbook: \"[[Books/\(book.id.uuidString)|\(book.title)]]\"\n---\n\n# Reading Artifacts\n\n\(highlights)\n\n\(notes)\n"
+        "\(Self.managedMarker)\n---\nvarq_id: \"artifacts-\(book.id.uuidString)\"\nvarq_kind: \"reading_artifacts\"\nbook: \"[[Books/\(book.id.uuidString)|\(book.title)]]\"\n---\n\n\(HighlightMarkdown.text(for: book))\n"
     }
 
     private func writeManaged(_ text: String, relativePath: String, under root: URL) throws {

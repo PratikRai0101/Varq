@@ -31,6 +31,9 @@ struct ReaderAnnotation: Identifiable {
             : date.formatted(day.year())
     }
 
+    /// Reading order.
+    static func isEarlier(_ first: ReaderAnnotation, than second: ReaderAnnotation) -> Bool { first.position < second.position }
+
     /// Where the annotation starts, for ordering: chapter, then page, then place on the page.
     fileprivate var position: (Int, Int, Double) {
         var offset = 0.0
