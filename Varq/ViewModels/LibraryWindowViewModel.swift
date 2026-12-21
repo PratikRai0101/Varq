@@ -91,6 +91,9 @@ final class LibraryWindowViewModel {
         if let cursor, !ids.contains(cursor) { self.cursor = nil }
     }
 
+    /// The goal may have changed in Settings.
+    func refreshWeek() { week = goalService.week() }
+
     func url(for book: Book) -> URL { libraryDirectory.appendingPathComponent(book.libraryRelativePath) }
     func isMissing(_ book: Book) -> Bool { missingBookIDs.contains(book.id) }
 

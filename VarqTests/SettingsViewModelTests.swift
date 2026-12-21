@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Varq
 
@@ -28,6 +29,23 @@ struct SettingsViewModelTests {
         #expect(viewModel.settings.defaultReadingAppearance == readingAppearance)
         #expect(store.settings == viewModel.settings)
         #expect(appliedAppearances == [.black])
+    }
+
+    @Test func theDailyGoalIsSharedWithTheLibrary() throws {
+        let suiteName = "SettingsViewModelTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let goalService = ReadingGoalService(defaults: defaults)
+        goalService.setDailyGoal(minutes: 20)
+        let viewModel = SettingsViewModel(
+            store: InMemoryAppSettingsStore(settings: AppSettings()), applyAppearance: { _ in }, goalService: goalService
+        )
+        #expect(viewModel.dailyGoalMinutes == 20)
+
+        viewModel.setDailyGoal(minutes: 45)
+
+        #expect(viewModel.dailyGoalMinutes == 45)
+        #expect(goalService.progress().dailyGoalMinutes == 45)
     }
 
     @Test func restoresDefaultsWithoutChangingBookData() {

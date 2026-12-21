@@ -32,9 +32,15 @@ final class SettingsViewModel {
 
     private let store: any AppSettingsStoring
     private let applyAppearance: (AppAppearance) -> Void
+    private let goalService: ReadingGoalService
+
+    static let goalChoices = [0, 10, 15, 20, 30, 45, 60]
+    static let lockChoices = [0, 1, 5, 15, 60]
 
     var selectedTab: Tab = .general
     private(set) var settings: AppSettings
+    /// Zero means no goal.
+    private(set) var dailyGoalMinutes: Int
 
     convenience init() {
         self.init(
@@ -47,11 +53,19 @@ final class SettingsViewModel {
 
     init(
         store: any AppSettingsStoring,
-        applyAppearance: @escaping (AppAppearance) -> Void
+        applyAppearance: @escaping (AppAppearance) -> Void,
+        goalService: ReadingGoalService = ReadingGoalService()
     ) {
         self.store = store
         self.applyAppearance = applyAppearance
+        self.goalService = goalService
         settings = store.load()
+        dailyGoalMinutes = goalService.progress().dailyGoalMinutes
+    }
+
+    func setDailyGoal(minutes: Int) {
+        goalService.setDailyGoal(minutes: minutes)
+        dailyGoalMinutes = goalService.progress().dailyGoalMinutes
     }
 
     func setAppearance(_ appearance: AppAppearance) {

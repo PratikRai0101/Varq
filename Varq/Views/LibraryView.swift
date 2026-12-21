@@ -40,6 +40,7 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             window.privateShelf.applicationDidBecomeActive()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in window.refreshWeek() }
         .sheet(item: $window.sheet, content: sheet)
         .modifier(LibraryAlerts(window: window))
         .environment(window)
