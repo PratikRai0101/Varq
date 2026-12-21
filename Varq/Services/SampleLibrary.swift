@@ -4,9 +4,7 @@ import SwiftData
 import SwiftUI
 import ZIPFoundation
 
-/// Made-up books for looking at every screen without a real library. Opened with `--sample-library`.
-///
-/// Add `--empty` for the first run, or `--many` for a large library.
+/// Made-up books for looking at every screen without a real library. See `AppEnvironment.sampleLibrary`.
 @MainActor
 enum SampleLibrary {
     private struct Entry {
@@ -38,11 +36,11 @@ enum SampleLibrary {
     ]
 
     static func fill(_ context: ModelContext, libraryDirectory: URL) {
-        guard !ProcessInfo.processInfo.arguments.contains("--empty") else { return }
+        guard AppEnvironment.sampleLibrary != "empty" else { return }
         do {
             try FileManager.default.createDirectory(at: libraryDirectory, withIntermediateDirectories: true)
             var all = entries
-            if ProcessInfo.processInfo.arguments.contains("--many") {
+            if AppEnvironment.sampleLibrary == "many" {
                 let subjects = ["Rivers", "Brine", "Arches", "Lanterns", "Orchards", "Bridges", "Dust", "Embers", "Fields", "Glass", "Harbours", "Islands", "Kites", "Maps", "Oars", "Quills", "Tides", "Umbrellas", "Valleys", "Winters", "Yarn"]
                 all += (0..<240).map { index in
                     Entry(title: "\(subjects[index % subjects.count]) of the \(["North", "South", "East", "West"][index % 4]) \(index)",

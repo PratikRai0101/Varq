@@ -8,17 +8,18 @@ nonisolated enum AppEnvironment {
     static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         || ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil
 
-    /// Debug builds opened with `--sample-library` show made-up books, for trying out and photographing screens.
-    static let usesSampleLibrary: Bool = {
+    /// Debug builds opened with `-VarqSample books`, `empty` or `many` show made-up books,
+    /// for trying out and photographing screens.
+    static let sampleLibrary: String? = {
         #if DEBUG
-        return ProcessInfo.processInfo.arguments.contains("--sample-library")
+        return UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["VarqSample"] as? String
         #else
-        return false
+        return nil
         #endif
     }()
 
     /// Nothing is kept, and the person's own library is never opened.
-    static let isTemporary = isRunningTests || usesSampleLibrary
+    static let isTemporary = isRunningTests || sampleLibrary != nil
 
     static let applicationSupportDirectory: URL? = {
         guard isTemporary else {
