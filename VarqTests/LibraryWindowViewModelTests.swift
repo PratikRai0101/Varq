@@ -138,4 +138,22 @@ struct LibraryWindowViewModelTests {
         #expect(setup.window.cursorBook?.title == "Cedar")
         #expect(!setup.window.moveCursor(toLetter: "Z"))
     }
+
+    @Test func searchResultsOpenFromTheKeyboard() throws {
+        let setup = try makeSetup()
+        for title in ["Salt", "Salt Road", "Pepper"] { _ = try setup.addBook(title) }
+        setup.window.reload()
+        setup.window.library.searchText = "salt"
+        setup.window.searchChanged()
+        let results = setup.window.library.searchResults.books.map(\.id)
+        #expect(setup.window.cursor == results[0])
+        setup.window.moveSearchCursor(by: 1)
+        setup.window.moveSearchCursor(by: 1)
+        #expect(setup.window.cursor == results[1])
+        setup.window.openSearchCursor()
+        #expect(setup.window.openBook?.book.id == results[1])
+        setup.window.library.searchText = ""
+        setup.window.searchChanged()
+        #expect(setup.window.cursor == nil)
+    }
 }

@@ -11,14 +11,12 @@ final class LibraryWindowViewModel {
         case newCollection([Book])
         case editCollection(BookCollection)
         case editDetails(Book)
-        case exportHighlights(Book?)
 
         var id: String {
             switch self {
             case .newCollection: "new-collection"
             case let .editCollection(collection): "collection-\(collection.id)"
             case let .editDetails(book): "details-\(book.id)"
-            case .exportHighlights: "export"
             }
         }
     }
@@ -301,6 +299,20 @@ final class LibraryWindowViewModel {
     func targets(for book: Book) -> [Book] {
         guard selection.contains(book.id), selection.count > 1 else { return [book] }
         return library.books.filter { selection.contains($0.id) }
+    }
+
+    /// Up and down through search results, from the search field.
+    func moveSearchCursor(by step: Int) {
+        let ids = library.searchResults.books.map(\.id)
+        guard !ids.isEmpty else { return cursor = nil }
+        guard let index = cursor.flatMap(ids.firstIndex(of:)) else { return cursor = ids[0] }
+        cursor = ids[min(max(index + step, 0), ids.count - 1)]
+    }
+
+    func searchChanged() { cursor = library.isSearching ? library.searchResults.books.first?.id : nil }
+
+    func openSearchCursor() {
+        if let book = library.searchResults.books.first(where: { $0.id == cursor }) { open(book) }
     }
 
     var cursorBook: Book? { cursor.flatMap { id in library.books.first { $0.id == id } } }
