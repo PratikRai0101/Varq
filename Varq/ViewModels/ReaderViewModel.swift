@@ -743,9 +743,11 @@ final class ReaderViewModel {
     }
 
     private func updateReadingAppearance(_ appearance: ReadingAppearance, savesToBook: Bool = true) async {
+        let previous = readingAppearance
+        // Set first, so a second change made while the page is still reflowing builds on this one.
+        readingAppearance = appearance
         do {
             try await renderer.updateReadingAppearance(appearance)
-            readingAppearance = appearance
             if savesToBook { book.readingAppearanceData = try JSONEncoder().encode(appearance) }
             currentLocator = renderer.currentLocator
             persistCurrentLocator()
@@ -753,6 +755,7 @@ final class ReaderViewModel {
             await renderer.renderNotes(book.notes)
             errorMessage = nil
         } catch {
+            if readingAppearance == appearance { readingAppearance = previous }
             errorMessage = error.localizedDescription
         }
     }
