@@ -24,7 +24,19 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         guard let publication, let currentLocator, !publication.spine.isEmpty else {
             return 0
         }
-        return min(max((Double(currentLocator.spineIndex) + currentLocator.progression) / Double(publication.spine.count), 0), 1)
+        return publication.textMap.fraction(
+            spineIndex: currentLocator.spineIndex,
+            progression: currentLocator.progression
+        )
+    }
+    var pagePosition: ReaderPagePosition? {
+        guard let publication, let currentLocator else { return nil }
+        // The text at the top of the page decides its number; progression reaches 1 on a chapter's last page.
+        let firstVisible = Double(pagination.pageIndex) / Double(max(pagination.pageCount, 1))
+        return ReaderPagePosition(
+            firstPage: publication.textMap.page(spineIndex: currentLocator.spineIndex, progression: firstVisible),
+            pageCount: publication.textMap.pageCount
+        )
     }
 
     override init() {
@@ -142,32 +154,48 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         guard let publication else {
             return []
         }
-        if let navigationURL = epubNavigationURL(in: publication.rootDirectory),
-           let navigationMarkup = try? String(contentsOf: navigationURL, encoding: .utf8),
-           let navigationEntries = authoredTableOfContents(
-                navigationMarkup,
-                navigationURL: navigationURL,
-                publication: publication
-           ),
-           !navigationEntries.isEmpty {
-            return navigationEntries
-        }
-
-        return publication.spine.enumerated().compactMap { index, resource in
-            guard let locator = try? BookLocator(
-                format: .epub,
-                spineIndex: index,
-                resourceHref: resource.href,
-                progression: 0
-            ) else {
-                return nil
-            }
-            return ReaderTableOfContentsEntry(
+        return try publication.contents.enumerated().map { index, entry in
+            ReaderTableOfContentsEntry(
                 id: index,
-                title: chapterTitle(for: resource, index: index),
-                locator: locator
+                title: entry.title,
+                locator: try BookLocator(
+                    format: .epub,
+                    spineIndex: entry.spineIndex,
+                    resourceHref: publication.spine[entry.spineIndex].href,
+                    progression: entry.progression
+                ),
+                depth: entry.depth,
+                page: publication.textMap.page(spineIndex: entry.spineIndex, progression: entry.progression),
+                fragment: entry.fragment
             )
         }
+    }
+
+    func go(to entry: ReaderTableOfContentsEntry) async throws {
+        guard let fragment = entry.fragment else {
+            try await go(to: entry.locator)
+            return
+        }
+        try await loadSpineResource(at: entry.locator.spineIndex, progression: 0)
+        guard let argument = String(data: try JSONEncoder().encode(fragment), encoding: .utf8) else { return }
+        let position = try await evaluate(script: """
+        (() => {
+            const target = document.getElementById(\(argument));
+            return target ? target.getBoundingClientRect().left - document.body.getBoundingClientRect().left : null;
+        })();
+        """)
+        guard let position = position as? NSNumber else { return }
+        try await showPage(pagination.pageIndex(containing: position.doubleValue))
+        await renderNotes(storedNotes)
+    }
+
+    func pageNumber(for locator: BookLocator) -> Int? {
+        publication?.textMap.page(spineIndex: locator.spineIndex, progression: locator.progression)
+    }
+
+    func pageNumber(for anchor: TextHighlightAnchor) -> Int? {
+        guard let offset = anchor.startOffset else { return pageNumber(for: anchor.locator) }
+        return publication?.textMap.page(spineIndex: anchor.locator.spineIndex, characterOffset: offset)
     }
 
     func currentChapterText() async throws -> String? {
@@ -176,70 +204,6 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return nil
         }
         return text
-    }
-
-    private func epubNavigationURL(in rootDirectory: URL) -> URL? {
-        let enumerator = FileManager.default.enumerator(
-            at: rootDirectory,
-            includingPropertiesForKeys: nil
-        )
-        while let url = enumerator?.nextObject() as? URL {
-            let name = url.lastPathComponent.lowercased()
-            if name.hasSuffix(".ncx") || name == "nav.xhtml" || name == "nav.html" {
-                return url
-            }
-        }
-        return nil
-    }
-
-    private func authoredTableOfContents(
-        _ markup: String,
-        navigationURL: URL,
-        publication: EpubPublication
-    ) -> [ReaderTableOfContentsEntry]? {
-        let pattern: String
-        if navigationURL.pathExtension.lowercased() == "ncx" {
-            pattern = "(?s)<navPoint\\b.*?<text[^>]*>(.*?)</text>.*?<content\\s+src=\\\"([^\\\"]+)\\\""
-        } else {
-            pattern = "(?s)<a[^>]+href=\\\"([^\\\"]+)\\\"[^>]*>(.*?)</a>"
-        }
-        guard let expression = try? NSRegularExpression(pattern: pattern) else { return nil }
-        return expression.matches(in: markup, range: NSRange(markup.startIndex..., in: markup)).compactMap { match in
-            let titleRange = navigationURL.pathExtension.lowercased() == "ncx" ? 1 : 2
-            let hrefRange = navigationURL.pathExtension.lowercased() == "ncx" ? 2 : 1
-            guard let title = Range(match.range(at: titleRange), in: markup),
-                  let href = Range(match.range(at: hrefRange), in: markup) else { return nil }
-            let target = String(markup[href]).split(separator: "#", maxSplits: 1).first.map(String.init) ?? ""
-            let targetURL = navigationURL.deletingLastPathComponent().appendingPathComponent(target).standardizedFileURL
-            guard let spineIndex = publication.spine.firstIndex(where: { $0.fileURL.standardizedFileURL == targetURL }),
-                  let locator = try? BookLocator(format: .epub, spineIndex: spineIndex, resourceHref: publication.spine[spineIndex].href, progression: 0) else { return nil }
-            let plainTitle = String(markup[title]).replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
-            return plainTitle.isEmpty ? nil : ReaderTableOfContentsEntry(id: match.range.location, title: plainTitle, locator: locator)
-        }
-    }
-
-    private func chapterTitle(for resource: EpubSpineResource, index: Int) -> String {
-        if let markup = try? String(contentsOf: resource.fileURL, encoding: .utf8),
-           let expression = try? NSRegularExpression(
-                pattern: "<(?:title|h1)[^>]*>(.*?)</(?:title|h1)>",
-                options: [.caseInsensitive, .dotMatchesLineSeparators]
-           ),
-           let match = expression.firstMatch(
-                in: markup,
-                range: NSRange(markup.startIndex..., in: markup)
-           ),
-           let range = Range(match.range(at: 1), in: markup) {
-            let title = markup[range]
-                .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !title.isEmpty {
-                return title
-            }
-        }
-
-        let filename = URL(fileURLWithPath: resource.href).deletingPathExtension().lastPathComponent
-        let readableFilename = filename.replacingOccurrences(of: "-", with: " ")
-        return readableFilename.isEmpty ? "Chapter \(index + 1)" : readableFilename
     }
 
     private func configureContextMenu() {

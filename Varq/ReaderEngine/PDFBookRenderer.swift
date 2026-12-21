@@ -51,7 +51,7 @@ extension PDFView: PDFNavigationView {
 }
 
 @MainActor
-final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotationInteractionProviding, VisiblePageProviding {
+final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotationInteractionProviding, VisiblePageProviding, TableOfContentsProviding {
     private let navigationView: any PDFNavigationView
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
@@ -66,6 +66,11 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
             return 0
         }
         return min(max(Double(currentLocator.spineIndex) / Double(document.pageCount - 1), 0), 1)
+    }
+
+    var pagePosition: ReaderPagePosition? {
+        guard let document = navigationView.document, let currentLocator else { return nil }
+        return ReaderPagePosition(firstPage: currentLocator.spineIndex + 1, pageCount: document.pageCount)
     }
 
     init() {
@@ -94,6 +99,34 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
             progression: 0
         )
         try await go(to: initialLocator)
+    }
+
+    func pageNumber(for locator: BookLocator) -> Int? { locator.spineIndex + 1 }
+
+    func tableOfContents() async throws -> [ReaderTableOfContentsEntry] {
+        guard let document = navigationView.document, let root = document.outlineRoot else { return [] }
+        var entries: [ReaderTableOfContentsEntry] = []
+        func append(_ parent: PDFOutline, depth: Int) throws {
+            for index in 0..<parent.numberOfChildren {
+                guard let child = parent.child(at: index) else { continue }
+                let title = child.label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if let page = child.destination?.page, !title.isEmpty {
+                    let pageIndex = document.index(for: page)
+                    if pageIndex != NSNotFound {
+                        entries.append(ReaderTableOfContentsEntry(
+                            id: entries.count,
+                            title: title,
+                            locator: try BookLocator(format: .pdf, spineIndex: pageIndex, progression: 0),
+                            depth: depth,
+                            page: pageIndex + 1
+                        ))
+                    }
+                }
+                try append(child, depth: depth + 1)
+            }
+        }
+        try append(root, depth: 0)
+        return entries
     }
 
     func setAnnotationActionHandler(_ handler: @escaping (ReaderAnnotationAction) -> Void) {

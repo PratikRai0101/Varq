@@ -167,7 +167,8 @@ final class ReaderViewModel {
 
     func navigateToTableOfContentsEntry(_ entry: ReaderTableOfContentsEntry) async {
         do {
-            try await renderer.go(to: entry.locator)
+            guard let contentsProvider = renderer as? any TableOfContentsProviding else { return }
+            try await contentsProvider.go(to: entry)
             currentLocator = renderer.currentLocator
             persistCurrentLocator()
         } catch {

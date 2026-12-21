@@ -154,6 +154,16 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
         return min(max(Double(lastVisiblePage) / Double(publication.pages.count - 1), 0), 1)
     }
 
+    var pagePosition: ReaderPagePosition? {
+        guard let publication, let currentLocator else { return nil }
+        let pages = spreadLayout(for: publication).pages(containing: currentLocator.spineIndex)
+        return ReaderPagePosition(
+            firstPage: (pages.first ?? currentLocator.spineIndex) + 1,
+            lastPage: pages.last.map { $0 + 1 },
+            pageCount: publication.pages.count
+        )
+    }
+
     init() {
         pageView = CBZImageView()
         publicationService = CbzPublicationService()
@@ -205,6 +215,8 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
             try await go(to: currentLocator)
         }
     }
+
+    func pageNumber(for locator: BookLocator) -> Int? { locator.spineIndex + 1 }
 
     func close() async {
         if let publication {

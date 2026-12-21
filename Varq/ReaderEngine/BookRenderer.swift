@@ -6,11 +6,16 @@ protocol BookRenderer: AnyObject {
     var view: NSView { get }
     var currentLocator: BookLocator? { get }
     var readingProgressFraction: Double { get }
+    /// The pages on screen, or nil when nothing is open.
+    var pagePosition: ReaderPagePosition? { get }
     var supportedFormat: BookFormat { get }
 
     func open(bookURL: URL, at locator: BookLocator?) async throws
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws
     func updateViewport() async throws
+    /// The page a saved place falls on, for contents, highlights and notes.
+    func pageNumber(for locator: BookLocator) -> Int?
+    func pageNumber(for anchor: TextHighlightAnchor) -> Int?
     func close() async
     func goForward() async throws -> Bool
     func goBackward() async throws -> Bool
@@ -23,6 +28,14 @@ protocol BookRenderer: AnyObject {
 extension BookRenderer {
     var readingProgressFraction: Double {
         currentLocator?.progression ?? 0
+    }
+
+    var pagePosition: ReaderPagePosition? { nil }
+
+    func pageNumber(for locator: BookLocator) -> Int? { nil }
+
+    func pageNumber(for anchor: TextHighlightAnchor) -> Int? {
+        pageNumber(for: anchor.locator)
     }
 
     func updateViewport() async throws {}

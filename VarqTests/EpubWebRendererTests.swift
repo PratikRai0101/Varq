@@ -116,6 +116,38 @@ struct EpubWebRendererTests {
         await renderer.close()
     }
 
+    @Test func contentsEntriesOpenTheirPlaceInsideAChapter() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let filler = (1...60).map { "<p>Paragraph \($0) with enough words in it to take up a line or two of the page.</p>" }.joined()
+        let book = try makeIsolationEpub(in: root, chapter: """
+        <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Tides</title></head><body><h1>Tides</h1>\(filler)<h2 id="ebb">Ebb</h2>\(filler)</body></html>
+        """, resources: ["OEBPS/toc.ncx": Data("""
+        <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint><navLabel><text>Tides</text></navLabel><content src="chapter.xhtml"/>
+        <navPoint><navLabel><text>Ebb</text></navLabel><content src="chapter.xhtml#ebb"/></navPoint></navPoint></navMap></ncx>
+        """.utf8)])
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: 900, height: 500), configuration: config)
+        let renderer = EpubWebRenderer(webView: webView, publicationService: EpubPublicationService(), sessionRootDirectory: root)
+        try await renderer.open(bookURL: book)
+
+        let contents = try await renderer.tableOfContents()
+        #expect(contents.map(\.title) == ["Tides", "Ebb"])
+        #expect(contents.map(\.depth) == [0, 1])
+        #expect(contents.first?.page == 1)
+        let ebb = try #require(contents.last)
+        #expect((ebb.page ?? 0) > 1)
+
+        try await renderer.go(to: ebb)
+        let left = try await browserNumber("document.getElementById('ebb').getBoundingClientRect().left", in: webView)
+        #expect(left >= 0 && left < 900)
+        let position = try #require(renderer.pagePosition)
+        #expect(position.firstPage > 1 && position.firstPage <= position.pageCount)
+        await renderer.close()
+        #expect(renderer.pagePosition == nil)
+    }
+
     @Test func bookAuthoredScriptsDoNotExecuteButReaderScriptsStillWork() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

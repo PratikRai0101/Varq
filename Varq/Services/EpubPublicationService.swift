@@ -6,9 +6,20 @@ struct EpubSpineResource: Equatable, Sendable {
     let fileURL: URL
 }
 
+/// A contents entry resolved to a place in the spine.
+struct EpubContentsEntry: Equatable, Sendable {
+    let title: String
+    let spineIndex: Int
+    let fragment: String?
+    let progression: Double
+    let depth: Int
+}
+
 struct EpubPublication: Equatable, Sendable {
     let rootDirectory: URL
     let spine: [EpubSpineResource]
+    let textMap: EpubTextMap
+    let contents: [EpubContentsEntry]
 }
 
 enum EpubPublicationError: Error, Equatable {
@@ -60,7 +71,16 @@ actor EpubPublicationService {
                 }
                 return EpubSpineResource(href: reference.href, fileURL: resourceURL)
             }
-            return EpubPublication(rootDirectory: rootDirectory, spine: spine)
+            // Page numbers and contents are extras: an unreadable chapter must not stop the book opening.
+            let textMap = EpubTextMap(chapters: spine.map { resource in
+                (try? Data(contentsOf: resource.fileURL)).map(EpubTextMap.scan) ?? .init(length: 0)
+            })
+            return EpubPublication(
+                rootDirectory: rootDirectory,
+                spine: spine,
+                textMap: textMap,
+                contents: contents(in: rootDirectory, packagePath: packagePath, spine: spine, textMap: textMap)
+            )
         } catch {
             try? fileManager.removeItem(at: rootDirectory)
             throw error
@@ -72,6 +92,80 @@ actor EpubPublicationService {
             return
         }
         try fileManager.removeItem(at: publication.rootDirectory)
+    }
+
+    private func contents(
+        in rootDirectory: URL,
+        packagePath: String,
+        spine: [EpubSpineResource],
+        textMap: EpubTextMap
+    ) -> [EpubContentsEntry] {
+        let candidates = navigationURLs(in: rootDirectory, packagePath: packagePath)
+        for url in candidates {
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let entries = EpubNavigationParser.items(in: data, isNCX: url.pathExtension.lowercased() == "ncx")
+                .compactMap { item in entry(for: item, navigationURL: url, spine: spine, textMap: textMap) }
+            if !entries.isEmpty { return entries }
+        }
+        return spine.enumerated().map { index, resource in
+            EpubContentsEntry(title: chapterTitle(for: resource, index: index), spineIndex: index, fragment: nil, progression: 0, depth: 0)
+        }
+    }
+
+    private func entry(
+        for item: EpubContentsItem,
+        navigationURL: URL,
+        spine: [EpubSpineResource],
+        textMap: EpubTextMap
+    ) -> EpubContentsEntry? {
+        let parts = item.href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard let path = parts.first else { return nil }
+        let directory = navigationURL.deletingLastPathComponent()
+        let target = path.isEmpty ? navigationURL : directory.appendingPathComponent(path.removingPercentEncoding ?? path)
+        let targetPath = target.standardizedFileURL.path
+        guard let spineIndex = spine.firstIndex(where: { $0.fileURL.standardizedFileURL.path == targetPath }) else { return nil }
+        let fragment = parts.count > 1 && !parts[1].isEmpty ? parts[1].removingPercentEncoding ?? parts[1] : nil
+        let offset = fragment.flatMap { textMap.chapters[spineIndex].anchors[$0] } ?? 0
+        return EpubContentsEntry(
+            title: item.title,
+            spineIndex: spineIndex,
+            fragment: fragment,
+            progression: textMap.progression(spineIndex: spineIndex, characterOffset: offset),
+            depth: item.depth
+        )
+    }
+
+    /// The navigation documents the package declares, then any found by name.
+    private func navigationURLs(in rootDirectory: URL, packagePath: String) -> [URL] {
+        let delegate = EpubPackageDelegate()
+        try? parseXML(Data(contentsOf: rootDirectory.appendingPathComponent(packagePath)), using: delegate)
+        var urls = delegate.navigationReferences.map {
+            rootDirectory.appendingPathComponent(resolvedArchivePath($0, relativeTo: packagePath))
+        }
+        let enumerator = fileManager.enumerator(at: rootDirectory, includingPropertiesForKeys: nil)
+        while let url = enumerator?.nextObject() as? URL {
+            let name = url.lastPathComponent.lowercased()
+            if name.hasSuffix(".ncx") || name == "nav.xhtml" || name == "nav.html" { urls.append(url) }
+        }
+        return urls
+    }
+
+    private func chapterTitle(for resource: EpubSpineResource, index: Int) -> String {
+        if let markup = try? String(contentsOf: resource.fileURL, encoding: .utf8),
+           let expression = try? NSRegularExpression(
+                pattern: "<(title|h1|h2)\\b[^>]*>(.*?)</\\1>",
+                options: [.caseInsensitive, .dotMatchesLineSeparators]
+           ),
+           let match = expression.firstMatch(in: markup, range: NSRange(markup.startIndex..., in: markup)),
+           let range = Range(match.range(at: 2), in: markup) {
+            let title = markup[range]
+                .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !title.isEmpty { return title }
+        }
+        let filename = URL(fileURLWithPath: resource.href).deletingPathExtension().lastPathComponent
+        let readableFilename = filename.replacingOccurrences(of: "-", with: " ")
+        return readableFilename.isEmpty ? "Chapter \(index + 1)" : readableFilename
     }
 
     private func destinationURL(for archivePath: String, in rootDirectory: URL) throws -> URL {
@@ -150,6 +244,10 @@ private struct EpubSpineReference {
 private final class EpubPackageDelegate: NSObject, XMLParserDelegate {
     private var manifest: [String: String] = [:]
     private var spineIDs: [String] = []
+    private var navigationReference: String?
+    private var ncxReference: String?
+
+    var navigationReferences: [String] { [navigationReference, ncxReference].compactMap { $0 } }
 
     var spineReferences: [EpubSpineReference] {
         spineIDs.compactMap { identifier in
@@ -170,6 +268,8 @@ private final class EpubPackageDelegate: NSObject, XMLParserDelegate {
                 return
             }
             manifest[identifier] = href
+            if attributeDict["properties"]?.split(separator: " ").contains("nav") == true { navigationReference = href }
+            if attributeDict["media-type"] == "application/x-dtbncx+xml" { ncxReference = href }
         case "itemref":
             guard let identifier = attributeDict["idref"] else {
                 return
