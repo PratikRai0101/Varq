@@ -9,6 +9,8 @@ enum VarqReaderLayout {
     static let toolSpacing: CGFloat = 4
     static let toolSeparatorHeight: CGFloat = 20
     static let titleMinimumGap: CGFloat = 16
+    /// The pointer brings the bar back from anywhere in this band.
+    static let barRevealHeight: CGFloat = 78
 
     // Page
     static let pageTopPadding: CGFloat = 14
@@ -20,13 +22,14 @@ enum VarqReaderLayout {
     static let trackHeight: CGFloat = 2
     static let trackMarker: CGFloat = 10
     static let trackMarkerRing: CGFloat = 2
-    static let trackHitHeight: CGFloat = 20
 
     // Side panels
     static let leftPanelWidth: CGFloat = 330
     static let rightPanelWidth: CGFloat = 360
     static let leftPanelNarrowWidth: CGFloat = 300
     static let rightPanelNarrowWidth: CGFloat = 340
+    /// Below this the page would be a sliver between two panels, so only one is open at a time.
+    static let bothPanelsMinimumWidth: CGFloat = 1120
     static let chipHeight: CGFloat = 26
     static let dot: CGFloat = 10
     static let currentDot: CGFloat = 6

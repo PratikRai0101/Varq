@@ -265,6 +265,8 @@ struct VarqSegmentedPicker<Value: Hashable>: View {
     let options: [(value: Value, label: String)]
     var track: Color?
     var selected: Color?
+    /// Sets each label in a font of its own, for choosing a typeface.
+    var font: ((Value) -> Font)?
 
     var body: some View {
         HStack(spacing: VarqSpacing.micro) {
@@ -273,7 +275,7 @@ struct VarqSegmentedPicker<Value: Hashable>: View {
                     withAnimation(reduceMotion ? nil : VarqMotion.direct) { selection = option.value }
                 } label: {
                     Text(option.label)
-                        .font(option.value == selection ? VarqTypography.captionStrong : VarqTypography.captionMedium)
+                        .font(font?(option.value) ?? (option.value == selection ? VarqTypography.captionStrong : VarqTypography.captionMedium))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, minHeight: VarqControlSize.segment)
                         .background {
