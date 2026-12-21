@@ -29,7 +29,7 @@ enum ReaderAnnotationContextMenu {
         removePageNoteAction: Selector
     ) -> [NSMenuItem] {
         let highlightMenu = NSMenu()
-        for color in HighlightColorTag.allCases {
+        for color in HighlightColorTag.offered {
             let item = NSMenuItem(
                 title: color.displayName,
                 action: highlightAction,
