@@ -185,6 +185,12 @@ final class ReaderViewModel {
         (renderer as? any TextSelectionProviding)?.setSelectionHandler { [weak self] in self?.selection = $0 }
     }
 
+    /// Saving the place moves the book to the front of the shelf. That waits while the cover is still
+    /// on its way from there, or the shelf would rearrange itself behind it.
+    var isSavingHeld = false {
+        didSet { if oldValue, !isSavingHeld { persistCurrentLocator() } }
+    }
+
     func configurePersistence(using modelContext: ModelContext) {
         self.modelContext = modelContext
     }
@@ -678,6 +684,7 @@ final class ReaderViewModel {
     func close() async {
         noteEditorState = nil
         selection = nil
+        isSavingHeld = false
         persistCurrentLocator()
         let sessionSeconds = readingSessionService.end()
         readingGoalService.record(seconds: sessionSeconds)
@@ -918,7 +925,7 @@ final class ReaderViewModel {
         pageInset = renderer.pageInset
         zoom = (renderer as? any PageZoomProviding)?.zoom ?? 1
         missingImageCount = currentLocator?.spineIndex == dismissedImagesSpineIndex ? 0 : renderer.missingImageCount
-        guard let currentLocator, let modelContext else {
+        guard !isSavingHeld, let currentLocator, let modelContext else {
             return
         }
 

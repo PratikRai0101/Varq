@@ -60,6 +60,24 @@ struct ReaderViewModelTests {
         #expect(viewModel.currentLocator == nil)
     }
 
+    @Test func theShelfStaysAsItWasUntilTheCoverHasLanded() async throws {
+        let container = try ModelContainer(
+            for: Book.self, BookCollection.self, ReadingProgress.self, Highlight.self, ReadingNote.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = ModelContext(container)
+        let book = book()
+        context.insert(book)
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: FakeBookRenderer(locator: try epubLocator(progression: 0)))
+        viewModel.configurePersistence(using: context)
+        viewModel.isSavingHeld = true
+        await viewModel.open()
+        #expect(viewModel.openState == .open)
+        #expect(book.readingProgress == nil)
+        viewModel.isSavingHeld = false
+        #expect(book.readingProgress != nil)
+    }
+
     @Test func opensAndPublishesTheRendererLocator() async throws {
         let initialLocator = try epubLocator(progression: 0)
         let renderer = FakeBookRenderer(locator: initialLocator)
