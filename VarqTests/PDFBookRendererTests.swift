@@ -135,7 +135,7 @@ struct PDFBookRendererTests {
             $0.userName == "varq-note:\(note.id.uuidString)"
         })
         #expect(annotation.contents == "A personal PDF note")
-        #expect(annotation.iconType == .comment)
+        #expect(annotation is NoteMarkerAnnotation)
     }
 
     @Test func appliesTheSelectedPageToneToThePdfView() async throws {

@@ -9,6 +9,8 @@ protocol BookRenderer: AnyObject {
     /// The pages on screen, or nil when nothing is open.
     var pagePosition: ReaderPagePosition? { get }
     var supportedFormat: BookFormat { get }
+    /// The space between the edge of the view and the text, so page furniture can line up with it.
+    var pageInset: CGFloat { get }
 
     func open(bookURL: URL, at locator: BookLocator?) async throws
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws
@@ -31,6 +33,8 @@ extension BookRenderer {
     }
 
     var pagePosition: ReaderPagePosition? { nil }
+
+    var pageInset: CGFloat { 0 }
 
     func pageNumber(for locator: BookLocator) -> Int? { nil }
 

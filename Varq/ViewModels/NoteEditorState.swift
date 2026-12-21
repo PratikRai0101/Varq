@@ -8,13 +8,13 @@ struct NoteEditorState: Identifiable {
     let initialBody: String
     let initialColor: HighlightColorTag
 
-    init(anchor: ReadingNoteAnchor, initialBody: String = "") {
+    init(anchor: ReadingNoteAnchor, initialBody: String = "", color: HighlightColorTag = .highlightYellow) {
         id = UUID()
         self.anchor = anchor
         selectedText = anchor.selectedText
         existingNote = nil
         self.initialBody = initialBody
-        initialColor = .saffron
+        initialColor = color
     }
 
     init(note: ReadingNote, anchor: ReadingNoteAnchor) {

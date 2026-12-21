@@ -4,6 +4,8 @@ import Foundation
 struct EpubPaginationLayout: Decodable, Equatable {
     let columnStride: Double
     let columnsPerPage: Int
+    /// The space left of the first column, for lining the running head up with the text.
+    var margin = 0.0
 }
 
 /// Page arithmetic for one laid-out EPUB chapter, kept separate from WebKit so it can be tested.

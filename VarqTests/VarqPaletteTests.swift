@@ -41,6 +41,24 @@ struct VarqPaletteTests {
         #expect(ReaderPalette.palette(for: .dark, nightStyle: .black).page.css == "#000000")
     }
 
+    @Test func highlightedTextStaysReadableOnEveryPage() throws {
+        for tone in ReaderPageTone.allCases {
+            for style in [VarqDarkTheme.indigo, .black, .monochrome] {
+                let palette = ReaderPalette.palette(for: tone, nightStyle: style)
+                for tag in HighlightColorTag.allCases {
+                    let ink = tag.ink(onDarkPage: palette.isDark)
+                    let text = (ink.text ?? palette.ink).color
+                    #expect(try contrast(text, blend(ink.fill, over: palette.page)) >= 4.5, "\(tag) on \(tone)")
+                }
+            }
+        }
+    }
+
+    private func blend(_ fill: VarqColor, over page: VarqColor) -> Color {
+        func mix(_ top: Double, _ bottom: Double) -> Double { top * fill.opacity + bottom * (1 - fill.opacity) }
+        return Color(.sRGB, red: mix(fill.red, page.red), green: mix(fill.green, page.green), blue: mix(fill.blue, page.blue))
+    }
+
     @Test func savedAppearancesSurviveNewSettings() throws {
         let saved = Data(#"{"pageTone":"dark","fontSize":22,"lineHeight":1.7}"#.utf8)
         let appearance = try JSONDecoder().decode(ReadingAppearance.self, from: saved)

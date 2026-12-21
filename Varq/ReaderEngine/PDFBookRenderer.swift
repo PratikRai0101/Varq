@@ -261,6 +261,28 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         )
     }
 
+    func setSelectionHandler(_ handler: @escaping (ReaderSelection?) -> Void) {
+        guard let pdfView = navigationView.renderedView as? ReaderPDFView else { return }
+        pdfView.selectionWillChange = { handler(nil) }
+        pdfView.selectionDidChange = { [weak self] in
+            Task { @MainActor in handler(try? await self?.currentSelection()) }
+        }
+    }
+
+    func clearSelection() async {
+        (navigationView.renderedView as? PDFView)?.clearSelection()
+    }
+
+    private func currentSelection() async throws -> ReaderSelection? {
+        guard let anchor = try await selectedTextHighlightAnchor(),
+              let pdfView = navigationView.renderedView as? PDFView,
+              let page = pdfView.document?.page(at: anchor.locator.spineIndex),
+              let selection = pdfView.selectedTextSelection(on: page) else { return nil }
+        var bounds = pdfView.convert(selection.bounds, from: page)
+        if !pdfView.isFlipped { bounds.origin.y = pdfView.bounds.height - bounds.maxY }
+        return ReaderSelection(anchor: anchor, bounds: bounds)
+    }
+
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws {
         // PDFKit renders embedded PDF typography, so only the native view's surrounding page tone changes.
         navigationView.setPalette(appearance.palette)
@@ -336,19 +358,22 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
             }
         }
 
-        for note in notes {
-            guard let anchor = try? JSONDecoder().decode(ReadingNoteAnchor.self, from: note.anchorData),
-                  let page = document.page(at: anchor.locator.spineIndex),
-                  let markerBounds = noteMarkerBounds(for: anchor, on: page) else {
-                continue
+        let anchored = notes.compactMap { note -> (note: ReadingNote, anchor: ReadingNoteAnchor)? in
+            guard let anchor = try? JSONDecoder().decode(ReadingNoteAnchor.self, from: note.anchorData) else { return nil }
+            return (note, anchor)
+        }
+        for (pageIndex, pageNotes) in Dictionary(grouping: anchored, by: \.anchor.locator.spineIndex) {
+            guard let page = document.page(at: pageIndex) else { continue }
+            let markers = pageNotes.compactMap { item in
+                noteMarkerBounds(for: item.anchor, on: page).map { (note: item.note, bounds: $0) }
             }
-
-            let annotation = PDFAnnotation(bounds: markerBounds, forType: .text, withProperties: nil)
-            annotation.iconType = .comment
-            annotation.color = noteColor(for: note.colorTag)
-            annotation.contents = String(note.body.prefix(240))
-            annotation.userName = "varq-note:\(note.id.uuidString)"
-            page.addAnnotation(annotation)
+            // Numbered down the page, like footnotes.
+            for (index, marker) in markers.sorted(by: { $0.bounds.maxY > $1.bounds.maxY }).enumerated() {
+                let annotation = NoteMarkerAnnotation(number: index + 1, bounds: marker.bounds)
+                annotation.contents = String(marker.note.body.prefix(240))
+                annotation.userName = "varq-note:\(marker.note.id.uuidString)"
+                page.addAnnotation(annotation)
+            }
         }
     }
 
@@ -370,7 +395,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
             let selectedRect: CGRect?
             switch textAnchor.precision {
             case .pdfSelectionGeometry:
-                selectedRect = textAnchor.pdfSelectionRects?.last?.rect(within: pageBounds)
+                selectedRect = textAnchor.pdfSelectionRects?.first?.rect(within: pageBounds)
             case .coarsePagePosition:
                 guard let position = textAnchor.approximatePosition else {
                     return nil
@@ -387,8 +412,9 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
             guard let selectedRect else {
                 return nil
             }
+            // The marker sits in the margin, level with the line the note starts on.
             return CGRect(
-                x: min(max(selectedRect.maxX, pageBounds.minX), pageBounds.maxX - size),
+                x: min(max(selectedRect.minX - size * 2, pageBounds.minX + size / 2), pageBounds.maxX - size),
                 y: min(max(selectedRect.maxY - size, pageBounds.minY), pageBounds.maxY - size),
                 width: size,
                 height: size
@@ -401,11 +427,6 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
                 height: size
             )
         }
-    }
-
-    private func noteColor(for colorTag: String) -> NSColor {
-        let color = HighlightColorTag(rawValue: colorTag)?.varqColor ?? Color.varqSaffron
-        return NSColor(color).withAlphaComponent(0.9)
     }
 
     private func addHighlightAnnotation(for rects: [CGRect], to page: PDFPage, colorTag: String) {
@@ -461,9 +482,9 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         )
     }
 
+    /// The page keeps its own white paper on every reading tone.
     private func nsColor(for colorTag: String) -> NSColor {
-        let color = HighlightColorTag(rawValue: colorTag)?.varqColor ?? Color.varqSaffron
-        return NSColor(color).withAlphaComponent(0.45)
+        NSColor((HighlightColorTag(rawValue: colorTag) ?? .saffron).ink(onDarkPage: false).fill.color)
     }
 
     func goForward() async throws -> Bool {
@@ -506,5 +527,39 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 
         navigationView.go(to: page)
         currentLocator = locator
+    }
+}
+
+/// An ink circle with the note's number, drawn on the page itself.
+final class NoteMarkerAnnotation: PDFAnnotation {
+    private let number: Int
+
+    init(number: Int, bounds: CGRect) {
+        self.number = number
+        super.init(bounds: bounds, forType: .text, withProperties: nil)
+        iconType = .comment
+    }
+
+    required init?(coder: NSCoder) {
+        number = 0
+        super.init(coder: coder)
+    }
+
+    override func draw(with box: PDFDisplayBox, in context: CGContext) {
+        let paper = ReaderPalette.palette(for: .light, nightStyle: .indigo)
+        context.saveGState()
+        defer { context.restoreGState() }
+        page?.transform(context, for: box)
+        context.setFillColor(NSColor(paper.ink.color).cgColor)
+        context.fillEllipse(in: bounds)
+        let label = NSAttributedString(string: "\(number)", attributes: [
+            .font: NSFont.systemFont(ofSize: bounds.height * 0.6, weight: .bold),
+            .foregroundColor: NSColor(paper.page.color),
+        ])
+        let size = label.size()
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        label.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
+        NSGraphicsContext.restoreGraphicsState()
     }
 }

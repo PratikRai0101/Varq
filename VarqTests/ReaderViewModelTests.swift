@@ -869,6 +869,13 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
         selectedAnchor
     }
 
+    private var selectionHandler: ((ReaderSelection?) -> Void)?
+    private(set) var clearedSelectionCount = 0
+
+    func setSelectionHandler(_ handler: @escaping (ReaderSelection?) -> Void) { selectionHandler = handler }
+    func select(_ selection: ReaderSelection?) { selectionHandler?(selection) }
+    func clearSelection() async { clearedSelectionCount += 1 }
+
     func currentChapterText() async throws -> String? {
         chapterText
     }

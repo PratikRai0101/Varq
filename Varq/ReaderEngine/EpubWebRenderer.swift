@@ -4,6 +4,9 @@ import WebKit
 
 @MainActor
 final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding, WKNavigationDelegate {
+    /// How far a page note may sit from the current page, as a share of the chapter, and still belong to it.
+    private static let pageNoteTolerance = 0.03
+
     private let webView: WKWebView
     private let publicationService: EpubPublicationService
     private let sessionStorage: ReaderSessionStorageService
@@ -38,6 +41,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             pageCount: publication.textMap.pageCount
         )
     }
+
+    var pageInset: CGFloat { pagination.layout.margin }
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -112,6 +117,26 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
 
     func selectedTextHighlightAnchor() async throws -> TextHighlightAnchor? {
+        try await currentSelection()?.anchor
+    }
+
+    func setSelectionHandler(_ handler: @escaping (ReaderSelection?) -> Void) {
+        guard let webView = webView as? ReaderWebView else { return }
+        webView.selectionWillChange = { handler(nil) }
+        webView.selectionDidChange = { [weak self] in
+            Task { @MainActor in
+                // WebKit applies the click in its own process before the selection can be read.
+                try? await Task.sleep(for: .milliseconds(VarqMotion.selectionSettleMilliseconds))
+                handler(try? await self?.currentSelection())
+            }
+        }
+    }
+
+    func clearSelection() async {
+        _ = try? await evaluate(script: "window.getSelection().removeAllRanges(); true;")
+    }
+
+    private func currentSelection() async throws -> ReaderSelection? {
         guard let currentLocator else {
             return nil
         }
@@ -128,7 +153,18 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             rootRange.setEnd(range.endContainer, range.endOffset);
             const endOffset = rootRange.toString().length;
             const content = document.body.textContent || '';
+            // Only the part in the first column counts: text that runs on starts again higher up.
+            const lines = [];
+            for (const line of range.getClientRects()) {
+                if (line.width < 1) continue;
+                if (lines.length && line.top < lines[lines.length - 1].top - 4) break;
+                lines.push(line);
+            }
+            const x = Math.min(...lines.map(line => line.left)), y = Math.min(...lines.map(line => line.top));
             return JSON.stringify({
+                x, y,
+                width: Math.max(...lines.map(line => line.right)) - x,
+                height: Math.max(...lines.map(line => line.bottom)) - y,
                 startOffset,
                 endOffset,
                 exact: selection.toString(),
@@ -142,12 +178,15 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return nil
         }
         let selection = try JSONDecoder().decode(WebTextSelection.self, from: data)
-        return try TextHighlightAnchor(
+        let anchor = try TextHighlightAnchor(
             locator: currentLocator,
             startOffset: selection.startOffset,
             endOffset: selection.endOffset,
             quote: TextQuoteSelector(exact: selection.exact, prefix: selection.prefix, suffix: selection.suffix)
         )
+        // JSON has no infinity, so a selection without visible lines arrives without a position.
+        let bounds = CGRect(x: selection.x ?? 0, y: selection.y ?? 0, width: selection.width ?? 0, height: selection.height ?? 0)
+        return ReaderSelection(anchor: anchor, bounds: bounds)
     }
 
     func tableOfContents() async throws -> [ReaderTableOfContentsEntry] {
@@ -325,8 +364,11 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 "color": highlight.colorTag
             ]
         }
-        let colorMap = HighlightColorTag.allCases.map {
-            "\($0.rawValue): '\($0.webHighlightColor)66'"
+        let isDark = appearance.palette.isDark
+        let colorMap = HighlightColorTag.allCases.map { tag in
+            let ink = tag.ink(onDarkPage: isDark)
+            let underline = ink.underline.map { "inset 0 -2px 0 \($0.css)" } ?? "none"
+            return "\(tag.rawValue): ['\(ink.fill.css)', '\(ink.text?.css ?? "inherit")', '\(underline)']"
         }.joined(separator: ",\n                ")
 
         let js = """
@@ -367,8 +409,11 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                         range.setEnd(info.node, end - info.start);
                         const mark = document.createElement('mark');
                         mark.className = 'varq-highlight';
-                        mark.style.background = colorMap[highlight.color] || colorMap.saffron;
-                        mark.style.color = 'inherit';
+                        const [fill, text, underline] = colorMap[highlight.color] || colorMap.saffron;
+                        mark.style.background = fill;
+                        mark.style.color = text;
+                        mark.style.boxShadow = underline;
+                        mark.style.borderRadius = '2px';
                         range.surroundContents(mark);
                     } catch (error) {}
                 }
@@ -384,52 +429,24 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return
         }
 
-        let markers = notes.compactMap { note -> WebNoteMarker? in
-            guard let anchor = try? JSONDecoder().decode(ReadingNoteAnchor.self, from: note.anchorData),
-                  anchor.locator.format == currentLocator.format,
-                  anchor.locator.spineIndex == currentLocator.spineIndex,
-                  anchor.locator.resourceHref == currentLocator.resourceHref else {
-                return nil
-            }
-
-            let summary = note.body.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !summary.isEmpty else {
-                return nil
-            }
-            switch anchor.kind {
-            case .textSelection:
-                guard let textAnchor = anchor.textSelection,
-                      textAnchor.precision == .exactTextRange,
-                      let endOffset = textAnchor.endOffset else {
-                    return nil
-                }
-                return WebNoteMarker(
-                    id: note.id.uuidString,
-                    kind: .textSelection,
-                    endOffset: endOffset,
-                    summary: String(summary.prefix(140)),
-                    color: note.colorTag
-                )
-            case .pageLocation:
-                guard abs(anchor.locator.progression - currentLocator.progression) < 0.03 else {
-                    return nil
-                }
-                return WebNoteMarker(
-                    id: note.id.uuidString,
-                    kind: .pageLocation,
-                    endOffset: nil,
-                    summary: String(summary.prefix(140)),
-                    color: note.colorTag
-                )
-            }
+        let markers = chapterNotes(from: notes, at: currentLocator).enumerated().compactMap { index, item -> WebNoteMarker? in
+            let (note, anchor) = item
+            let endOffset = anchor.textSelection?.endOffset
+            // A page note shows only on its own page; the others keep their numbers.
+            if endOffset == nil, abs(anchor.locator.progression - currentLocator.progression) >= Self.pageNoteTolerance { return nil }
+            return WebNoteMarker(
+                id: note.id.uuidString,
+                number: index + 1,
+                kind: anchor.kind,
+                endOffset: endOffset,
+                summary: String(note.body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
+            )
         }
         guard let markerData = try? JSONEncoder().encode(markers),
               let markerJSON = String(data: markerData, encoding: .utf8) else {
             return
         }
-        let colorMap = HighlightColorTag.allCases.map {
-            "\($0.rawValue): '\($0.webHighlightColor)'"
-        }.joined(separator: ",\n                ")
+        let palette = appearance.palette
 
         let js = """
         (() => {
@@ -444,31 +461,37 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             }
             style.textContent = `
                 .varq-note-marker, .varq-page-note-marker {
-                    display: inline-block;
+                    display: inline-grid;
+                    place-items: center;
                     box-sizing: border-box;
-                    width: 0.72em;
-                    height: 0.72em;
-                    margin-left: 0.18em;
-                    vertical-align: super;
+                    width: 0.95em;
+                    height: 0.95em;
+                    margin-left: 0.12em;
+                    vertical-align: 0.15em;
                     border-radius: 50%;
-                    background: var(--varq-note-color);
-                    border: 1px solid currentColor;
+                    background: \(palette.ink.css) !important;
+                    color: \(palette.page.css) !important;
+                    font-size: 1em;
+                    line-height: 1;
+                    text-indent: 0;
                     cursor: pointer;
                     text-decoration: none !important;
+                }
+                /* Drawn by CSS, so the digit never counts as book text in highlight positions. */
+                .varq-note-marker::before, .varq-page-note-marker::before {
+                    content: attr(data-number);
+                    font: 700 0.58em/1 -apple-system, sans-serif;
                 }
                 .varq-page-note-marker {
                     position: fixed;
                     z-index: 10;
-                    top: calc(1rem + var(--varq-note-index) * 1.5rem);
-                    right: 1rem;
+                    top: calc(0.4em + var(--varq-note-index) * 1.4em);
+                    right: max(8px, calc(var(--varq-margin, 48px) / 2 - 0.5em));
                     margin: 0;
-                    vertical-align: baseline;
+                    font-size: \(appearance.fontSize)px;
                 }
             `;
 
-            const colorMap = {
-                \(colorMap)
-            };
             const notes = \(markerJSON);
 
             function createTextWalker() {
@@ -489,7 +512,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 marker.className = note.kind === 'pageLocation' ? 'varq-page-note-marker' : 'varq-note-marker';
                 marker.title = note.summary;
                 marker.setAttribute('aria-label', 'Open note: ' + note.summary);
-                marker.style.setProperty('--varq-note-color', colorMap[note.color] || colorMap.saffron);
+                marker.dataset.number = note.number;
                 marker.style.setProperty('--varq-note-index', pageIndex);
                 return marker;
             }
@@ -517,6 +540,26 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         _ = try? await evaluate(script: js)
         // Inline markers can move the last lines of a chapter onto another page.
         try? await measurePagination()
+    }
+
+    /// This chapter's notes in reading order: the ones on a passage, then the ones on a whole page.
+    private func chapterNotes(from notes: [ReadingNote], at locator: BookLocator) -> [(ReadingNote, ReadingNoteAnchor)] {
+        notes.compactMap { note -> (ReadingNote, ReadingNoteAnchor)? in
+            guard let anchor = try? JSONDecoder().decode(ReadingNoteAnchor.self, from: note.anchorData),
+                  anchor.locator.format == locator.format,
+                  anchor.locator.spineIndex == locator.spineIndex,
+                  anchor.locator.resourceHref == locator.resourceHref,
+                  anchor.kind == .pageLocation || anchor.textSelection?.endOffset != nil,
+                  !note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return nil
+            }
+            return (note, anchor)
+        }
+        .sorted { first, second in
+            let a = (first.1.textSelection?.endOffset ?? .max, first.1.locator.progression, first.0.dateCreated)
+            let b = (second.1.textSelection?.endOffset ?? .max, second.1.locator.progression, second.0.dateCreated)
+            return a < b
+        }
     }
 
     func navigate(to highlightAnchor: TextHighlightAnchor) async throws {
@@ -855,7 +898,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     scrollbar-width: none !important;
                 }
             `;
-            return JSON.stringify({ columnStride: columnWidth + columnGap, columnsPerPage: columns });
+            document.documentElement.style.setProperty('--varq-margin', margin + 'px');
+            return JSON.stringify({ columnStride: columnWidth + columnGap, columnsPerPage: columns, margin });
         })();
         """
         let layout = try await evaluate(script: js)
@@ -928,6 +972,10 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
 }
 
 private struct WebTextSelection: Decodable {
+    let x: Double?
+    let y: Double?
+    let width: Double?
+    let height: Double?
     let startOffset: Int
     let endOffset: Int
     let exact: String
@@ -943,8 +991,8 @@ private struct WebHighlight: Encodable {
 
 private struct WebNoteMarker: Encodable {
     let id: String
+    let number: Int
     let kind: ReadingNoteAnchorKind
     let endOffset: Int?
     let summary: String
-    let color: String
 }

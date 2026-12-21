@@ -86,6 +86,7 @@ enum VarqMotion {
     /// How long a finished import list stays up when every file was added.
     static let importListLinger = 1.6
     static let focusDelayMilliseconds = 60
+    static let selectionSettleMilliseconds = 40
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 
