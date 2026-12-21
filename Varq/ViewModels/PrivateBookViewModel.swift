@@ -123,6 +123,10 @@ final class PrivateBookViewModel {
                 }
             }
             errorMessage = nil
+        } catch let error as PrivateBookKeyStoreError {
+            // The key is read before anything is written, so the book is still private
+            // and there is nothing to recover. Cancelling is a choice, not a failure.
+            errorMessage = error == .authenticationCancelled ? nil : error.localizedDescription
         } catch {
             isRecoveryComplete = false
             errorMessage = error.localizedDescription

@@ -3,6 +3,14 @@ import Foundation
 import Observation
 import SwiftData
 
+enum ReaderOpenState: Equatable {
+    case opening
+    case open
+    /// Touch ID was cancelled, so there is nothing to show and nothing went wrong.
+    case cancelled
+    case failed(String)
+}
+
 struct GeneratedReadingAidResult: Identifiable, Equatable {
     let id = UUID()
     let kind: ReadingAidKind
@@ -26,6 +34,7 @@ final class ReaderViewModel {
     private var pendingReadingAidKind: ReadingAidKind?
     private var modelContext: ModelContext?
 
+    private(set) var openState = ReaderOpenState.opening
     private(set) var currentLocator: BookLocator?
     private(set) var tableOfContents: [ReaderTableOfContentsEntry] = []
     private(set) var readingAppearance: ReadingAppearance
@@ -124,6 +133,7 @@ final class ReaderViewModel {
     }
 
     func open(at locator: BookLocator? = nil) async {
+        openState = .opening
         do {
             let initialLocator = locator ?? storedLocator()
             let readerURL = try privateBookSessionService.readerURL(for: book, managedFileURL: bookURL)
@@ -135,7 +145,11 @@ final class ReaderViewModel {
             await renderer.renderHighlights(book.highlights)
             await renderer.renderNotes(book.notes)
             errorMessage = nil
+            openState = .open
+        } catch PrivateBookKeyStoreError.authenticationCancelled {
+            openState = .cancelled
         } catch {
+            openState = .failed(error.localizedDescription)
             errorMessage = error.localizedDescription
         }
     }

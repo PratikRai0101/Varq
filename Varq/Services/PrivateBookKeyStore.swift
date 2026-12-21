@@ -76,6 +76,7 @@ final class SystemKeychainItemAccess: KeychainItemAccessing {
         ]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status != errSecUserCanceled else { throw PrivateBookKeyStoreError.authenticationCancelled }
         guard status == errSecSuccess, let data = result as? Data else {
             throw PrivateBookKeyStoreError.keychainStatus(status)
         }
@@ -89,7 +90,23 @@ final class SystemKeychainItemAccess: KeychainItemAccessing {
     }
 }
 
-enum PrivateBookKeyStoreError: Error, Equatable {
+enum PrivateBookKeyStoreError: LocalizedError, Equatable {
     case accessControlCreationFailed
+    case authenticationCancelled
     case keychainStatus(OSStatus)
+
+    var errorDescription: String? {
+        switch self {
+        case .accessControlCreationFailed:
+            "Varq could not set up Touch ID protection on this Mac."
+        case .authenticationCancelled:
+            "Touch ID was cancelled."
+        case .keychainStatus(errSecItemNotFound):
+            "The key for this private book is not in this Mac’s keychain."
+        case .keychainStatus(errSecAuthFailed):
+            "Touch ID did not recognise you. Try again."
+        case let .keychainStatus(status):
+            "The keychain could not complete the request (\(status))."
+        }
+    }
 }

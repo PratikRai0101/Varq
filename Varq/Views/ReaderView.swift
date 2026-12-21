@@ -57,6 +57,7 @@ struct ReaderView: View {
             viewModel.configurePersistence(using: modelContext)
             dailyReadingGoalMinutes = viewModel.readingGoalProgress.dailyGoalMinutes
             await viewModel.open()
+            if viewModel.openState == .cancelled { dismiss() }
         }
         .onDisappear { Task { await viewModel.close() } }
         .sheet(isPresented: $isAnnotationReplayPresented) {

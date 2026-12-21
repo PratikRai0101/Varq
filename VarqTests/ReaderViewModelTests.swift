@@ -34,6 +34,32 @@ struct ReaderViewModelTests {
         try session.closeSession()
     }
 
+    @Test func cancellingTouchIDReportsACancelledReaderInsteadOfAnError() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let book = book()
+        book.isPrivate = true
+        let keyStore = FakeSessionKeyStore(key: SymmetricKey(size: .bits256), bookID: book.id)
+        keyStore.retrievalError = PrivateBookKeyStoreError.authenticationCancelled
+        let session = PrivateBookSessionService(
+            keyStore: keyStore,
+            storage: ReaderSessionStorageService(rootDirectory: directory.appendingPathComponent("ReaderSessions"))
+        )
+        let viewModel = ReaderViewModel(
+            book: book,
+            bookURL: directory.appendingPathComponent("book.epub"),
+            renderer: FakeBookRenderer(locator: try epubLocator(progression: 0)),
+            initialReadingAppearance: ReadingAppearance(),
+            privateBookSessionService: session
+        )
+
+        await viewModel.open()
+
+        #expect(viewModel.openState == .cancelled)
+        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.currentLocator == nil)
+    }
+
     @Test func opensAndPublishesTheRendererLocator() async throws {
         let initialLocator = try epubLocator(progression: 0)
         let renderer = FakeBookRenderer(locator: initialLocator)

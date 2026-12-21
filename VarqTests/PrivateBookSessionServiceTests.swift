@@ -117,10 +117,12 @@ final class FakeSessionKeyStore: PrivateBookKeyStoring {
     let key: SymmetricKey
     let bookID: UUID
     private(set) var retrievalCount = 0
+    var retrievalError: (any Error)?
     init(key: SymmetricKey, bookID: UUID) { self.key = key; self.bookID = bookID }
     func store(_ key: SymmetricKey, for bookID: UUID) throws { }
     func key(for bookID: UUID, authenticationPrompt: String) throws -> SymmetricKey {
         retrievalCount += 1
+        if let retrievalError { throw retrievalError }
         return key
     }
     func removeKey(for bookID: UUID) throws { }
