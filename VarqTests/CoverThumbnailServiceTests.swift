@@ -30,4 +30,10 @@ struct CoverThumbnailServiceTests {
         #expect(service.cachedThumbnail(for: id, data: try png(width: 900, height: 300), maximumPixels: 150) == nil)
         #expect(await service.thumbnail(for: id, data: Data("not a picture".utf8), maximumPixels: 150) == nil)
     }
+
+    @Test func aPlaceholderPixelIsNotACover() async throws {
+        let service = CoverThumbnailService()
+        #expect(await service.thumbnail(for: UUID(), data: try png(width: 1, height: 1), maximumPixels: 150) == nil)
+        #expect(await service.thumbnail(for: UUID(), data: try png(width: 16, height: 24), maximumPixels: 150) != nil)
+    }
 }

@@ -6,7 +6,7 @@ struct BookCoverImage: View {
     @Environment(\.displayScale) private var displayScale
     let book: Book
     let width: CGFloat
-    @State private var loaded: (byteCount: Int, image: CGImage)?
+    @State private var loaded: (byteCount: Int, image: CGImage?)?
 
     var body: some View {
         content
@@ -31,12 +31,16 @@ struct BookCoverImage: View {
                     Image(decorative: image, scale: displayScale)
                         .resizable()
                         .scaledToFill()
+                } else if loaded?.byteCount == data.count {
+                    // The file's cover can't be drawn.
+                    TypesetCover(book: book, width: width)
                 } else {
                     palette.field
                 }
             }
             .task(id: data.count) {
-                guard let image = await CoverThumbnailService.shared.thumbnail(for: book.id, data: data, maximumPixels: maximumPixels) else { return }
+                let image = await CoverThumbnailService.shared.thumbnail(for: book.id, data: data, maximumPixels: maximumPixels)
+                guard !Task.isCancelled else { return }
                 loaded = (data.count, image)
             }
         } else {
