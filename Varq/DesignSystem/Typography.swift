@@ -41,6 +41,8 @@ enum VarqControlSize {
     static let bar: CGFloat = 30
     static let segment: CGFloat = 24
     static let keyCap: CGFloat = 20
+    static let radio: CGFloat = 14
+    static let radioDot: CGFloat = 6
 }
 
 enum VarqLayout {

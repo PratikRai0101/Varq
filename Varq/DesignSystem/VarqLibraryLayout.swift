@@ -97,5 +97,6 @@ enum VarqSheetLayout {
     static let bookListCoverWidth: CGFloat = 24
     static let detailsCoverWidth: CGFloat = 96
     static let previewHeight: CGFloat = 170
+    static let labelWidth: CGFloat = 80
     static let pickerHeight: CGFloat = 420
 }

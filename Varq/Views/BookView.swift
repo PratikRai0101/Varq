@@ -65,6 +65,7 @@ struct BookWindow: View {
         .onChange(of: window.privateShelf.isUnlocked) { _, isUnlocked in
             if !isUnlocked, window.openBook?.book.isPrivate == true { dismiss() }
         }
+        .modifier(LibrarySheets(window: window))
         .environment(window)
     }
 }

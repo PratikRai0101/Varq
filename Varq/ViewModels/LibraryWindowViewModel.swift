@@ -11,12 +11,14 @@ final class LibraryWindowViewModel {
         case newCollection([Book])
         case editCollection(BookCollection)
         case editDetails(Book)
+        case exportHighlights(Book?)
 
         var id: String {
             switch self {
             case .newCollection: "new-collection"
             case let .editCollection(collection): "collection-\(collection.id)"
             case let .editDetails(book): "details-\(book.id)"
+            case .exportHighlights: "export"
             }
         }
     }
@@ -272,6 +274,24 @@ final class LibraryWindowViewModel {
     }
 
     static func count(_ number: Int, _ noun: String) -> String { "\(number) \(noun)\(number == 1 ? "" : "s")" }
+
+    // MARK: Menu bar
+
+    /// Whether the shelf is what the menus act on: no book over it and nothing waiting for an answer.
+    var isShelfInFront: Bool {
+        protection.isRecoveryComplete && openBook == nil && sheet == nil && booksToDelete.isEmpty && collectionToDelete == nil
+    }
+
+    /// The book that File ▸ Open in new window acts on.
+    var bookForNewWindow: Book? {
+        guard isShelfInFront, let book = cursorBook, !isMissing(book) else { return nil }
+        return book
+    }
+
+    var canExportHighlights: Bool { protection.isRecoveryComplete && sheet == nil }
+
+    /// Starts with the book in front of the reader.
+    func exportHighlights() { sheet = .exportHighlights(openBook?.book ?? cursorBook ?? library.currentBook) }
 
     // MARK: Errors
 

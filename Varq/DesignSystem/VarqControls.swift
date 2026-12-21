@@ -234,6 +234,31 @@ struct VarqSheetButtonStyle: ButtonStyle {
     }
 }
 
+/// One of a few choices listed under each other.
+struct VarqRadioButton: View {
+    @Environment(\.varqPalette) private var palette
+    let title: String
+    let isOn: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: VarqSpacing.compact) {
+                Circle()
+                    .strokeBorder(isOn || palette.isIncreasedContrast ? palette.ink : palette.inkTertiary)
+                    .frame(width: VarqControlSize.radio, height: VarqControlSize.radio)
+                    .overlay {
+                        if isOn { Circle().fill(palette.ink).frame(width: VarqControlSize.radioDot, height: VarqControlSize.radioDot) }
+                    }
+                Text(title).font(VarqTypography.control).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 /// A single-line text field on a sheet.
 struct VarqFieldStyle: ViewModifier {
     @Environment(\.varqPalette) private var palette

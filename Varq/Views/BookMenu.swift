@@ -46,6 +46,9 @@ struct BookMenu: View {
                     .disabled(book.isPrivate)
             }
             Button("Edit title and author…") { window.sheet = .editDetails(book) }
+            if !book.isPrivate, !(book.highlights.isEmpty && book.notes.isEmpty) {
+                Button("Export highlights to Obsidian…") { window.sheet = .exportHighlights(book) }
+            }
         }
         Divider()
         Button(isOne ? "Delete book…" : "Delete \(targets.count) books…", role: .destructive) { window.booksToDelete = targets }

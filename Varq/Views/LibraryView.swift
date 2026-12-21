@@ -41,29 +41,9 @@ struct LibraryView: View {
             window.privateShelf.applicationDidBecomeActive()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in window.refreshWeek() }
-        .sheet(item: $window.sheet, content: sheet)
+        .modifier(LibrarySheets(window: window))
         .modifier(LibraryAlerts(window: window))
         .environment(window)
-    }
-
-    private func sheet(_ sheet: LibraryWindowViewModel.Sheet) -> some View {
-        Group {
-            switch sheet {
-            case let .newCollection(books):
-                CollectionEditor(collection: nil, books: books)
-            case let .editCollection(collection):
-                CollectionEditor(
-                    collection: collection,
-                    books: (collection.books ?? []).filter { !$0.isPrivate || window.privateShelf.isUnlocked }
-                )
-            case let .editDetails(book):
-                BookDetailsEditor(book: book, fileURL: window.url(for: book)) { details in
-                    window.saveDetails(of: book, title: details.title, author: details.author, coverImageData: details.coverImageData)
-                }
-            }
-        }
-        .environment(window)
-        .varqPalette()
     }
 }
 
@@ -194,6 +174,35 @@ private struct LibraryShelfScroller: View {
 
     private func animate(_ change: () -> Void) {
         withAnimation(reduceMotion ? nil : VarqMotion.direct, change)
+    }
+}
+
+/// The sheets a library or book window can show.
+struct LibrarySheets: ViewModifier {
+    @Bindable var window: LibraryWindowViewModel
+
+    func body(content: Content) -> some View {
+        content.sheet(item: $window.sheet) { sheet in
+            Group {
+                switch sheet {
+                case let .newCollection(books):
+                    CollectionEditor(collection: nil, books: books)
+                case let .editCollection(collection):
+                    CollectionEditor(
+                        collection: collection,
+                        books: (collection.books ?? []).filter { !$0.isPrivate || window.privateShelf.isUnlocked }
+                    )
+                case let .editDetails(book):
+                    BookDetailsEditor(book: book, fileURL: window.url(for: book)) { details in
+                        window.saveDetails(of: book, title: details.title, author: details.author, coverImageData: details.coverImageData)
+                    }
+                case let .exportHighlights(book):
+                    ExportSheet(book: book, library: window.library.allBooks)
+                }
+            }
+            .environment(window)
+            .varqPalette()
+        }
     }
 }
 
