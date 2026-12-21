@@ -68,6 +68,9 @@ final class ReaderViewModel {
     private var dismissedImagesSpineIndex: Int?
     /// How far in from the edge the text starts, so page furniture lines up with it.
     private(set) var pageInset: CGFloat = 0
+    private(set) var zoom = 1.0
+    /// The reader picked a size, so the page no longer follows the window.
+    private(set) var isZoomedByHand = false
     var rendererView: NSView { renderer.view }
     var supportsComicControls: Bool { renderer.supportedFormat == .cbz }
     var supportsEpubLayoutControls: Bool { renderer.supportedFormat == .epub }
@@ -290,6 +293,27 @@ final class ReaderViewModel {
         var appearance = readingAppearance
         appearance.comicPageFit = pageFit
         await updateReadingAppearance(appearance)
+    }
+
+    func setPDFPageFit(_ pageFit: PDFPageFit) async {
+        var appearance = readingAppearance
+        appearance.pdfPageFit = pageFit
+        isZoomedByHand = false
+        (renderer as? any PageZoomProviding)?.setPageFit(pageFit)
+        await updateReadingAppearance(appearance)
+    }
+
+    func stepZoom(up: Bool) { setZoom(PageZoom.stepped(from: zoom, up: up)) }
+
+    func setZoom(_ zoom: Double) {
+        guard let renderer = renderer as? any PageZoomProviding else { return }
+        renderer.setZoom(zoom)
+        self.zoom = renderer.zoom
+        isZoomedByHand = true
+    }
+
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> NSImage? {
+        await (renderer as? any PageThumbnailProviding)?.thumbnail(ofPage: index, fitting: size)
     }
 
     func setPageTone(_ pageTone: ReaderPageTone) async {
@@ -869,6 +893,7 @@ final class ReaderViewModel {
         pagePosition = renderer.pagePosition
         progress = max(0, min(1, renderer.readingProgressFraction))
         pageInset = renderer.pageInset
+        zoom = (renderer as? any PageZoomProviding)?.zoom ?? 1
         missingImageCount = currentLocator?.spineIndex == dismissedImagesSpineIndex ? 0 : renderer.missingImageCount
         guard let currentLocator, let modelContext else {
             return

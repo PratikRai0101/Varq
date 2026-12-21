@@ -47,6 +47,10 @@ struct CBZBookRendererTests {
 
         #expect(try await renderer.goBackward())
         #expect(renderer.currentLocator?.spineIndex == 0)
+
+        let thumbnail = try #require(await renderer.thumbnail(ofPage: 1, fitting: CGSize(width: 30, height: 45)))
+        #expect(max(thumbnail.size.width, thumbnail.size.height) <= 45)
+        #expect(await renderer.thumbnail(ofPage: 2, fitting: CGSize(width: 30, height: 45)) == nil)
     }
 
     @Test func suppliesTheCurrentComicPageForLocalOCR() async throws {

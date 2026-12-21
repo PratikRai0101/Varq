@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageIO
 
 @MainActor
 protocol CBZPageView: AnyObject {
@@ -77,6 +78,7 @@ private final class ComicImageCanvasView: NSView {
     private var viewportSize = NSSize(width: 1, height: 1)
 
     override var isFlipped: Bool { true }
+    private var gaps: CGFloat { VarqReaderLayout.comicPageGap * CGFloat(max(images.count - 1, 0)) }
 
     func updateViewportSize(_ viewportSize: NSSize) {
         guard self.viewportSize != viewportSize else {
@@ -89,7 +91,7 @@ private final class ComicImageCanvasView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         let pageSizes = images.map(renderedSize(for:))
-        var horizontalOrigin = max((bounds.width - pageSizes.reduce(0) { $0 + $1.width }) / 2, 0)
+        var horizontalOrigin = max((bounds.width - pageSizes.reduce(gaps) { $0 + $1.width }) / 2, 0)
         for (image, pageSize) in zip(images, pageSizes) {
             let verticalOrigin = max((bounds.height - pageSize.height) / 2, 0)
             image.draw(
@@ -100,13 +102,13 @@ private final class ComicImageCanvasView: NSView {
                 respectFlipped: true,
                 hints: nil
             )
-            horizontalOrigin += pageSize.width
+            horizontalOrigin += pageSize.width + VarqReaderLayout.comicPageGap
         }
     }
 
     private func updateCanvasSize() {
         let sizes = images.map(renderedSize(for:))
-        let width = max(sizes.reduce(0) { $0 + $1.width }, viewportSize.width)
+        let width = max(sizes.reduce(gaps) { $0 + $1.width }, viewportSize.width)
         let height = max(sizes.map(\.height).max() ?? 0, viewportSize.height)
         frame = NSRect(origin: .zero, size: NSSize(width: width, height: height))
         needsDisplay = true
@@ -120,7 +122,7 @@ private final class ComicImageCanvasView: NSView {
 
         switch pageFit {
         case .fitWidth:
-            let pageWidth = viewportSize.width / CGFloat(max(images.count, 1))
+            let pageWidth = (viewportSize.width - gaps) / CGFloat(max(images.count, 1))
             return NSSize(width: pageWidth, height: imageSize.height * (pageWidth / imageSize.width))
         case .fitHeight:
             let pageHeight = viewportSize.height
@@ -132,7 +134,7 @@ private final class ComicImageCanvasView: NSView {
 }
 
 @MainActor
-final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
+final class CBZBookRenderer: BookRenderer, VisiblePageProviding, PageThumbnailProviding {
     private let pageView: any CBZPageView
     private let publicationService: CbzPublicationService
     private let sessionStorage: ReaderSessionStorageService
@@ -227,6 +229,23 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
         currentPageURLs = []
         currentLocator = nil
         pageView.clearImage()
+    }
+
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> NSImage? {
+        guard let publication, publication.pages.indices.contains(index) else { return nil }
+        let url = publication.pages[index].fileURL
+        // Scans are large, so they are read and shrunk away from the main thread.
+        let image = await Task.detached(priority: .utility) { Self.thumbnail(at: url, longestSide: max(size.width, size.height)) }.value
+        return image.map { NSImage(cgImage: $0, size: .zero) }
+    }
+
+    nonisolated private static func thumbnail(at url: URL, longestSide: CGFloat) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(longestSide),
+        ] as CFDictionary)
     }
 
     func visiblePageImage() throws -> CGImage? {

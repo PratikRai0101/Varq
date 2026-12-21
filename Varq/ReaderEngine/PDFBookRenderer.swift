@@ -46,16 +46,18 @@ extension PDFView: PDFNavigationView {
     }
 
     func setPalette(_ palette: ReaderPalette) {
-        backgroundColor = NSColor(palette.page.color)
+        backgroundColor = NSColor(palette.surround.color)
     }
 }
 
 @MainActor
-final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotationInteractionProviding, VisiblePageProviding, TableOfContentsProviding {
+final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotationInteractionProviding, VisiblePageProviding, TableOfContentsProviding, PageThumbnailProviding, PageZoomProviding {
     private let navigationView: any PDFNavigationView
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
     private(set) var currentLocator: BookLocator?
+    /// Nil once the reader picks a size of their own.
+    private var pageFit: PDFPageFit? = .fitPage
 
     var view: NSView { navigationView.renderedView }
     let supportedFormat: BookFormat = .pdf
@@ -75,8 +77,13 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 
     init() {
         let pdfView = ReaderPDFView()
-        pdfView.autoScales = true
         pdfView.displayMode = .singlePage
+        pdfView.pageBreakMargins = NSEdgeInsets(
+            top: VarqReaderLayout.pageMargin, left: VarqReaderLayout.pageMargin,
+            bottom: VarqReaderLayout.pageMargin, right: VarqReaderLayout.pageMargin
+        )
+        pdfView.minScaleFactor = PageZoom.range.lowerBound
+        pdfView.maxScaleFactor = PageZoom.range.upperBound
         pdfView.displayDirection = .horizontal
         navigationView = pdfView
         configureContextMenu()
@@ -286,6 +293,36 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws {
         // PDFKit renders embedded PDF typography, so only the native view's surrounding page tone changes.
         navigationView.setPalette(appearance.palette)
+        // A size picked by hand survives a change of tone.
+        if pageFit != nil { setPageFit(appearance.pdfPageFit) }
+    }
+
+    func setPageFit(_ pageFit: PDFPageFit) {
+        self.pageFit = pageFit
+        applyPageFit()
+    }
+
+    func updateViewport() async throws { applyPageFit() }
+
+    var zoom: Double { (navigationView.renderedView as? PDFView).map { Double($0.scaleFactor) } ?? 1 }
+
+    func setZoom(_ zoom: Double) {
+        pageFit = nil
+        (navigationView.renderedView as? PDFView)?.scaleFactor = CGFloat(zoom)
+    }
+
+    private func applyPageFit() {
+        guard let pageFit, let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
+              let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return }
+        var size = page.bounds(for: pdfView.displayBox).size
+        if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
+        guard let scale = PageZoom.fitting(pageFit, page: size, in: pdfView.bounds.size, margin: VarqReaderLayout.pageMargin),
+              abs(CGFloat(scale) - pdfView.scaleFactor) > 0.001 else { return }
+        pdfView.scaleFactor = CGFloat(scale)
+    }
+
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> NSImage? {
+        navigationView.document?.page(at: index)?.thumbnail(of: size, for: .cropBox)
     }
 
     func visiblePageImage() throws -> CGImage? {
@@ -527,6 +564,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 
         navigationView.go(to: page)
         currentLocator = locator
+        applyPageFit()
     }
 }
 

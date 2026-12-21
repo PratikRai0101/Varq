@@ -55,6 +55,18 @@ enum ComicPageFit: String, CaseIterable, Codable, Sendable {
     }
 }
 
+enum PDFPageFit: String, CaseIterable, Codable, Sendable {
+    case fitWidth
+    case fitPage
+
+    var displayName: String {
+        switch self {
+        case .fitWidth: "Fit width"
+        case .fitPage: "Fit page"
+        }
+    }
+}
+
 enum EpubPageLayout: String, CaseIterable, Codable, Sendable {
     case singlePage
     case twoPageSpread
@@ -129,6 +141,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
     var comicPageLayout: ComicPageLayout
     var comicPageFit: ComicPageFit
     var comicCoverOnItsOwn: Bool
+    var pdfPageFit: PDFPageFit
     var epubPageLayout: EpubPageLayout
     var fontFamily: ReadingFontFamily
     var fontSize: Double
@@ -146,6 +159,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
         comicPageLayout: ComicPageLayout = .singlePage,
         comicPageFit: ComicPageFit = .fitHeight,
         comicCoverOnItsOwn: Bool = true,
+        pdfPageFit: PDFPageFit = .fitPage,
         epubPageLayout: EpubPageLayout = .twoPageSpread,
         fontFamily: ReadingFontFamily = .newYork,
         fontSize: Double = Self.defaultFontSize,
@@ -158,6 +172,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
         self.comicPageLayout = comicPageLayout
         self.comicPageFit = comicPageFit
         self.comicCoverOnItsOwn = comicCoverOnItsOwn
+        self.pdfPageFit = pdfPageFit
         self.epubPageLayout = epubPageLayout
         self.fontFamily = fontFamily
         self.fontSize = fontSize
@@ -168,7 +183,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case pageTone, comicReadingDirection, comicPageLayout, comicPageFit, comicCoverOnItsOwn
-        case epubPageLayout, fontFamily, fontSize, lineHeight, horizontalMargin
+        case pdfPageFit, epubPageLayout, fontFamily, fontSize, lineHeight, horizontalMargin
     }
 
     /// Settings added later fall back to their default instead of discarding what was saved.
@@ -180,6 +195,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
         comicPageLayout = try values.decodeIfPresent(ComicPageLayout.self, forKey: .comicPageLayout) ?? fallback.comicPageLayout
         comicPageFit = try values.decodeIfPresent(ComicPageFit.self, forKey: .comicPageFit) ?? fallback.comicPageFit
         comicCoverOnItsOwn = try values.decodeIfPresent(Bool.self, forKey: .comicCoverOnItsOwn) ?? fallback.comicCoverOnItsOwn
+        pdfPageFit = try values.decodeIfPresent(PDFPageFit.self, forKey: .pdfPageFit) ?? fallback.pdfPageFit
         epubPageLayout = try values.decodeIfPresent(EpubPageLayout.self, forKey: .epubPageLayout) ?? fallback.epubPageLayout
         fontFamily = try values.decodeIfPresent(ReadingFontFamily.self, forKey: .fontFamily) ?? fallback.fontFamily
         fontSize = try values.decodeIfPresent(Double.self, forKey: .fontSize) ?? fallback.fontSize
