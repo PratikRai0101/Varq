@@ -1,421 +1,287 @@
 import SwiftData
 import SwiftUI
 
+/// An open book, filling its window.
 struct ReaderView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.varqDarkTheme) private var darkTheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var isReaderFocused: Bool
-    @State private var viewModel: ReaderViewModel
-    @State private var pageTurnDirection: PageTurnDirection = .forward
-    @State private var pageTurnProgress: CGFloat = 0
-    @State private var outgoingPage: NSImage?
-    @State private var isTurningPage = false
-    @State private var isHighlightsPresented = false
-    @State private var isTableOfContentsPresented = false
-    @State private var isAssistantSidebarPresented = false
-    @State private var isAnnotationReplayPresented = false
-    private let assistantCompletionService = ReadingAssistantCompletionService()
-
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @State private var model: ReaderViewModel
+    @State private var screen: ReaderScreen
+    @State private var isOpeningShown = false
+    private let book: Book
     private let close: () -> Void
+    private let assistantCompletionService = ReadingAssistantCompletionService()
 
     init(
         book: Book, bookURL: URL, renderer: some BookRenderer, keyCache: PrivateBookKeyCache,
         showsContents: Bool, close: @escaping () -> Void
     ) {
-        _viewModel = State(initialValue: ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer, keyCache: keyCache))
-        _isTableOfContentsPresented = State(initialValue: showsContents)
+        _model = State(initialValue: ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer, keyCache: keyCache))
+        _screen = State(initialValue: ReaderScreen(format: book.format, showsContents: showsContents))
+        self.book = book
         self.close = close
     }
 
     var body: some View {
         ZStack {
-            darkTheme.background
-
-            if isAssistantSidebarPresented {
-                HSplitView {
-                    readerCanvas
-                    assistantSidebar
-                        .frame(
-                            minWidth: VarqLayout.readingAssistantSidebarMinimumWidth,
-                            idealWidth: VarqLayout.readingAssistantSidebarIdealWidth,
-                            maxWidth: VarqLayout.readingAssistantSidebarMaximumWidth
-                        )
+            ReaderGround()
+            if case let .failed(message) = model.openState {
+                ReaderProblemView(title: "Varq couldn't open this book", message: Text(message)) {
+                    Button("Try again") { Task { await model.open() } }.buttonStyle(VarqSunButtonStyle())
+                    Button("Back to library", action: close).buttonStyle(VarqGhostButtonStyle())
                 }
             } else {
-                readerCanvas
-            }
-
-            if let errorMessage = viewModel.errorMessage {
-                VStack {
-                    Text(errorMessage)
-                        .font(VarqTypography.ui(.body))
-                        .foregroundStyle(Color.varqInkDark)
-                        .padding(VarqSpacing.regular)
-                        .background(Color.varqMaroon)
-                    Spacer()
+                ReaderDesk(model: model, screen: screen, isBarShown: screen.isBarShown || isVoiceOverOn, close: close)
+                    .disabled(screen.isReviewing || model.openState != .open)
+                    .accessibilityHidden(screen.isReviewing)
+                if screen.isReviewing { ReaderReview(model: model, screen: screen) }
+                if isOpeningShown, model.openState == .opening {
+                    ReaderOpeningView(book: book, cancel: close)
                 }
             }
+        }
+        .background { ReaderKeys(allowsSwipes: !screen.isReviewing && model.canSwipePages, perform: perform) }
+        .onContinuousHover { phase in
+            if case let .active(point) = phase { screen.pointerMoved(to: point.y) }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screen.width = $0 }
+        .sheet(item: Binding(get: { model.noteEditorState }, set: { if $0 == nil { model.cancelNoteEditing() } })) { state in
+            ReaderNoteSheet(model: model, state: state).readerPalette(for: model)
+        }
+        .alert("Use the assistant with this private book?", isPresented: Binding(
+            get: { model.isPrivateBookIntelligenceConsentPresented },
+            set: { if !$0 { model.cancelPrivateBookIntelligenceConsent() } }
+        )) {
+            Button("Not now", role: .cancel, action: model.cancelPrivateBookIntelligenceConsent)
+            Button("Continue") { Task { await model.grantPrivateBookIntelligenceConsent() } }
+        } message: {
+            Text("Varq will read the selected text or this page on your Mac. Nothing leaves the device, and this applies to this book only.")
+        }
+        .readerPalette(for: model)
+        .task {
+            model.configurePersistence(using: modelContext)
+            await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme)
+            await model.open()
+            if model.openState == .cancelled { close() }
         }
         .task {
-            viewModel.configurePersistence(using: modelContext)
-            await viewModel.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme)
-            await viewModel.open()
-            if viewModel.openState == .cancelled { close() }
+            // A book that opens at once shouldn't flash a progress screen first.
+            try? await Task.sleep(for: .milliseconds(VarqMotion.openingDelayMilliseconds))
+            isOpeningShown = true
         }
-        .onChange(of: darkTheme) { _, style in
-            Task { await viewModel.followAppearance(isDark: colorScheme == .dark, nightStyle: style) }
+        .onChange(of: colorScheme) { followAppearance() }
+        .onChange(of: darkTheme) { followAppearance() }
+        .onChange(of: model.readingAidInProgress) { _, kind in if kind != nil { screen.showAssistant() } }
+        .onChange(of: model.generatedReadingAid) { _, aid in
+            if let aid { assistantCompletionService.announceCompletion(title: "\(aid.kind.displayName) is ready") }
         }
-        .onDisappear { Task { await viewModel.close() } }
-        .sheet(isPresented: $isAnnotationReplayPresented) {
-            AnnotationReplayView(
-                highlights: viewModel.highlightedBook.highlights,
-                openHighlight: { highlight in
-                    Task { if let match = viewModel.annotations.highlights.first(where: { $0.id == highlight.id }) { await viewModel.navigate(to: match) } }
-                }
-            )
+        .onDisappear { Task { await model.close() } }
+    }
+
+    private func followAppearance() {
+        Task { await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme) }
+    }
+
+    private func perform(_ key: ReaderKey) -> Bool {
+        guard model.openState == .open else { return false }
+        if screen.isReviewing { return performInReview(key) }
+        switch key {
+        case .left: screen.turn(.backward)
+        case .right: screen.turn(.forward)
+        case .next: screen.turn(model.readsRightToLeft ? .backward : .forward)
+        case .previous: screen.turn(model.readsRightToLeft ? .forward : .backward)
+        case .first, .last:
+            guard let count = model.fixedPageCount else { return false }
+            Task { await model.goToPage(key == .first ? 1 : count) }
+        case .escape:
+            if model.selection != nil { Task { await model.clearSelection() } } else { screen.revealBar() }
+        case .enter, .delete, .editNote: return false
         }
-        .sheet(isPresented: $isHighlightsPresented) {
-            HighlightsListView(
-                book: viewModel.highlightedBook,
-                navigateToHighlight: { highlight in
-                    Task { if let match = viewModel.annotations.highlights.first(where: { $0.id == highlight.id }) { await viewModel.navigate(to: match) } }
-                },
-                deleteHighlight: { highlight in
-                    await viewModel.deleteHighlight(highlight)
-                }
-            )
+        return true
+    }
+
+    private func performInReview(_ key: ReaderKey) -> Bool {
+        guard let item = screen.reviewed(in: model.annotations)?.item else {
+            guard key == .escape else { return false }
+            screen.endReview()
+            return true
         }
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button("Home", systemImage: "house", action: close)
-                    .accessibilityHint("Return to your library")
+        switch key {
+        case .left, .previous: screen.moveReview(by: -1, in: model.annotations)
+        case .right, .next: screen.moveReview(by: 1, in: model.annotations)
+        case .escape: screen.endReview()
+        case .editNote: model.editNote(of: item)
+        case .enter:
+            screen.endReview()
+            Task { await model.navigate(to: item) }
+        case .delete: if let highlight = item.highlight { Task { _ = await model.deleteHighlight(highlight) } }
+        case .first, .last: return false
+        }
+        return true
+    }
+}
+
+private struct ReaderGround: View {
+    @Environment(\.varqPalette) private var palette
+    var body: some View { palette.land }
+}
+
+/// The bar, the panels and the page between them.
+private struct ReaderDesk: View {
+    @Environment(\.varqPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let model: ReaderViewModel
+    let screen: ReaderScreen
+    let isBarShown: Bool
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ReaderBar(title: title, close: close) { tools }
+                .background(barGround)
+                .opacity(isBarShown ? 1 : 0)
+                .animation(reduceMotion ? nil : VarqMotion.chromeFade, value: isBarShown)
+            HStack(spacing: 0) {
+                if screen.isSidebarShown, !model.supportsComicControls { ReaderSidebar(model: model, screen: screen) }
+                page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if screen.isAssistantShown { ReaderAssistantPanel(model: model, screen: screen) }
             }
-
-            if viewModel.supportsTextHighlights {
-                ToolbarItem {
-                    Button("Review annotations", systemImage: "rectangle.stack") {
-                        isAnnotationReplayPresented = true
-                    }
-                    .help("Review annotations one at a time")
-                }
-
-                ToolbarItem {
-                    Button("Highlights", systemImage: "bookmark") {
-                        isHighlightsPresented = true
-                    }
-                    .help("Browse saved highlights and notes")
-                }
-
-                ToolbarItem {
-                    HighlightCreationControls { color in
-                        Task { _ = await viewModel.createHighlight(color: color) }
-                    }
-                }
-
-                ToolbarItem {
-                    ReadingAssistantControls(
-                        availability: viewModel.localIntelligenceAvailability,
-                        isGenerating: viewModel.isGeneratingReadingAid,
-                        requestAid: { kind in
-                            Task { await viewModel.requestReadingAid(kind) }
-                        },
-                        showUnavailableMessage: viewModel.presentIntelligenceUnavailableMessage
-                    )
-                }
-
-                ToolbarItem {
-                    Button("Show assistant", systemImage: "sidebar.right") {
-                        isAssistantSidebarPresented.toggle()
-                    }
-                    .help("Show or hide the reading assistant")
-                }
-
-                ToolbarItem {
-                    Button("Add page note", systemImage: "note.text.badge.plus") {
-                        viewModel.beginPageNote()
-                    }
-                    .help("Add a note at this page")
-                }
-            }
-
-            if viewModel.supportsVisiblePageExplanation {
-                ToolbarItem {
-                    Button("Explain page", systemImage: "text.viewfinder") {
-                        Task { await viewModel.requestVisiblePageExplanation() }
-                    }
-                    .disabled(viewModel.isGeneratingReadingAid)
-                    .help("Explain readable text on this page using on-device OCR")
-                }
-            }
-
-            if viewModel.supportsEpubLayoutControls {
-                ToolbarItem {
-                    Button("Contents", systemImage: "list.bullet") {
-                        Task { await viewModel.loadTableOfContents() }
-                        isTableOfContentsPresented = true
-                    }
-                    .help("Browse the book’s table of contents")
-                }
-
-                ToolbarItem {
-                    Button("Recap chapter", systemImage: "text.append") {
-                        Task { await viewModel.requestChapterRecap() }
-                    }
-                    .disabled(viewModel.isGeneratingReadingAid)
-                    .help("Generate a recap of this chapter")
-                }
-
-                ToolbarItem {
-                    EpubLayoutControls(
-                        pageLayout: viewModel.readingAppearance.epubPageLayout,
-                        setPageLayout: { pageLayout in
-                            Task { await viewModel.setEpubPageLayout(pageLayout) }
-                        }
-                    )
-                }
-            }
-
-            if viewModel.supportsComicControls {
-                ToolbarItem {
-                    ComicReadingControls(
-                        readingDirection: viewModel.readingAppearance.comicReadingDirection,
-                        pageLayout: viewModel.readingAppearance.comicPageLayout,
-                        pageFit: viewModel.readingAppearance.comicPageFit,
-                        setReadingDirection: { readingDirection in
-                            Task { await viewModel.setComicReadingDirection(readingDirection) }
-                        },
-                        setPageLayout: { pageLayout in
-                            Task { await viewModel.setComicPageLayout(pageLayout) }
-                        },
-                        setPageFit: { pageFit in
-                            Task { await viewModel.setComicPageFit(pageFit) }
-                        }
-                    )
-                }
-            }
-
-            ToolbarItem {
-                ReaderAppearanceControls(
-                    appearance: viewModel.readingAppearance,
-                    setPageTone: { pageTone in
-                        Task { await viewModel.setPageTone(pageTone) }
-                    },
-                    setFontFamily: { fontFamily in
-                        Task { await viewModel.setFontFamily(fontFamily) }
-                    },
-                    setFontSize: { fontSize in
-                        Task { await viewModel.setFontSize(fontSize) }
-                    },
-                    setLineSpacing: { lineSpacing in
-                        Task { await viewModel.setLineSpacing(lineSpacing) }
-                    },
-                    setHorizontalMargin: { horizontalMargin in
-                        Task { await viewModel.setHorizontalMargin(horizontalMargin) }
-                    }
-                )
-            }
-
-            ToolbarItem(placement: .primaryAction) {
-                Button("Close reader", systemImage: "xmark", action: close)
-            }
-        }
-        .onChange(of: viewModel.readingAidInProgress) { _, kind in
-            if kind != nil { isAssistantSidebarPresented = true }
-        }
-        .onChange(of: viewModel.generatedReadingAid) { _, result in
-            guard let result else { return }
-            isAssistantSidebarPresented = true
-            assistantCompletionService.announceCompletion(title: "\(result.kind.displayName) is ready")
-        }
-        .sheet(isPresented: $isTableOfContentsPresented) {
-            TableOfContentsView(
-                entries: viewModel.tableOfContents,
-                selectEntry: { entry in
-                    Task { await viewModel.navigateToTableOfContentsEntry(entry) }
-                    isTableOfContentsPresented = false
-                }
-            )
-        }
-        .alert(
-            "Use local intelligence with this private book?",
-            isPresented: privateBookIntelligenceConsentBinding
-        ) {
-            Button("Not now", role: .cancel, action: viewModel.cancelPrivateBookIntelligenceConsent)
-            Button("Continue") {
-                Task { await viewModel.grantPrivateBookIntelligenceConsent() }
-            }
-        } message: {
-            Text("Varq will process selected text or readable page text on this Mac. This permission applies only to this private book and can be revoked later.")
-        }
-        .sheet(
-            item: Binding(
-                get: { viewModel.noteEditorState },
-                set: { state in
-                    if state == nil {
-                        viewModel.cancelNoteEditing()
-                    }
-                }
-            )
-        ) { state in
-            ReadingNoteEditor(
-                state: state,
-                saveNote: { body, color in
-                    Task { await viewModel.saveNote(body: body, color: color) }
-                },
-                deleteNote: { note in
-                    Task { await viewModel.deleteNote(note) }
-                },
-                cancel: viewModel.cancelNoteEditing
-            )
         }
     }
 
-    private var readerCanvas: some View {
-        ZStack {
-            NativeRendererView(rendererView: viewModel.rendererView)
+    private var title: String {
+        model.supportsEpubLayoutControls ? [model.bookTitle, model.currentChapter?.title].compactMap { $0 }.joined(separator: " · ") : model.bookTitle
+    }
 
+    private var barGround: Color {
+        if model.supportsComicControls { return palette.sky }
+        return model.supportsPageColumn ? palette.raised : palette.land
+    }
+
+    @ViewBuilder
+    private var tools: some View {
+        if model.supportsComicControls {
+            ReaderComicTools(model: model, screen: screen)
+        } else {
+            ReaderTextTools(model: model, screen: screen) {
+                if model.supportsPageColumn {
+                    ReaderPDFTools(model: model)
+                } else {
+                    ReaderAppearanceButton(screen: screen, model: model)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        let canvas = ReaderCanvas(model: model, screen: screen)
+        if model.supportsComicControls {
+            VStack(spacing: VarqSpacing.compact) {
+                canvas.padding(VarqReaderLayout.comicStagePadding)
+                ReaderComicStrip(model: model)
+            }
+        } else if model.supportsPageColumn {
+            canvas
+        } else {
+            let inset = max(model.pageInset, VarqReaderLayout.furnitureMinimumInset)
+            VStack(spacing: 0) {
+                ReaderRunningHead(model: model)
+                    .padding(.horizontal, inset)
+                    .padding(.bottom, VarqReaderLayout.runningHeadGap)
+                canvas
+                ReaderFooter(model: model)
+                    .padding(.horizontal, inset)
+                    .padding(.top, VarqReaderLayout.footerGap)
+            }
+            .padding(.top, VarqReaderLayout.pageTopPadding)
+            .padding(.bottom, VarqReaderLayout.pageBottomPadding)
+        }
+    }
+}
+
+/// The renderer's own view, with the turning page, the selection bar and any notice over it.
+private struct ReaderCanvas: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let model: ReaderViewModel
+    let screen: ReaderScreen
+    @State private var direction = PageTurnDirection.forward
+    @State private var progress: CGFloat = 0
+    @State private var outgoingPage: NSImage?
+    @State private var isTurning = false
+
+    var body: some View {
+        ZStack {
+            NativeRendererView(rendererView: model.rendererView)
             if let outgoingPage {
                 if reduceMotion {
                     Image(nsImage: outgoingPage)
                         .resizable()
-                        .opacity(1 - pageTurnProgress)
+                        .opacity(1 - progress)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 } else {
-                    PageTurnOverlay(
-                        direction: pageTurnDirection,
-                        outgoingPage: outgoingPage,
-                        progress: pageTurnProgress
-                    )
+                    PageTurnOverlay(direction: direction, outgoingPage: outgoingPage, progress: progress)
                 }
             }
         }
-        .padding(VarqSpacing.regular)
-        .focusable()
-        .focused($isReaderFocused)
-        .onAppear { isReaderFocused = true }
-        .onKeyPress(.leftArrow) {
-            performPageTurn(.backward)
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            performPageTurn(.forward)
-            return .handled
-        }
-        // WebKit and PDFKit need exclusive drag handling to create text selections.
-        // Keyboard navigation remains available while a text renderer is active.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: VarqLayout.pageTurnSwipeDistance)
-                .onEnded { value in
-                    let horizontal = value.translation.width
-                    let vertical = value.translation.height
-                    // Require a clearly horizontal, deliberate swipe to avoid
-                    // colliding with WebKit text-selection drags.
-                    guard abs(horizontal) > abs(vertical) * 2,
-                          abs(horizontal) > 80
-                    else {
-                        return
+        .overlay {
+            if let selection = model.selection {
+                GeometryReader { geometry in
+                    ReaderSelectionBarPlacement(selection: selection.bounds, size: geometry.size) {
+                        ReaderSelectionBar(model: model) {
+                            screen.showAssistant()
+                            Task { await model.requestReadingAid(.explain) }
+                        }
                     }
-                    performPageTurn(horizontal < 0 ? .forward : .backward)
-                },
-            including: viewModel.supportsTextHighlights ? .none : .all
-        )
+                }
+            }
+        }
+        .overlay(alignment: .top) { banner.padding(.horizontal, max(model.pageInset, VarqReaderLayout.furnitureMinimumInset)) }
         .background {
             GeometryReader { proxy in
-                Color.clear
-                    .task(id: proxy.size) {
-                        guard proxy.size.width > 0, proxy.size.height > 0 else {
-                            return
-                        }
-                        try? await Task.sleep(
-                            for: .milliseconds(VarqMotion.readerViewportReflowDebounceMilliseconds)
-                        )
-                        guard !Task.isCancelled else {
-                            return
-                        }
-                        await viewModel.updateReaderViewport()
-                    }
+                Color.clear.task(id: proxy.size) {
+                    guard proxy.size.width > 0, proxy.size.height > 0 else { return }
+                    try? await Task.sleep(for: .milliseconds(VarqMotion.readerViewportReflowDebounceMilliseconds))
+                    guard !Task.isCancelled else { return }
+                    await model.updateReaderViewport()
+                }
             }
+        }
+        .onChange(of: screen.requestedTurn) { _, turn in if let turn { perform(turn.direction) } }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Page")
+    }
+
+    @ViewBuilder
+    private var banner: some View {
+        if model.openState == .open, let message = model.errorMessage {
+            ReaderBanner(message: message, retry: model.canRetry ? { Task { await model.retry() } } : nil, dismiss: model.dismissError)
+        } else if model.missingImageCount > 0 {
+            let images = LibraryWindowViewModel.count(model.missingImageCount, "image")
+            ReaderBanner(
+                message: "\(images) in this chapter couldn't be shown. The text is complete.",
+                retry: { Task { await model.reloadPage() } }, dismiss: model.dismissMissingImages
+            )
         }
     }
 
-    private var assistantSidebar: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: VarqSpacing.compact) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(assistantAccentColor)
-                    .accessibilityHidden(true)
-                Text("Reading assistant")
-                    .font(VarqTypography.uiMedium(.headline))
-                    .foregroundStyle(assistantPrimaryTextColor)
-                Spacer()
-                Button("Hide assistant", systemImage: "xmark") {
-                    isAssistantSidebarPresented = false
-                }
-                .labelStyle(.iconOnly)
-                .accessibilityLabel("Hide reading assistant")
-            }
-            .padding(VarqSpacing.regular)
-
-            Divider()
-                .overlay(assistantAccentColor.opacity(VarqOpacity.settingsTabBorder))
-
-            Group {
-                if let kind = viewModel.readingAidInProgress {
-                    ReadingAssistantProgressView(kind: kind)
-                } else if let result = viewModel.generatedReadingAid {
-                    GeneratedReadingAidPanel(
-                        result: result,
-                        saveAsNote: viewModel.saveGeneratedReadingAidAsNote,
-                        dismiss: viewModel.dismissGeneratedReadingAid
-                    )
-                } else {
-                    ReadingAssistantEmptyView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(VarqSpacing.regular)
-        }
-        .background(assistantSurfaceColor)
-    }
-
-    private var assistantSurfaceColor: Color {
-        colorScheme == .dark ? darkTheme.surface : Color.varqParchmentDeep
-    }
-
-    private var assistantPrimaryTextColor: Color {
-        colorScheme == .dark ? darkTheme.primaryText : Color.varqInkLight
-    }
-
-    private var assistantAccentColor: Color {
-        colorScheme == .dark ? darkTheme.accent : Color.varqTerracotta
-    }
-
-    private var privateBookIntelligenceConsentBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.isPrivateBookIntelligenceConsentPresented },
-            set: { isPresented in
-                if !isPresented {
-                    viewModel.cancelPrivateBookIntelligenceConsent()
-                }
-            }
-        )
-    }
-
-    private func performPageTurn(_ direction: PageTurnDirection) {
+    private func perform(_ direction: PageTurnDirection) {
+        screen.pageTurned()
         // Holding an arrow key moves at once instead of queueing one animation per page.
-        guard !isTurningPage else {
+        guard !isTurning else {
             Task { await turnPage(direction) }
             return
         }
-        isTurningPage = true
+        isTurning = true
         Task {
-            defer { isTurningPage = false }
-            let page = await viewModel.pageSnapshot()
-            pageTurnDirection = direction
-            pageTurnProgress = 0
+            defer { isTurning = false }
+            let page = await model.pageSnapshot()
+            self.direction = direction
+            progress = 0
             outgoingPage = page
             guard await turnPage(direction) else {
                 outgoingPage = nil
@@ -425,22 +291,18 @@ struct ReaderView: View {
                 ? .easeInOut(duration: VarqMotion.reducedMotionPageTurnDuration)
                 : .timingCurve(0.45, 0.05, 0.25, 1, duration: VarqMotion.pageTurnDuration)
             await withCheckedContinuation { continuation in
-                withAnimation(animation) {
-                    pageTurnProgress = 1
-                } completion: {
-                    continuation.resume()
-                }
+                withAnimation(animation) { progress = 1 } completion: { continuation.resume() }
             }
             outgoingPage = nil
-            pageTurnProgress = 0
+            progress = 0
         }
     }
 
     @discardableResult
     private func turnPage(_ direction: PageTurnDirection) async -> Bool {
         switch direction {
-        case .forward: await viewModel.goForward()
-        case .backward: await viewModel.goBackward()
+        case .forward: await model.goForward()
+        case .backward: await model.goBackward()
         }
     }
 }

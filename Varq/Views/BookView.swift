@@ -3,12 +3,23 @@ import SwiftUI
 
 /// Picks the right renderer for a book and fills the window with its reader.
 struct BookView: View {
+    @Environment(LibraryWindowViewModel.self) private var window
     let open: LibraryWindowViewModel.OpenBook
     let fileURL: URL
     let keyCache: PrivateBookKeyCache
     let close: () -> Void
 
+    @ViewBuilder
     var body: some View {
+        if window.isMissing(open.book) {
+            BookMissingView(book: open.book, close: close)
+        } else {
+            reader
+        }
+    }
+
+    @ViewBuilder
+    private var reader: some View {
         switch open.book.format {
         case .epub: reader(EpubWebRenderer())
         case .pdf: reader(PDFBookRenderer())
