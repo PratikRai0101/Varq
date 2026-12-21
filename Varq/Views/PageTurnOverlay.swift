@@ -5,32 +5,59 @@ enum PageTurnDirection {
     case backward
 }
 
+/// The page being left, wiped away over the next one with a narrow warm shadow on the turning edge.
 struct PageTurnOverlay: View {
     let direction: PageTurnDirection
+    let outgoingPage: NSImage
     let progress: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
-            Rectangle()
-                .fill(Color.varqTerracotta.opacity(VarqOpacity.pageTurnOverlay))
-                .frame(width: proxy.size.width)
-                .shadow(
-                    color: Color.varqTerracotta.opacity(VarqOpacity.pageTurnShadow),
-                    radius: VarqLayout.pageTurnShadowRadius
+            let edge = PageTurnGeometry(direction: direction, width: proxy.size.width, progress: progress)
+            ZStack(alignment: .topLeading) {
+                Image(nsImage: outgoingPage)
+                    .resizable()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .mask(alignment: .topLeading) {
+                        Rectangle()
+                            .frame(width: edge.outgoingWidth)
+                            .offset(x: edge.outgoingOrigin)
+                    }
+                LinearGradient(
+                    stops: [
+                        .init(color: .varqTurnShadowDeep, location: 0),
+                        .init(color: .varqTurnShadowSoft, location: 0.4),
+                        .init(color: .clear, location: 1),
+                    ],
+                    startPoint: direction == .forward ? .leading : .trailing,
+                    endPoint: direction == .forward ? .trailing : .leading
                 )
-                .offset(x: horizontalOffset(for: proxy.size.width))
+                .frame(width: VarqLayout.pageTurnEdgeWidth)
+                .offset(x: edge.shadowOrigin)
+            }
         }
+        // The shadow belongs to the page and must never fall on the sidebar or toolbar.
+        .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
 
-    private func horizontalOffset(for width: CGFloat) -> CGFloat {
-        let remainingDistance = (1 - progress) * width
+struct PageTurnGeometry: Equatable {
+    let outgoingOrigin: CGFloat
+    let outgoingWidth: CGFloat
+    let shadowOrigin: CGFloat
+
+    init(direction: PageTurnDirection, width: CGFloat, progress: CGFloat, shadowWidth: CGFloat = VarqLayout.pageTurnEdgeWidth) {
+        let clamped = min(max(progress, 0), 1)
+        outgoingWidth = width * (1 - clamped)
         switch direction {
         case .forward:
-            return remainingDistance
+            outgoingOrigin = 0
+            shadowOrigin = outgoingWidth
         case .backward:
-            return -remainingDistance
+            outgoingOrigin = width * clamped
+            shadowOrigin = outgoingOrigin - shadowWidth
         }
     }
 }

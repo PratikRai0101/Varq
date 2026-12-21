@@ -49,9 +49,9 @@ Do not introduce new colors outside this table without updating this file first.
 
 ## Motion and animation
 
-- Page-turn transitions should use a warm-toned shadow (derived from `varqTerracotta` at low opacity), not the default cold gray system shadow.
+- A page turn wipes the old page away over the next one in 420 ms. Only a narrow shadow (`VarqLayout.pageTurnEdgeWidth`, 90 pt, umber `varqTurnShadowDeep` to terracotta `varqTurnShadowSoft`) travels with the edge, and it is clipped to the page: it never tints the whole page or falls on a sidebar.
 - Prefer spring animations (`'.spring(response:dampingFraction:)'`) over linear/ease-in-out for anything the user directly triggers (swipes, taps) — this is what makes SwiftUI feel "fluid" versus a web-wrapper.
-- Respect `reduceMotion` accessibility setting — provide a cross-fade fallback for the page-turn animation.
+- Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow.
 
 ## Settings / preferences
 

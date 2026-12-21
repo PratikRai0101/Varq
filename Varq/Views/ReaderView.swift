@@ -11,7 +11,7 @@ struct ReaderView: View {
     @State private var viewModel: ReaderViewModel
     @State private var pageTurnDirection: PageTurnDirection = .forward
     @State private var pageTurnProgress: CGFloat = 0
-    @State private var readerOpacity = 1.0
+    @State private var outgoingPage: NSImage?
     @State private var isTurningPage = false
     @State private var isHighlightsPresented = false
     @State private var isTableOfContentsPresented = false
@@ -299,13 +299,24 @@ struct ReaderView: View {
     private var readerCanvas: some View {
         ZStack {
             NativeRendererView(rendererView: viewModel.rendererView)
-                .padding(VarqSpacing.regular)
-                .opacity(readerOpacity)
 
-            if !reduceMotion {
-                PageTurnOverlay(direction: pageTurnDirection, progress: pageTurnProgress)
+            if let outgoingPage {
+                if reduceMotion {
+                    Image(nsImage: outgoingPage)
+                        .resizable()
+                        .opacity(1 - pageTurnProgress)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else {
+                    PageTurnOverlay(
+                        direction: pageTurnDirection,
+                        outgoingPage: outgoingPage,
+                        progress: pageTurnProgress
+                    )
+                }
             }
         }
+        .padding(VarqSpacing.regular)
         .focusable()
         .focused($isReaderFocused)
         .onAppear { isReaderFocused = true }
@@ -464,56 +475,42 @@ struct ReaderView: View {
     }
 
     private func performPageTurn(_ direction: PageTurnDirection) {
+        // Holding an arrow key moves at once instead of queueing one animation per page.
         guard !isTurningPage else {
+            Task { await turnPage(direction) }
             return
         }
         isTurningPage = true
-        pageTurnDirection = direction
-
-        if reduceMotion {
-            withAnimation(.easeInOut(duration: VarqMotion.reducedMotionCrossFadeDuration)) {
-                readerOpacity = 0
-            }
-        } else {
-            withAnimation(
-                .spring(
-                    response: VarqMotion.pageTurnResponse,
-                    dampingFraction: VarqMotion.pageTurnDampingFraction
-                )
-            ) {
-                pageTurnProgress = 1
-            }
-        }
-
         Task {
-            let didNavigate: Bool
-            switch direction {
-            case .forward:
-                didNavigate = await viewModel.goForward()
-            case .backward:
-                didNavigate = await viewModel.goBackward()
+            defer { isTurningPage = false }
+            let page = await viewModel.pageSnapshot()
+            pageTurnDirection = direction
+            pageTurnProgress = 0
+            outgoingPage = page
+            guard await turnPage(direction) else {
+                outgoingPage = nil
+                return
             }
-
-            if reduceMotion {
-                withAnimation(.easeInOut(duration: VarqMotion.reducedMotionCrossFadeDuration)) {
-                    readerOpacity = 1
-                }
-            } else {
-                withAnimation(
-                    .spring(
-                        response: VarqMotion.pageTurnResponse,
-                        dampingFraction: VarqMotion.pageTurnDampingFraction
-                    )
-                ) {
-                    pageTurnProgress = 0
+            let animation: Animation = reduceMotion
+                ? .easeInOut(duration: VarqMotion.reducedMotionPageTurnDuration)
+                : .timingCurve(0.45, 0.05, 0.25, 1, duration: VarqMotion.pageTurnDuration)
+            await withCheckedContinuation { continuation in
+                withAnimation(animation) {
+                    pageTurnProgress = 1
+                } completion: {
+                    continuation.resume()
                 }
             }
+            outgoingPage = nil
+            pageTurnProgress = 0
+        }
+    }
 
-            if !didNavigate {
-                readerOpacity = 1
-            }
-            try? await Task.sleep(for: .milliseconds(VarqMotion.pageTurnSettleMilliseconds))
-            isTurningPage = false
+    @discardableResult
+    private func turnPage(_ direction: PageTurnDirection) async -> Bool {
+        switch direction {
+        case .forward: await viewModel.goForward()
+        case .backward: await viewModel.goBackward()
         }
     }
 }

@@ -15,7 +15,7 @@ enum VarqLayout {
     static let sidebarIdealWidth: CGFloat = 240
     static let sidebarMaximumWidth: CGFloat = 280
     static let pageTurnSwipeDistance: CGFloat = 48
-    static let pageTurnShadowRadius: CGFloat = 16
+    static let pageTurnEdgeWidth: CGFloat = 90
     static let noteEditorMinimumWidth: CGFloat = 360
     static let noteEditorMinimumHeight: CGFloat = 260
     static let readingAidPanelMinimumHeight: CGFloat = 340
@@ -38,16 +38,12 @@ enum VarqLayout {
 }
 
 enum VarqMotion {
-    static let pageTurnResponse = 0.32
-    static let pageTurnDampingFraction = 0.82
-    static let reducedMotionCrossFadeDuration = 0.18
-    static let pageTurnSettleMilliseconds = 320
+    static let pageTurnDuration = 0.42
+    static let reducedMotionPageTurnDuration = 0.12
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 
 enum VarqOpacity {
-    static let pageTurnOverlay = 0.22
-    static let pageTurnShadow = 0.32
     static let settingsTabBorder = 0.35
     static let settingsSecondaryText = 0.72
     static let settingsDividerLight = 0.24

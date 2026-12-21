@@ -20,6 +20,8 @@ enum VarqWebColor {
 }
 
 extension Color {
+    static let varqTurnShadowDeep = Color(red: 110.0 / 255.0, green: 60.0 / 255.0, blue: 30.0 / 255.0).opacity(0.30)
+    static let varqTurnShadowSoft = varqTerracotta.opacity(0.16)
     static let varqIndigo = Color(red: 36.0 / 255.0, green: 31.0 / 255.0, blue: 61.0 / 255.0)
     static let varqIndigoLight = Color(red: 58.0 / 255.0, green: 49.0 / 255.0, blue: 96.0 / 255.0)
     static let varqBlack = Color.black

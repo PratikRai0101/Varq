@@ -183,6 +183,10 @@ final class ReaderViewModel {
         await navigate { try await renderer.goBackward() }
     }
 
+    func pageSnapshot() async -> NSImage? {
+        await PageSnapshot.capture(renderer.view)
+    }
+
     func updateReaderViewport() async {
         do {
             try await renderer.updateViewport()
