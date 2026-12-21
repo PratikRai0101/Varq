@@ -7,13 +7,15 @@ final class PrivateBookSessionService {
     private let keyStore: any PrivateBookKeyStoring
     private let storage: ReaderSessionStorageService
     private var sessionDirectories: Set<URL> = []
-    private var unlockedKeys: [UUID: SymmetricKey] = [:]
+    private let unlockedKeys: PrivateBookKeyCache
 
     init(
         cryptoService: PrivateBookCryptoService? = nil,
         keyStore: (any PrivateBookKeyStoring)? = nil,
-        storage: ReaderSessionStorageService? = nil
+        storage: ReaderSessionStorageService? = nil,
+        keyCache: PrivateBookKeyCache? = nil
     ) {
+        unlockedKeys = keyCache ?? PrivateBookKeyCache()
         self.cryptoService = cryptoService ?? PrivateBookCryptoService()
         self.keyStore = keyStore ?? PrivateBookKeyStore()
         self.storage = storage ?? .shared
@@ -30,7 +32,7 @@ final class PrivateBookSessionService {
             if let unlockedKey = unlockedKeys[book.id] {
                 key = unlockedKey
             } else {
-                key = try keyStore.key(for: book.id, authenticationPrompt: "Unlock private book")
+                key = try keyStore.key(for: book.id, authenticationPrompt: "open this private book")
                 unlockedKeys[book.id] = key
             }
             try cryptoService.decryptManagedFile(at: managedFileURL, to: decryptedURL, using: key)

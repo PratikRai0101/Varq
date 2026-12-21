@@ -5,17 +5,21 @@ struct AppSettings: Equatable, Sendable {
     var appearance: AppAppearance
     var showsReadingProgress: Bool
     var showsPrivateBookBadges: Bool
+    /// Minutes in the background before private books lock again.
+    var privateShelfLockMinutes: Int
     var defaultReadingAppearance: ReadingAppearance
 
     init(
         appearance: AppAppearance = .system,
         showsReadingProgress: Bool = true,
         showsPrivateBookBadges: Bool = true,
+        privateShelfLockMinutes: Int = 5,
         defaultReadingAppearance: ReadingAppearance = ReadingAppearance()
     ) {
         self.appearance = appearance
         self.showsReadingProgress = showsReadingProgress
         self.showsPrivateBookBadges = showsPrivateBookBadges
+        self.privateShelfLockMinutes = privateShelfLockMinutes
         self.defaultReadingAppearance = defaultReadingAppearance
     }
 }
@@ -67,6 +71,7 @@ final class UserDefaultsAppSettingsStore: AppSettingsStoring {
             appearance: stringValue(forKey: AppSettingsKey.appearance, default: .system),
             showsReadingProgress: boolValue(forKey: AppSettingsKey.showsReadingProgress, default: true),
             showsPrivateBookBadges: boolValue(forKey: AppSettingsKey.showsPrivateBookBadges, default: true),
+            privateShelfLockMinutes: defaults.object(forKey: AppSettingsKey.privateShelfLockMinutes) as? Int ?? 5,
             defaultReadingAppearance: ReadingAppearance(
                 pageTone: stringValue(forKey: AppSettingsKey.defaultPageTone, default: .sepia),
                 comicReadingDirection: stringValue(forKey: AppSettingsKey.defaultComicReadingDirection, default: .leftToRight),
@@ -86,6 +91,7 @@ final class UserDefaultsAppSettingsStore: AppSettingsStoring {
         defaults.set(settings.appearance.rawValue, forKey: AppSettingsKey.appearance)
         defaults.set(settings.showsReadingProgress, forKey: AppSettingsKey.showsReadingProgress)
         defaults.set(settings.showsPrivateBookBadges, forKey: AppSettingsKey.showsPrivateBookBadges)
+        defaults.set(settings.privateShelfLockMinutes, forKey: AppSettingsKey.privateShelfLockMinutes)
 
         let readingAppearance = settings.defaultReadingAppearance
         defaults.set(readingAppearance.pageTone.rawValue, forKey: AppSettingsKey.defaultPageTone)
@@ -134,6 +140,7 @@ enum AppSettingsKey {
     static let appearance = "appAppearanceOverride"
     static let showsReadingProgress = "showsReadingProgress"
     static let showsPrivateBookBadges = "showsPrivateBookBadges"
+    static let privateShelfLockMinutes = "privateShelfLockMinutes"
     static let defaultPageTone = "defaultReaderPageTone"
     static let defaultComicReadingDirection = "defaultComicReadingDirection"
     static let defaultComicPageLayout = "defaultComicPageLayout"
@@ -149,6 +156,7 @@ enum AppSettingsKey {
         appearance,
         showsReadingProgress,
         showsPrivateBookBadges,
+        privateShelfLockMinutes,
         defaultPageTone,
         defaultComicReadingDirection,
         defaultComicPageLayout,

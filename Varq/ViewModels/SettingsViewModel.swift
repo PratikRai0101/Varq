@@ -67,6 +67,10 @@ final class SettingsViewModel {
         update { $0.showsPrivateBookBadges = showsPrivateBookBadges }
     }
 
+    func setPrivateShelfLockMinutes(_ minutes: Int) {
+        update { $0.privateShelfLockMinutes = max(minutes, 0) }
+    }
+
     func setDefaultReadingAppearance(_ readingAppearance: ReadingAppearance) {
         update { $0.defaultReadingAppearance = readingAppearance }
     }
