@@ -84,7 +84,7 @@ enum SampleLibrary {
         let locator = try BookLocator(
             format: book.format,
             spineIndex: book.format == .epub ? chapter : 4,
-            resourceHref: book.format == .epub ? "OEBPS/chapter\(chapter).xhtml" : nil,
+            resourceHref: book.format == .epub ? "chapter\(chapter).xhtml" : nil,
             progression: book.format == .epub ? value * 6 - Double(chapter) : 0
         )
         let evening = Calendar.current.date(bySettingHour: 23, minute: 4, second: 0, of: .now.addingTimeInterval(-86_400)) ?? .now
@@ -109,13 +109,14 @@ enum SampleLibrary {
             ("he folded the sentence small and kept it, to open later", .highlightGreen, nil),
             ("The salt came by sea this year.", .highlightPink, "Counting as ritual. Compare with Okonkwo, ch. 4."),
         ]
-        let text = chapterText.joined()
         for (chapter, items) in [(3, quotes), (2, Array(quotes.prefix(2)))] {
+            // Positions count every character of the page, the heading included.
+            let text = chapterTitles[chapter] + chapterText.joined()
             for (offset, quote) in items.enumerated() {
                 guard let range = text.range(of: quote.0) else { continue }
                 let start = text.utf16.distance(from: text.startIndex, to: range.lowerBound)
                 let anchor = try TextHighlightAnchor(
-                    locator: BookLocator(format: .epub, spineIndex: chapter, resourceHref: "OEBPS/chapter\(chapter).xhtml", progression: 0.1),
+                    locator: BookLocator(format: .epub, spineIndex: chapter, resourceHref: "chapter\(chapter).xhtml", progression: 0.1),
                     startOffset: start, endOffset: start + quote.0.utf16.count,
                     quote: TextQuoteSelector(exact: quote.0)
                 )
@@ -132,6 +133,8 @@ enum SampleLibrary {
     }
 
     // MARK: Files
+
+    private static let chapterTitles = ["The ledger", "A borrowed direction", "Customs", "The harbour road", "What the tide keeps", "Salt and sugar"]
 
     private static let chapterText = [
         "By the time the carts reached the harbour road the salt had begun to sing. Ilyas heard it first: a dry whisper under the canvas, like sand poured slowly from one palm into another. His grandmother had told him that salt remembered the sea it came from and grew restless near water, and he had laughed, because he was nine and everything she said sounded like a story.",
@@ -160,21 +163,20 @@ enum SampleLibrary {
 
     private static func epub(title: String, author: String, at url: URL) throws {
         let archive = try Archive(url: url, accessMode: .create)
-        let chapters = ["The ledger", "A borrowed direction", "Customs", "The harbour road", "What the tide keeps", "Salt and sugar"]
         try add(Data("application/epub+zip".utf8), as: "mimetype", to: archive)
         try add(Data(#"<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#.utf8), as: "META-INF/container.xml", to: archive)
-        let items = chapters.indices.map { "<item id=\"c\($0)\" href=\"chapter\($0).xhtml\" media-type=\"application/xhtml+xml\"/>" }.joined()
-        let spine = chapters.indices.map { "<itemref idref=\"c\($0)\"/>" }.joined()
+        let items = chapterTitles.indices.map { "<item id=\"c\($0)\" href=\"chapter\($0).xhtml\" media-type=\"application/xhtml+xml\"/>" }.joined()
+        let spine = chapterTitles.indices.map { "<itemref idref=\"c\($0)\"/>" }.joined()
         try add(Data("""
         <package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>\(title)</dc:title><dc:creator>\(author)</dc:creator></metadata>\
         <manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>\(items)</manifest><spine>\(spine)</spine></package>
         """.utf8), as: "OEBPS/book.opf", to: archive)
-        let points = chapters.enumerated().map { index, name in
+        let points = chapterTitles.enumerated().map { index, name in
             let inner = index == 3 ? "<navPoint><navLabel><text>The blue door</text></navLabel><content src=\"chapter3.xhtml#later\"/></navPoint>" : ""
             return "<navPoint><navLabel><text>\(index + 1) · \(name)</text></navLabel><content src=\"chapter\(index).xhtml\"/>\(inner)</navPoint>"
         }.joined()
         try add(Data("<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\"><navMap>\(points)</navMap></ncx>".utf8), as: "OEBPS/toc.ncx", to: archive)
-        for (index, name) in chapters.enumerated() {
+        for (index, name) in chapterTitles.enumerated() {
             let first = chapterText.map { "<p>\($0)</p>" }.joined()
             let body = first + "<h3 id=\"later\">Later</h3>" + (0..<3).map { _ in first }.joined()
             try add(Data("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>\(name)</title></head><body><h2>\(name)</h2>\(body)</body></html>".utf8), as: "OEBPS/chapter\(index).xhtml", to: archive)
