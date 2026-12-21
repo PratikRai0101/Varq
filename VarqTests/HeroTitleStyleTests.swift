@@ -11,6 +11,10 @@ struct HeroTitleStyleTests {
         #expect(long.size == 44)
     }
 
+    @Test func aNarrowWindowLeavesRoomForTheTextBelow() {
+        #expect(HeroTitleStyle.fitting("The Salt Road", in: 270).size == 56)
+    }
+
     @Test func neverBreaksAWordToStayBig() {
         #expect(HeroTitleStyle.fitting("Incomprehensibilities", in: 400).size < 76)
     }

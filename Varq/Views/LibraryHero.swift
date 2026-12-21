@@ -66,6 +66,7 @@ struct LibraryHero: View {
                         .buttonStyle(VarqGhostButtonStyle())
                 }
             }
+            .fixedSize()
             .padding(.top, VarqSpacing.large)
         }
         .frame(width: copyWidth, alignment: .leading)
