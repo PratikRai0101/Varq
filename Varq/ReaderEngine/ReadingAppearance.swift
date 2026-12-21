@@ -114,6 +114,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
     var comicReadingDirection: ComicReadingDirection
     var comicPageLayout: ComicPageLayout
     var comicPageFit: ComicPageFit
+    var comicCoverOnItsOwn: Bool
     var epubPageLayout: EpubPageLayout
     var fontFamily: ReadingFontFamily
     var fontSize: Double
@@ -125,6 +126,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
         comicReadingDirection: ComicReadingDirection = .leftToRight,
         comicPageLayout: ComicPageLayout = .singlePage,
         comicPageFit: ComicPageFit = .fitWidth,
+        comicCoverOnItsOwn: Bool = true,
         epubPageLayout: EpubPageLayout = .singlePage,
         fontFamily: ReadingFontFamily = .georgia,
         fontSize: Double = Self.defaultFontSize,
@@ -135,6 +137,7 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
         self.comicReadingDirection = comicReadingDirection
         self.comicPageLayout = comicPageLayout
         self.comicPageFit = comicPageFit
+        self.comicCoverOnItsOwn = comicCoverOnItsOwn
         self.epubPageLayout = epubPageLayout
         self.fontFamily = fontFamily
         self.fontSize = fontSize
