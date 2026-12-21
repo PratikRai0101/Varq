@@ -16,6 +16,15 @@ struct GeneratedReadingAidResult: Identifiable, Equatable {
     let kind: ReadingAidKind
     let text: String
     let noteAnchor: ReadingNoteAnchor
+
+    /// The model is asked for plain text but still marks words as bold now and then.
+    var plainText: String {
+        text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "__", with: "")
+    }
+}
+
+private struct ReadingAidError: Error {
+    let message: String
 }
 
 @MainActor
@@ -45,16 +54,30 @@ final class ReaderViewModel {
     private(set) var isPrivateBookIntelligenceConsentPresented = false
     private(set) var isGeneratingReadingAid = false
     private(set) var readingAidInProgress: ReadingAidKind?
-    private(set) var errorMessage: String?
+    /// Why the last reading aid produced nothing, shown in the assistant panel.
+    private(set) var assistantMessage: String?
+    private(set) var errorMessage: String? {
+        didSet { if errorMessage == nil { failedAction = nil } }
+    }
+    private var failedAction: (() async -> Void)?
+    /// Text picked on the page that can be highlighted, noted, copied or explained.
+    private(set) var selection: ReaderSelection?
+    private(set) var annotations = ReaderAnnotations()
+    /// Pictures in this chapter that couldn't be shown, until the reader dismisses the notice.
+    private(set) var missingImageCount = 0
+    private var dismissedImagesSpineIndex: Int?
+    /// How far in from the edge the text starts, so page furniture lines up with it.
+    private(set) var pageInset: CGFloat = 0
     var rendererView: NSView { renderer.view }
-    var highlightedBook: Book { book }
     var supportsComicControls: Bool { renderer.supportedFormat == .cbz }
     var supportsEpubLayoutControls: Bool { renderer.supportedFormat == .epub }
     var supportsTextHighlights: Bool { renderer is any TextSelectionProviding }
-    var supportsVisiblePageExplanation: Bool { renderer is any VisiblePageProviding }
-    var readingSessionLabel: String { readingSessionService.formattedElapsed() }
+    var supportsVisiblePageExplanation: Bool { renderer is any VisiblePageProviding || renderer is any VisibleTextProviding }
+    var supportsChapterRecap: Bool { renderer is any ChapterTextProviding }
+    var canRetry: Bool { failedAction != nil }
     private(set) var pagePosition: ReaderPagePosition?
     private(set) var progress = 0.0
+    var highlightedBook: Book { book }
     var bookTitle: String { book.title }
     /// The contents entry the current page belongs to.
     var currentChapterTitle: String? { currentContentsEntry?.title }
@@ -65,10 +88,20 @@ final class ReaderViewModel {
         guard let page = pagePosition?.lastPage else { return nil }
         return tableOfContents.last { ($0.page ?? .max) <= page && $0.locator.spineIndex <= (currentLocator?.spineIndex ?? 0) }
     }
-    var readingGoalProgress: ReadingGoalProgress { readingGoalService.progress() }
-
-    func setDailyReadingGoal(minutes: Int) {
-        readingGoalService.setDailyGoal(minutes: minutes)
+    /// The chapter a place belongs to, ignoring the sections inside it.
+    func chapter(at locator: BookLocator, page: Int?) -> ReaderTableOfContentsEntry? {
+        tableOfContents.last { entry in
+            guard entry.depth == 0 else { return false }
+            if entry.locator.spineIndex != locator.spineIndex { return entry.locator.spineIndex < locator.spineIndex }
+            return (entry.page ?? 0) <= (page ?? .max)
+        }
+    }
+    var currentChapter: ReaderTableOfContentsEntry? {
+        currentLocator.flatMap { chapter(at: $0, page: pagePosition?.lastPage) }
+    }
+    func isOnPage(_ annotation: ReaderAnnotation) -> Bool {
+        guard let page = annotation.page, let pagePosition else { return false }
+        return (pagePosition.firstPage...pagePosition.lastPage).contains(page)
     }
 
     convenience init(book: Book, bookURL: URL, renderer: some BookRenderer, keyCache: PrivateBookKeyCache? = nil) {
@@ -133,6 +166,7 @@ final class ReaderViewModel {
                 self?.openNote(id: noteID)
             }
         }
+        (renderer as? any TextSelectionProviding)?.setSelectionHandler { [weak self] in self?.selection = $0 }
     }
 
     func configurePersistence(using modelContext: ModelContext) {
@@ -158,6 +192,7 @@ final class ReaderViewModel {
             errorMessage = nil
             openState = .open
             await loadTableOfContents()
+            reloadAnnotations()
         } catch PrivateBookKeyStoreError.authenticationCancelled {
             openState = .cancelled
         } catch {
@@ -174,7 +209,10 @@ final class ReaderViewModel {
             tableOfContents = try await contentsProvider.tableOfContents()
             if openState == .open { persistCurrentLocator() }
         } catch {
-            errorMessage = "Varq could not load this book’s contents."
+            fail("Varq couldn't load this book's contents.") { [weak self] in
+                await self?.loadTableOfContents()
+                self?.reloadAnnotations()
+            }
         }
     }
 
@@ -186,6 +224,16 @@ final class ReaderViewModel {
             persistCurrentLocator()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Opens a page by number, for formats with fixed pages.
+    func goToPage(_ number: Int) async {
+        guard let pagePosition else { return }
+        let index = min(max(number, 1), pagePosition.pageCount) - 1
+        _ = await navigate {
+            try await renderer.go(to: BookLocator(format: renderer.supportedFormat, spineIndex: index, progression: 0))
+            return true
         }
     }
 
@@ -216,7 +264,7 @@ final class ReaderViewModel {
             await renderer.renderNotes(book.notes)
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            fail(error.localizedDescription) { [weak self] in await self?.updateReaderViewport() }
         }
     }
 
@@ -268,11 +316,13 @@ final class ReaderViewModel {
         await updateReadingAppearance(appearance)
     }
 
-    /// Follows the app's dark style without counting as a change to this book.
-    func setNightStyle(_ nightStyle: VarqDarkTheme) async {
-        guard readingAppearance.nightStyle != nightStyle else { return }
+    /// Follows the app's look without counting as a change to this book. PDFs have no page tones of their own,
+    /// so what surrounds their pages turns light and dark with the app.
+    func followAppearance(isDark: Bool, nightStyle: VarqDarkTheme) async {
         var appearance = readingAppearance
         appearance.nightStyle = nightStyle
+        if renderer.supportedFormat == .pdf { appearance.pageTone = isDark ? .dark : .light }
+        guard appearance != readingAppearance else { return }
         guard openState == .open else {
             readingAppearance = appearance
             return
@@ -296,18 +346,38 @@ final class ReaderViewModel {
     }
 
     func createHighlight(color: HighlightColorTag) async -> Highlight? {
-        guard let selectionRenderer = renderer as? any TextSelectionProviding else {
-            return nil
-        }
         do {
-            guard let anchor = try await selectionRenderer.selectedTextHighlightAnchor() else {
-                return nil
-            }
-            return await createHighlight(anchor: anchor, color: color)
+            guard let anchor = try await selectedAnchor() else { return nil }
+            let highlight = await createHighlight(anchor: anchor, color: color)
+            await clearSelection()
+            return highlight
         } catch {
             errorMessage = error.localizedDescription
             return nil
         }
+    }
+
+    /// A note on the selected text, or on the page when nothing is selected.
+    func beginNote() async {
+        guard let anchor = try? await selectedAnchor() else { return beginPageNote() }
+        await clearSelection()
+        beginNote(on: anchor)
+    }
+
+    /// The text to copy, once it's been taken the selection bar can go.
+    func takeSelectedText() -> String? {
+        defer { selection = nil }
+        return selection?.anchor.quote.exact
+    }
+
+    func clearSelection() async {
+        selection = nil
+        await (renderer as? any TextSelectionProviding)?.clearSelection()
+    }
+
+    private func selectedAnchor() async throws -> TextHighlightAnchor? {
+        if let selection { return selection.anchor }
+        return try await (renderer as? any TextSelectionProviding)?.selectedTextHighlightAnchor()
     }
 
     var localIntelligenceAvailability: AIAssistantAvailability {
@@ -319,10 +389,6 @@ final class ReaderViewModel {
             return
         }
         intelligenceUnavailableReason = reason
-    }
-
-    func dismissIntelligenceUnavailableMessage() {
-        intelligenceUnavailableReason = nil
     }
 
     func requestChapterRecap() async {
@@ -365,7 +431,7 @@ final class ReaderViewModel {
         }
         noteEditorState = NoteEditorState(
             anchor: generatedReadingAid.noteAnchor,
-            initialBody: generatedReadingAid.text
+            initialBody: generatedReadingAid.plainText
         )
         self.generatedReadingAid = nil
     }
@@ -375,6 +441,50 @@ final class ReaderViewModel {
             return
         }
         noteEditorState = NoteEditorState(anchor: ReadingNoteAnchor(pageLocator: locator))
+    }
+
+    private func beginNote(on anchor: TextHighlightAnchor) {
+        let color = annotations.highlights.first { $0.anchor.textSelection == anchor }?.color
+        noteEditorState = NoteEditorState(anchor: ReadingNoteAnchor(textSelection: anchor), color: color ?? .highlightYellow)
+    }
+
+    /// Opens the note on a highlight, or starts one.
+    func editNote(of annotation: ReaderAnnotation) {
+        if let note = annotation.note {
+            noteEditorState = NoteEditorState(note: note, anchor: annotation.anchor)
+        } else {
+            noteEditorState = NoteEditorState(
+                anchor: annotation.anchor, initialBody: annotation.noteText ?? "", color: annotation.color,
+                highlightWithNote: annotation.noteText == nil ? nil : annotation.highlight
+            )
+        }
+    }
+
+    func deleteEditedNote() async {
+        guard let state = noteEditorState else { return }
+        if let note = state.existingNote { return await deleteNote(note) }
+        guard let modelContext, let highlight = state.highlightWithNote else { return }
+        do {
+            highlight.note = nil
+            try modelContext.save()
+            noteEditorState = nil
+            reloadAnnotations()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setColor(_ color: HighlightColorTag, of annotation: ReaderAnnotation) async {
+        guard let modelContext else { return }
+        do {
+            annotation.highlight?.colorTag = color.rawValue
+            annotation.note?.colorTag = color.rawValue
+            try modelContext.save()
+            reloadAnnotations()
+            await renderer.renderHighlights(book.highlights)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     func saveNote(body: String, color: HighlightColorTag) async {
@@ -403,12 +513,28 @@ final class ReaderViewModel {
                 )
                 modelContext.insert(note)
             }
+            try colorPassage(of: noteEditorState, color, in: modelContext)
             try modelContext.save()
             self.noteEditorState = nil
+            reloadAnnotations()
+            await renderer.renderHighlights(book.highlights)
             await renderer.renderNotes(book.notes)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// A note about a passage marks the passage too, in the note's colour.
+    private func colorPassage(of state: NoteEditorState, _ color: HighlightColorTag, in modelContext: ModelContext) throws {
+        guard let anchor = state.anchor.textSelection else { return }
+        state.highlightWithNote?.note = nil
+        if let highlight = annotations.highlights.first(where: { $0.anchor.textSelection?.overlaps(anchor) == true })?.highlight {
+            highlight.colorTag = color.rawValue
+        } else if state.existingNote == nil {
+            modelContext.insert(Highlight(
+                locatorData: try JSONEncoder().encode(anchor), selectedText: anchor.quote.exact, colorTag: color.rawValue, book: book
+            ))
         }
     }
 
@@ -425,6 +551,7 @@ final class ReaderViewModel {
             modelContext.delete(note)
             try modelContext.save()
             noteEditorState = nil
+            reloadAnnotations(notes: remainingNotes)
             await renderer.renderNotes(remainingNotes)
             errorMessage = nil
         } catch {
@@ -440,6 +567,7 @@ final class ReaderViewModel {
         do {
             modelContext.delete(highlight)
             try modelContext.save()
+            reloadAnnotations(highlights: remainingHighlights)
             await renderer.renderHighlights(remainingHighlights)
             errorMessage = nil
             return true
@@ -449,10 +577,25 @@ final class ReaderViewModel {
         }
     }
 
-    func navigateToHighlight(_ highlight: Highlight) async {
+    private func reloadAnnotations(highlights: [Highlight]? = nil, notes: [ReadingNote]? = nil) {
+        annotations = ReaderAnnotations(
+            highlights: highlights ?? book.highlights,
+            notes: notes ?? book.notes,
+            page: { [renderer] anchor in
+                anchor.textSelection.map(renderer.pageNumber(for:)) ?? renderer.pageNumber(for: anchor.locator)
+            },
+            chapter: { [weak self] locator, page in self?.chapter(at: locator, page: page) }
+        )
+    }
+
+    func navigate(to annotation: ReaderAnnotation) async {
+        selection = nil
         do {
-            let anchor = try JSONDecoder().decode(TextHighlightAnchor.self, from: highlight.locatorData)
-            try await renderer.navigate(to: anchor)
+            if let anchor = annotation.anchor.textSelection {
+                try await renderer.navigate(to: anchor)
+            } else {
+                try await renderer.go(to: annotation.anchor.locator)
+            }
             currentLocator = renderer.currentLocator
             persistCurrentLocator()
             errorMessage = nil
@@ -461,8 +604,36 @@ final class ReaderViewModel {
         }
     }
 
+    func dismissError() { errorMessage = nil }
+
+    func retry() async {
+        let action = failedAction
+        errorMessage = nil
+        await action?()
+    }
+
+    private func fail(_ message: String, retry action: @escaping () async -> Void) {
+        errorMessage = message
+        failedAction = action
+    }
+
+    func dismissMissingImages() {
+        dismissedImagesSpineIndex = currentLocator?.spineIndex
+        missingImageCount = 0
+    }
+
+    func reloadPage() async {
+        guard let currentLocator else { return }
+        dismissedImagesSpineIndex = nil
+        _ = await navigate {
+            try await renderer.go(to: currentLocator)
+            return true
+        }
+    }
+
     func close() async {
         noteEditorState = nil
+        selection = nil
         persistCurrentLocator()
         let sessionSeconds = readingSessionService.end()
         readingGoalService.record(seconds: sessionSeconds)
@@ -475,139 +646,76 @@ final class ReaderViewModel {
         currentLocator = nil
     }
 
-    private func generateChapterRecap() async {
-        guard let chapterProvider = renderer as? any ChapterTextProviding else {
-            errorMessage = "Chapter recaps are available for EPUB books."
-            return
-        }
-        do {
-            guard let text = try await chapterProvider.currentChapterText() else {
-                errorMessage = "Varq could not read this chapter."
-                return
-            }
-            isGeneratingReadingAid = true
-            readingAidInProgress = .chapterRecap
-            defer {
-                isGeneratingReadingAid = false
-                readingAidInProgress = nil
-            }
-            let aid = try await aiAssistantService.generateChapterRecap(from: text)
-            guard let locator = renderer.currentLocator else {
-                return
-            }
-            generatedReadingAid = GeneratedReadingAidResult(
-                kind: .chapterRecap,
-                text: aid.text,
-                noteAnchor: ReadingNoteAnchor(pageLocator: locator)
-            )
-            errorMessage = nil
-        } catch is BoundedReadingContextError {
-            errorMessage = "Varq could not prepare this chapter recap."
-        } catch let error as AIAssistantServiceError {
-            if case .unavailable(let reason) = error {
-                intelligenceUnavailableReason = reason
-            }
-        } catch {
-            errorMessage = "Varq could not recap this chapter."
-        }
-    }
-
     private func generateReadingAid(_ kind: ReadingAidKind) async {
-        if kind == .chapterRecap {
-            await generateChapterRecap()
+        guard !isGeneratingReadingAid else { return }
+        assistantMessage = nil
+        if case let .unavailable(reason) = localIntelligenceAvailability {
+            intelligenceUnavailableReason = reason
             return
         }
-        if kind == .visiblePageExplanation {
-            await generateVisiblePageExplanation()
-            return
+        intelligenceUnavailableReason = nil
+        generatedReadingAid = nil
+        isGeneratingReadingAid = true
+        readingAidInProgress = kind
+        defer {
+            isGeneratingReadingAid = false
+            readingAidInProgress = nil
         }
-
-        guard let selectionRenderer = renderer as? any TextSelectionProviding else {
-            errorMessage = "Reading aids are unavailable for this book format."
-            return
-        }
-
         do {
-            guard let anchor = try await selectionRenderer.selectedTextHighlightAnchor() else {
-                errorMessage = "Select text before using a reading aid."
-                return
-            }
-            let context = try BoundedReadingContext(selectedText: anchor.quote.exact)
-            isGeneratingReadingAid = true
-            readingAidInProgress = kind
-            defer {
-                isGeneratingReadingAid = false
-                readingAidInProgress = nil
-            }
-            let aid = try await aiAssistantService.generate(kind, using: context)
-            generatedReadingAid = GeneratedReadingAidResult(
-                kind: kind,
-                text: aid.text,
-                noteAnchor: ReadingNoteAnchor(textSelection: anchor)
-            )
-            errorMessage = nil
-        } catch let error as AIAssistantServiceError {
-            switch error {
-            case let .unavailable(reason):
-                errorMessage = intelligenceUnavailableMessage(for: reason)
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func generateVisiblePageExplanation() async {
-        guard let pageProvider = renderer as? any VisiblePageProviding else {
-            errorMessage = "Page explanation is available for PDF and CBZ books."
-            return
-        }
-        guard let image = try? pageProvider.visiblePageImage() else {
-            errorMessage = "Varq could not read this page."
-            return
-        }
-
-        do {
-            isGeneratingReadingAid = true
-            readingAidInProgress = .visiblePageExplanation
-            defer {
-                isGeneratingReadingAid = false
-                readingAidInProgress = nil
-            }
-            let context = try await visiblePageOCRService.readingContext(for: VisiblePageImage(cgImage: image))
-            let aid = try await aiAssistantService.generateVisiblePageExplanation(using: context)
-            guard let locator = renderer.currentLocator else {
-                return
-            }
-            generatedReadingAid = GeneratedReadingAidResult(
-                kind: .visiblePageExplanation,
-                text: aid.text,
-                noteAnchor: ReadingNoteAnchor(pageLocator: locator)
-            )
-            errorMessage = nil
+            generatedReadingAid = try await readingAid(kind)
+        } catch let AIAssistantServiceError.unavailable(reason) {
+            intelligenceUnavailableReason = reason
+        } catch let error as ReadingAidError {
+            assistantMessage = error.message
         } catch is VisiblePageOCRError {
-            errorMessage = "Varq could not find readable text on this page."
-        } catch let error as AIAssistantServiceError {
-            if case .unavailable(let reason) = error {
-                intelligenceUnavailableReason = reason
-            }
+            assistantMessage = "There's no readable text on this page."
+        } catch BoundedReadingContextError.exceedsMaximumLength {
+            assistantMessage = "That passage is too long. Select a shorter one."
         } catch {
-            errorMessage = "Varq could not explain this page."
+            assistantMessage = "That didn't work. Try again."
         }
     }
 
-    private func intelligenceUnavailableMessage(for reason: AIAssistantUnavailableReason) -> String {
-        switch reason {
-        case .unsupportedOS:
-            "Reading aids require macOS 26 or later."
-        case .deviceNotEligible:
-            "Reading aids require a Mac that supports Apple Intelligence."
-        case .appleIntelligenceDisabled:
-            "Turn on Apple Intelligence in System Settings to use reading aids."
-        case .modelNotReady:
-            "Apple Intelligence is still preparing. Try again shortly."
-        case .unavailable:
-            "Reading aids are unavailable right now."
+    private func readingAid(_ kind: ReadingAidKind) async throws -> GeneratedReadingAidResult {
+        let aid: GeneratedReadingAid
+        let anchor: ReadingNoteAnchor
+        switch kind {
+        case .chapterRecap:
+            anchor = try currentPageAnchor()
+            guard let text = try await (renderer as? any ChapterTextProviding)?.currentChapterText() else {
+                throw ReadingAidError(message: "Varq couldn't read this chapter.")
+            }
+            aid = try await aiAssistantService.generateChapterRecap(from: text)
+        case .visiblePageExplanation:
+            anchor = try currentPageAnchor()
+            aid = try await aiAssistantService.generateVisiblePageExplanation(using: visiblePageContext())
+        case .explain, .simplify, .summarize, .discussionQuestions:
+            guard let selected = try await selectedAnchor() else {
+                throw ReadingAidError(message: "Select some text on the page first.")
+            }
+            anchor = ReadingNoteAnchor(textSelection: selected)
+            selection = nil
+            aid = try await aiAssistantService.generate(kind, using: BoundedReadingContext(selectedText: selected.quote.exact))
         }
+        return GeneratedReadingAidResult(kind: kind, text: aid.text, noteAnchor: anchor)
+    }
+
+    private func currentPageAnchor() throws -> ReadingNoteAnchor {
+        guard let locator = renderer.currentLocator else { throw ReadingAidError(message: "Open a page first.") }
+        return ReadingNoteAnchor(pageLocator: locator)
+    }
+
+    private func visiblePageContext() async throws -> BoundedReadingContext {
+        if let text = try await (renderer as? any VisibleTextProviding)?.visibleText() {
+            guard let context = try? BoundedReadingContext(selectedText: text) else {
+                throw ReadingAidError(message: "There's no readable text on this page.")
+            }
+            return context
+        }
+        guard let image = try (renderer as? any VisiblePageProviding)?.visiblePageImage() else {
+            throw ReadingAidError(message: "Varq couldn't read this page.")
+        }
+        return try await visiblePageOCRService.readingContext(for: VisiblePageImage(cgImage: image))
     }
 
     private func updateReadingAppearance(_ appearance: ReadingAppearance, savesToBook: Bool = true) async {
@@ -626,6 +734,7 @@ final class ReaderViewModel {
     }
 
     private func navigate(_ operation: () async throws -> Bool) async -> Bool {
+        selection = nil
         do {
             let didNavigate = try await operation()
             currentLocator = renderer.currentLocator
@@ -658,6 +767,7 @@ final class ReaderViewModel {
             )
             modelContext.insert(highlight)
             try modelContext.save()
+            reloadAnnotations()
             await renderer.renderHighlights(book.highlights)
             errorMessage = nil
             return highlight
@@ -681,7 +791,7 @@ final class ReaderViewModel {
                 await self?.removeHighlight(matching: anchor)
             }
         case let .createNote(anchor):
-            noteEditorState = NoteEditorState(anchor: ReadingNoteAnchor(textSelection: anchor))
+            beginNote(on: anchor)
         case let .removeNote(anchor):
             Task { @MainActor [weak self] in
                 await self?.removeNote(matching: anchor)
@@ -758,6 +868,8 @@ final class ReaderViewModel {
     private func persistCurrentLocator() {
         pagePosition = renderer.pagePosition
         progress = max(0, min(1, renderer.readingProgressFraction))
+        pageInset = renderer.pageInset
+        missingImageCount = currentLocator?.spineIndex == dismissedImagesSpineIndex ? 0 : renderer.missingImageCount
         guard let currentLocator, let modelContext else {
             return
         }

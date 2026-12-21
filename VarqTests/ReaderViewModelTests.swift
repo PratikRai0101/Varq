@@ -201,7 +201,7 @@ struct ReaderViewModelTests {
         await viewModel.open()
         #expect(first.readingAppearanceData == nil)
 
-        await viewModel.setNightStyle(.black)
+        await viewModel.followAppearance(isDark: true, nightStyle: .black)
         #expect(viewModel.readingAppearance.nightStyle == .black)
         #expect(first.readingAppearanceData == nil)
 
@@ -625,6 +625,114 @@ struct ReaderViewModelTests {
         #expect(renderer.renderedHighlightIDs.last == [])
     }
 
+    @Test func highlightingClearsTheSelection() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        #expect(viewModel.selection != nil)
+
+        _ = await viewModel.createHighlight(color: .highlightPink)
+
+        #expect(viewModel.selection == nil)
+        #expect(renderer.clearedSelectionCount == 1)
+        #expect(viewModel.annotations.highlights.map(\.color) == [.highlightPink])
+        #expect(book.highlights.count == 1)
+    }
+
+    @Test func aNoteOnAPassageMarksIt() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        await viewModel.beginNote()
+        await viewModel.saveNote(body: "Mine", color: .highlightGreen)
+        #expect(book.highlights.map(\.colorTag) == ["highlightGreen"])
+
+        // Changing the note's colour later recolours the same highlight instead of adding one.
+        viewModel.editNote(of: try #require(viewModel.annotations.highlights.first))
+        #expect(viewModel.noteEditorState?.existingNote?.body == "Mine")
+        await viewModel.saveNote(body: "Mine", color: .highlightPink)
+        #expect(book.highlights.map(\.colorTag) == ["highlightPink"])
+        #expect(viewModel.annotations.highlights.first?.noteText == "Mine")
+
+        viewModel.editNote(of: try #require(viewModel.annotations.highlights.first))
+        await viewModel.deleteEditedNote()
+        #expect(viewModel.annotations.notes.isEmpty)
+        #expect(viewModel.annotations.highlights.count == 1)
+    }
+
+    @Test func editingANoteKeptOnTheHighlightMovesItToItsOwnRecord() async throws {
+        let locator = try epubLocator(progression: 0)
+        let highlight = Highlight(
+            locatorData: try JSONEncoder().encode(passage(at: locator)), selectedText: "selected", note: "Old", colorTag: "saffron"
+        )
+        let (viewModel, _, book) = try await openReader(at: locator, highlights: [highlight])
+
+        viewModel.editNote(of: try #require(viewModel.annotations.highlights.first))
+        #expect(viewModel.noteEditorState?.initialBody == "Old")
+        #expect(viewModel.noteEditorState?.isSaved == true)
+        await viewModel.saveNote(body: "New", color: .saffron)
+
+        #expect(book.highlights.first?.note == nil)
+        #expect(book.notes.map(\.body) == ["New"])
+        #expect(viewModel.annotations.notes.count == 1)
+    }
+
+    @Test func recoloringAHighlightRecolorsItsNote() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        await viewModel.beginNote()
+        await viewModel.saveNote(body: "Mine", color: .highlightYellow)
+
+        await viewModel.setColor(.saffron, of: try #require(viewModel.annotations.highlights.first))
+
+        #expect(book.highlights.first?.colorTag == "saffron")
+        #expect(book.notes.first?.colorTag == "saffron")
+    }
+
+    @Test func askingForHelpWithoutASelectionExplainsWhatToDo() async throws {
+        let assistant = AIAssistantService(
+            availabilityProvider: ReaderTestAIAssistantAvailabilityProvider(.available),
+            responder: ReaderTestAIAssistantResponder(response: "Unused")
+        )
+        let viewModel = ReaderViewModel(
+            book: book(), bookURL: bookURL, renderer: FakeBookRenderer(locator: try epubLocator(progression: 0)),
+            initialReadingAppearance: ReadingAppearance(), privateBookSessionService: PrivateBookSessionService(),
+            aiAssistantService: assistant
+        )
+
+        await viewModel.requestReadingAid(.explain)
+
+        #expect(viewModel.assistantMessage == "Select some text on the page first.")
+        #expect(viewModel.errorMessage == nil)
+        #expect(!viewModel.isGeneratingReadingAid)
+    }
+
+    @Test func findsTheChapterAroundAPlace() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, _, _) = try await openReader(at: locator)
+        #expect(viewModel.chapter(at: locator, page: 5)?.title == "Chapter 1")
+        #expect(viewModel.chapter(at: locator, page: 0) == nil)
+        #expect(viewModel.currentChapter?.title == "Chapter 1")
+    }
+
+    private func openReader(at locator: BookLocator, highlights: [Highlight] = []) async throws -> (ReaderViewModel, FakeBookRenderer, Book) {
+        let context = try modelContext()
+        let book = book()
+        context.insert(book)
+        book.highlights = highlights
+        try context.save()
+        let renderer = FakeBookRenderer(locator: locator)
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer)
+        viewModel.configurePersistence(using: context)
+        await viewModel.open()
+        return (viewModel, renderer, book)
+    }
+
+    private func passage(at locator: BookLocator) throws -> TextHighlightAnchor {
+        try TextHighlightAnchor(locator: locator, startOffset: 3, endOffset: 11, quote: TextQuoteSelector(exact: "selected"))
+    }
+
     @Test func rendersPersistedHighlightsThroughTheRendererInterface() async throws {
         let locator = try epubLocator(progression: 0)
         let anchor = try TextHighlightAnchor(
@@ -663,9 +771,12 @@ struct ReaderViewModelTests {
             colorTag: HighlightColorTag.saffron.rawValue
         )
         let renderer = FakeBookRenderer(locator: initialLocator)
-        let viewModel = ReaderViewModel(book: book(), bookURL: bookURL, renderer: renderer)
+        let book = book()
+        book.highlights = [highlight]
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer)
+        await viewModel.open()
 
-        await viewModel.navigateToHighlight(highlight)
+        await viewModel.navigate(to: try #require(viewModel.annotations.highlights.first))
 
         #expect(renderer.navigatedHighlightAnchor == anchor)
         #expect(viewModel.currentLocator == highlightLocator)

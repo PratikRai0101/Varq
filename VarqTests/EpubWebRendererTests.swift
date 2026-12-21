@@ -94,6 +94,10 @@ struct EpubWebRendererTests {
         var returned = 1
         while try await renderer.goBackward() { returned += 1 }
         #expect(returned == pages)
+        // Only what's on the page is offered to the assistant, not the rest of the chapter.
+        let visible = try #require(try await renderer.visibleText())
+        let chapter = try #require(try await renderer.currentChapterText())
+        #expect(!visible.isEmpty && visible.count < chapter.count)
         #expect(renderer.currentLocator?.progression == 0)
         await renderer.close()
     }

@@ -16,7 +16,6 @@ struct ReaderView: View {
     @State private var isTableOfContentsPresented = false
     @State private var isAssistantSidebarPresented = false
     @State private var isAnnotationReplayPresented = false
-    @State private var dailyReadingGoalMinutes = 0
     private let assistantCompletionService = ReadingAssistantCompletionService()
 
     private let close: () -> Void
@@ -61,20 +60,19 @@ struct ReaderView: View {
         }
         .task {
             viewModel.configurePersistence(using: modelContext)
-            await viewModel.setNightStyle(darkTheme)
-            dailyReadingGoalMinutes = viewModel.readingGoalProgress.dailyGoalMinutes
+            await viewModel.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme)
             await viewModel.open()
             if viewModel.openState == .cancelled { close() }
         }
         .onChange(of: darkTheme) { _, style in
-            Task { await viewModel.setNightStyle(style) }
+            Task { await viewModel.followAppearance(isDark: colorScheme == .dark, nightStyle: style) }
         }
         .onDisappear { Task { await viewModel.close() } }
         .sheet(isPresented: $isAnnotationReplayPresented) {
             AnnotationReplayView(
                 highlights: viewModel.highlightedBook.highlights,
                 openHighlight: { highlight in
-                    Task { await viewModel.navigateToHighlight(highlight) }
+                    Task { if let match = viewModel.annotations.highlights.first(where: { $0.id == highlight.id }) { await viewModel.navigate(to: match) } }
                 }
             )
         }
@@ -82,7 +80,7 @@ struct ReaderView: View {
             HighlightsListView(
                 book: viewModel.highlightedBook,
                 navigateToHighlight: { highlight in
-                    Task { await viewModel.navigateToHighlight(highlight) }
+                    Task { if let match = viewModel.annotations.highlights.first(where: { $0.id == highlight.id }) { await viewModel.navigate(to: match) } }
                 },
                 deleteHighlight: { highlight in
                     await viewModel.deleteHighlight(highlight)
@@ -93,30 +91,6 @@ struct ReaderView: View {
             ToolbarItem(placement: .navigation) {
                 Button("Home", systemImage: "house", action: close)
                     .accessibilityHint("Return to your library")
-            }
-
-            ToolbarItem {
-                TimelineView(.periodic(from: .now, by: 60)) { _ in
-                    Text(viewModel.readingSessionLabel)
-                        .font(VarqTypography.ui(.caption))
-                }
-                .help(viewModel.timeLeftLabel ?? "Reading session time")
-            }
-
-            ToolbarItem {
-                Menu {
-                    readingGoalButton("No daily goal", minutes: 0)
-                    readingGoalButton("15 minutes daily", minutes: 15)
-                    readingGoalButton("30 minutes daily", minutes: 30)
-                    readingGoalButton("45 minutes daily", minutes: 45)
-                } label: {
-                    HStack(spacing: VarqSpacing.compact) {
-                        Image(systemName: "target")
-                        Text(readingGoalToolbarLabel)
-                            .font(VarqTypography.ui(.caption))
-                    }
-                }
-                .help("Set a local daily reading goal")
             }
 
             if viewModel.supportsTextHighlights {
@@ -265,14 +239,6 @@ struct ReaderView: View {
             )
         }
         .alert(
-            "Reading aids unavailable",
-            isPresented: intelligenceUnavailableBinding
-        ) {
-            Button("OK", action: viewModel.dismissIntelligenceUnavailableMessage)
-        } message: {
-            Text(intelligenceUnavailableMessage)
-        }
-        .alert(
             "Use local intelligence with this private book?",
             isPresented: privateBookIntelligenceConsentBinding
         ) {
@@ -415,26 +381,6 @@ struct ReaderView: View {
         .background(assistantSurfaceColor)
     }
 
-    private var readingGoalToolbarLabel: String {
-        dailyReadingGoalMinutes > 0 ? "\(dailyReadingGoalMinutes)m goal" : "Goal"
-    }
-
-    @ViewBuilder
-    private func readingGoalButton(_ title: String, minutes: Int) -> some View {
-        Button {
-            viewModel.setDailyReadingGoal(minutes: minutes)
-            dailyReadingGoalMinutes = minutes
-        } label: {
-            HStack {
-                Text(title)
-                Spacer()
-                if dailyReadingGoalMinutes == minutes {
-                    Image(systemName: "checkmark")
-                }
-            }
-        }
-    }
-
     private var assistantSurfaceColor: Color {
         colorScheme == .dark ? darkTheme.surface : Color.varqParchmentDeep
     }
@@ -445,32 +391,6 @@ struct ReaderView: View {
 
     private var assistantAccentColor: Color {
         colorScheme == .dark ? darkTheme.accent : Color.varqTerracotta
-    }
-
-    private var intelligenceUnavailableBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.intelligenceUnavailableReason != nil },
-            set: { isPresented in
-                if !isPresented {
-                    viewModel.dismissIntelligenceUnavailableMessage()
-                }
-            }
-        )
-    }
-
-    private var intelligenceUnavailableMessage: String {
-        switch viewModel.intelligenceUnavailableReason {
-        case .unsupportedOS:
-            "Reading aids require macOS 26 or later."
-        case .deviceNotEligible:
-            "Reading aids require a Mac that supports Apple Intelligence."
-        case .appleIntelligenceDisabled:
-            "Turn on Apple Intelligence in System Settings, then reopen Varq."
-        case .modelNotReady:
-            "Apple Intelligence is still preparing. Try again shortly."
-        case .unavailable, nil:
-            "Reading aids are unavailable right now."
-        }
     }
 
     private var privateBookIntelligenceConsentBinding: Binding<Bool> {

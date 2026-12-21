@@ -13,6 +13,16 @@ nonisolated enum AIAssistantUnavailableReason: Equatable, Sendable {
     case appleIntelligenceDisabled
     case modelNotReady
     case unavailable
+
+    var message: String {
+        switch self {
+        case .unsupportedOS: "The assistant needs macOS 26 or later."
+        case .deviceNotEligible: "The assistant needs a Mac that supports Apple Intelligence."
+        case .appleIntelligenceDisabled: "Turn on Apple Intelligence in System Settings to use the assistant."
+        case .modelNotReady: "Apple Intelligence is still getting ready. Try again in a while."
+        case .unavailable: "The assistant isn't available right now."
+        }
+    }
 }
 
 /// A reader-selected operation that produces a non-authoritative reading aid.

@@ -3,7 +3,7 @@ import Foundation
 import WebKit
 
 @MainActor
-final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding, WKNavigationDelegate {
+final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, ChapterTextProviding, VisibleTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding, WKNavigationDelegate {
     /// How far a page note may sit from the current page, as a share of the chapter, and still belong to it.
     private static let pageNoteTolerance = 0.03
 
@@ -43,6 +43,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
 
     var pageInset: CGFloat { pagination.layout.margin }
+    private(set) var missingImageCount = 0
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -243,6 +244,33 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return nil
         }
         return text
+    }
+
+    func visibleText() async throws -> String? {
+        try await evaluate(script: """
+        (() => {
+            const range = document.createRange();
+            const isVisible = () => [...range.getClientRects()].some(r => r.width > 0 && r.right > 0 && r.left < window.innerWidth);
+            const isCut = () => [...range.getClientRects()].some(r => r.width > 0 && (r.right <= 0 || r.left >= window.innerWidth));
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            let text = '', block = null;
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                range.selectNodeContents(node);
+                if (!isVisible()) continue;
+                const parent = node.parentElement.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote, div, td');
+                if (block && parent !== block) text += '\\n';
+                block = parent;
+                if (!isCut()) { text += node.data; continue; }
+                for (const word of node.data.matchAll(/\\S+\\s*/g)) {
+                    range.setStart(node, word.index);
+                    range.setEnd(node, word.index + word[0].length);
+                    if (isVisible()) text += word[0];
+                }
+            }
+            return text;
+        })();
+        """) as? String
     }
 
     private func configureContextMenu() {
@@ -776,6 +804,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             resourceHref: resource.href,
             progression: pagination.progression
         )
+        let missingImages = try? await evaluate(script: "[...document.images].filter(image => image.complete && !image.naturalWidth).length")
+        missingImageCount = (missingImages as? NSNumber)?.intValue ?? 0
         await renderHighlights(storedHighlights)
         await renderNotes(storedNotes)
     }
