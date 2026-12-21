@@ -65,7 +65,7 @@ struct ReadingSessionServiceTests {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Kolkata"))
-        let service = ReadingGoalService(defaults: defaults, calendar: calendar)
+        let service = ReadingGoalService(defaults: defaults, calendar: calendar, locale: Locale(identifier: "en_GB"))
         let tonight = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 22, minute: 30)))
         service.record(seconds: 3_600, on: tonight)
         service.record(seconds: 1_800, on: try #require(calendar.date(byAdding: .day, value: -6, to: tonight)))
@@ -75,10 +75,12 @@ struct ReadingSessionServiceTests {
         #expect(week.seconds == 5_400)
         #expect(abs(week.fraction - 2.0 / 7) < 0.001)
         #expect(week.habit == "mostly after 22:00")
+        let american = ReadingGoalService(defaults: defaults, calendar: calendar, locale: Locale(identifier: "en_US"))
+        #expect(american.week(endingOn: tonight).habit?.replacingOccurrences(of: "\u{202F}", with: " ") == "mostly after 10:00 PM")
 
         service.setDailyGoal(minutes: 30)
         #expect(abs(service.week(endingOn: tonight).fraction - 5_400.0 / 12_600) < 0.001)
-        #expect(ReadingGoalService.habit(in: Array(repeating: 1, count: 24)) == nil)
+        #expect(service.habit(in: Array(repeating: 1, count: 24)) == nil)
     }
 
     @Test func tracksAConsecutiveDailyGoalStreak() {

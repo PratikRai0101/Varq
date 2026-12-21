@@ -13,7 +13,7 @@ nonisolated struct ReadingWeek: Equatable, Sendable {
     let seconds: TimeInterval
     /// How full the week's arc is: against the weekly goal, or by days read when there is no goal.
     let fraction: Double
-    /// "mostly after 21:00", when one part of the day clearly dominates.
+    /// "mostly after 9:00 PM", when one part of the day clearly dominates.
     let habit: String?
 }
 
@@ -21,13 +21,15 @@ nonisolated struct ReadingWeek: Equatable, Sendable {
 struct ReadingGoalService {
     private let defaults: UserDefaults
     private let calendar: Calendar
+    private let locale: Locale
     private let goalKey = "readingGoalMinutes"
     private let historyKey = "readingGoalDailySeconds"
     private let hourlyKey = "readingHourlySeconds"
 
-    init(defaults: UserDefaults = AppEnvironment.defaults, calendar: Calendar = .current) {
+    init(defaults: UserDefaults = AppEnvironment.defaults, calendar: Calendar = .current, locale: Locale = .current) {
         self.defaults = defaults
         self.calendar = calendar
+        self.locale = locale
     }
 
     func progress(on date: Date = .now) -> ReadingGoalProgress {
@@ -59,20 +61,28 @@ struct ReadingGoalService {
         let hours = keys.compactMap { hourly[$0] }.reduce(into: Array(repeating: 0.0, count: 24)) { sums, day in
             for (hour, seconds) in day.enumerated() where hour < 24 { sums[hour] += seconds }
         }
-        return ReadingWeek(seconds: total, fraction: min(max(fraction, 0), 1), habit: Self.habit(in: hours))
+        return ReadingWeek(seconds: total, fraction: min(max(fraction, 0), 1), habit: habit(in: hours))
     }
 
     /// The latest evening hour, or earliest morning hour, that still holds most of the reading.
-    static func habit(in hours: [Double]) -> String? {
+    func habit(in hours: [Double]) -> String? {
         let total = hours.reduce(0, +)
         guard total > 0, hours.count == 24 else { return nil }
         for hour in stride(from: 22, through: 17, by: -1) where hours[hour...].reduce(0, +) > total * 0.6 {
-            return "mostly after \(hour):00"
+            return "mostly after \(clockText(hour))"
         }
         for hour in 8...12 where hours[..<hour].reduce(0, +) > total * 0.6 {
-            return "mostly before \(hour):00"
+            return "mostly before \(clockText(hour))"
         }
         return nil
+    }
+
+    /// "10:00 PM" or "22:00", as the Mac shows the time.
+    private func clockText(_ hour: Int) -> String {
+        guard let date = calendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: hour)) else { return "\(hour):00" }
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar)
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
     }
 
     private func recordHours(seconds: TimeInterval, endingAt date: Date) {
