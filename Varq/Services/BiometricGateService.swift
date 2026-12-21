@@ -37,6 +37,9 @@ final class LocalAuthenticationContext: BiometricAuthenticationContext {
 
 @MainActor
 final class BiometricGateService {
+    /// Macs without a sensor ask for the password instead, and buttons should say so.
+    static let hasTouchID = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+
     private let authenticationContext: any BiometricAuthenticationContext
 
     init() {

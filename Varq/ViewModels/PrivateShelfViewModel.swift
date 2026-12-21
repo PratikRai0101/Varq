@@ -8,6 +8,9 @@ import Observation
 final class PrivateShelfViewModel {
     static let authenticationReason = "show your private books"
 
+    static let methodName = BiometricGateService.hasTouchID ? "Touch ID" : "your password"
+    static let unlockTitle = "Show with \(methodName)"
+
     let keyCache: PrivateBookKeyCache
     private let makeGate: @MainActor () -> BiometricGateService
     private let lockDelay: @MainActor () -> TimeInterval
