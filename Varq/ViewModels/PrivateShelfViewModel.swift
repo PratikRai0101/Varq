@@ -46,6 +46,8 @@ final class PrivateShelfViewModel {
         }
     }
 
+    func clearError() { errorMessage = nil }
+
     func lock() {
         lockTask?.cancel()
         lockTask = nil

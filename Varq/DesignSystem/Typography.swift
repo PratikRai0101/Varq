@@ -79,6 +79,8 @@ enum VarqMotion {
     static let chromeFade = Animation.easeInOut(duration: 0.24)
     static let pageTurnDuration = 0.42
     static let reducedMotionPageTurnDuration = 0.12
+    /// How long a finished import list stays up when every file was added.
+    static let importListLinger = 1.6
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 

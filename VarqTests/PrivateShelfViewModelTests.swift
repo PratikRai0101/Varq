@@ -59,7 +59,7 @@ struct PrivateShelfViewModelTests {
 }
 
 @MainActor
-private final class StubAuthenticationContext: BiometricAuthenticationContext {
+final class StubAuthenticationContext: BiometricAuthenticationContext {
     private let error: (any Error)?
     init(error: (any Error)? = nil) { self.error = error }
     func canEvaluateBiometrics() throws {}
