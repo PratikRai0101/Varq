@@ -24,6 +24,15 @@ struct ReaderScreenTests {
         #expect(pdf.isBarShown)
     }
 
+    @Test func escapeClosesAPopoverFirst() {
+        let screen = ReaderScreen(format: .cbz)
+        #expect(!screen.closePopover())
+        screen.isComicLayoutShown = true
+        #expect(screen.closePopover())
+        #expect(!screen.isComicLayoutShown)
+        #expect(!screen.closePopover())
+    }
+
     @Test func narrowWindowsShowOnePanelAtATime() {
         let screen = ReaderScreen(format: .epub, showsContents: true)
         screen.width = 900

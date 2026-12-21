@@ -90,6 +90,7 @@ struct ReaderView: View {
 
     private func perform(_ key: ReaderKey) -> Bool {
         guard model.openState == .open else { return false }
+        if key == .escape, screen.closePopover() { return true }
         if screen.isReviewing { return performInReview(key) }
         switch key {
         case .left: screen.turn(.backward)

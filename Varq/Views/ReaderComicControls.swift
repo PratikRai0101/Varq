@@ -3,23 +3,21 @@ import SwiftUI
 /// The bar's tools for a comic: its pages, how they sit side by side, and their size.
 struct ReaderComicTools: View {
     let model: ReaderViewModel
-    let screen: ReaderScreen
-    @State private var isGridShown = false
-    @State private var isLayoutShown = false
+    @Bindable var screen: ReaderScreen
 
     private var appearance: ReadingAppearance { model.readingAppearance }
 
     var body: some View {
-        ReaderToolButton(title: "All pages", symbol: "square.grid.2x2", isOn: isGridShown) { isGridShown.toggle() }
-            .popover(isPresented: $isGridShown, arrowEdge: .bottom) {
-                ComicPageGrid(model: model) { isGridShown = false }.readerPalette(for: model)
+        ReaderToolButton(title: "All pages", symbol: "square.grid.2x2", isOn: screen.isPageGridShown) { screen.isPageGridShown.toggle() }
+            .popover(isPresented: $screen.isPageGridShown, arrowEdge: .bottom) {
+                ComicPageGrid(model: model) { screen.isPageGridShown = false }.readerPalette(for: model)
             }
-        Button { isLayoutShown.toggle() } label: {
+        Button { screen.isComicLayoutShown.toggle() } label: {
             label("\(appearance.comicPageLayout == .dualPage ? "Spread" : "Single page") · \(appearance.comicReadingDirection.displayName)")
         }
-        .buttonStyle(VarqBarButtonStyle(isOn: isLayoutShown))
+        .buttonStyle(VarqBarButtonStyle(isOn: screen.isComicLayoutShown))
         .help("Pages and reading direction")
-        .popover(isPresented: $isLayoutShown, arrowEdge: .bottom) {
+        .popover(isPresented: $screen.isComicLayoutShown, arrowEdge: .bottom) {
             ComicLayoutPopover(model: model).readerPalette(for: model)
         }
         ReaderToolSeparator()

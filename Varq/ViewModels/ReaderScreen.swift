@@ -27,6 +27,8 @@ final class ReaderScreen {
     private(set) var isSidebarShown: Bool
     private(set) var isAssistantShown = false
     var isAppearanceShown = false
+    var isPageGridShown = false
+    var isComicLayoutShown = false
     /// Which highlights the sidebar lists and the review goes through.
     var filter = Filter.all {
         didSet { if reviewIndex != nil { reviewIndex = 0 } }
@@ -48,6 +50,15 @@ final class ReaderScreen {
     var fitsBothPanels: Bool { width >= VarqReaderLayout.bothPanelsMinimumWidth }
 
     // MARK: Bar
+
+    /// Closes the popover hanging from the bar. False when there is none.
+    func closePopover() -> Bool {
+        guard isAppearanceShown || isPageGridShown || isComicLayoutShown else { return false }
+        isAppearanceShown = false
+        isPageGridShown = false
+        isComicLayoutShown = false
+        return true
+    }
 
     var isBarShown: Bool { !hidesBar || isBarRevealed || isSidebarShown || isAssistantShown || isAppearanceShown }
 
