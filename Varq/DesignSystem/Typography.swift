@@ -40,6 +40,7 @@ enum VarqControlSize {
     static let sunSmall: CGFloat = 32
     static let bar: CGFloat = 30
     static let segment: CGFloat = 24
+    static let keyCap: CGFloat = 20
 }
 
 enum VarqLayout {
@@ -86,11 +87,21 @@ enum VarqMotion {
     /// How long a finished import list stays up when every file was added.
     static let importListLinger = 1.6
     static let focusDelayMilliseconds = 60
+    /// Books that open faster than this never show the opening screen.
+    static let openingDelayMilliseconds = 350
     static let selectionSettleMilliseconds = 40
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 
 enum VarqOpacity {
+    /// The disc behind a warning symbol.
+    static let dangerTint = 0.14
+    static let selectionBarDivider = 0.24
+    static let selectionBarEdge = 0.14
+    static let selectionBarHover = 0.12
+    static let selectionBarPressed = 0.22
+    static let bannerEdge = 0.25
+    static let disabledArrow = 0.45
     static let segmentShadow = 0.35
     static let weekArcTrack = 0.5
     static let typesetAuthor = 0.85
@@ -162,6 +173,14 @@ enum VarqTypography {
     static let readingFontName = "Georgia"
     static let defaultReadingSize: CGFloat = 17
 
+    /// A typeface's name set in itself.
+    static func typefaceSample(_ family: ReadingFontFamily) -> Font {
+        switch family {
+        case .newYork: .system(size: 14, weight: .medium, design: .serif)
+        case .georgia: .custom("Georgia", size: 14)
+        }
+    }
+
     static func ui(_ style: Font.TextStyle) -> Font {
         .system(style, design: .default, weight: .regular)
     }
@@ -173,4 +192,8 @@ enum VarqTypography {
     static func reading(size: CGFloat = defaultReadingSize) -> Font {
         .custom(readingFontName, size: size, relativeTo: .body)
     }
+}
+
+extension ReadingFontFamily {
+    var sampleFont: Font { VarqTypography.typefaceSample(self) }
 }

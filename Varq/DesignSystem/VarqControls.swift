@@ -143,6 +143,42 @@ struct VarqBarButtonStyle: ButtonStyle {
     }
 }
 
+/// A small action beside the content it acts on, outlined rather than filled.
+struct VarqOutlineButtonStyle: ButtonStyle {
+    var isDanger = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Content(configuration: configuration, isDanger: isDanger)
+    }
+
+    private struct Content: View {
+        @Environment(\.varqPalette) private var palette
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.isFocused) private var isFocused
+        @State private var isHovered = false
+        let configuration: Configuration
+        let isDanger: Bool
+
+        var body: some View {
+            configuration.label
+                .font(VarqTypography.controlMedium)
+                .lineLimit(1)
+                .foregroundStyle(isEnabled ? (isDanger ? palette.danger : palette.ink) : palette.inkTertiary)
+                .padding(.horizontal, VarqSpacing.cozy)
+                .frame(height: VarqControlSize.bar)
+                .background(
+                    configuration.isPressed ? palette.pressed : isHovered && isEnabled ? palette.hover : .clear,
+                    in: RoundedRectangle(cornerRadius: VarqRadius.control)
+                )
+                .background(palette.land, in: RoundedRectangle(cornerRadius: VarqRadius.control))
+                .overlay { RoundedRectangle(cornerRadius: VarqRadius.control).strokeBorder(palette.rule) }
+                .varqFocusRing(isFocused)
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
 /// Buttons along the bottom of sheets.
 struct VarqSheetButtonStyle: ButtonStyle {
     enum Role {

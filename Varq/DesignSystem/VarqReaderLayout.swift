@@ -60,6 +60,8 @@ enum VarqReaderLayout {
     static let reviewArrow: CGFloat = 40
     static let reviewDotWidth: CGFloat = 18
     static let reviewDotLimit = 24
+    /// Half the width of the arrows and dots, which the key hints must not touch.
+    static let reviewHintsClearance: CGFloat = 230
 
     // Comics
     static let comicPopoverWidth: CGFloat = 300
@@ -68,17 +70,22 @@ enum VarqReaderLayout {
     static let comicThumb = CGSize(width: 30, height: 45)
     static let comicThumbSpacing: CGFloat = 6
     static let comicThumbOpacity = 0.3
+    static let comicStripWidth: CGFloat = 640
     static let pageGridThumb = CGSize(width: 92, height: 138)
+    static let pageGridColumns = 4
+    static let pageGridHeight: CGFloat = 520
 
     // PDFs
     static let pageColumnWidth: CGFloat = 180
     static let pageThumb = CGSize(width: 92, height: 120)
     static let pageFieldWidth: CGFloat = 40
+    static let zoomValueWidth: CGFloat = 48
     static let pageMargin: CGFloat = 22
 
     // Opening and missing
     static let skeleton = CGSize(width: 300, height: 390)
     static let skeletonLine: CGFloat = 8
+    static let skeletonLines = 15
     static let openingBar = CGSize(width: 360, height: 4)
     static let missingSymbol: CGFloat = 64
     static let stateTextWidth: CGFloat = 460
