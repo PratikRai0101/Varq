@@ -2,7 +2,6 @@ import SwiftData
 import SwiftUI
 
 struct ReaderView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.varqDarkTheme) private var darkTheme
@@ -20,8 +19,15 @@ struct ReaderView: View {
     @State private var dailyReadingGoalMinutes = 0
     private let assistantCompletionService = ReadingAssistantCompletionService()
 
-    init(book: Book, bookURL: URL, renderer: some BookRenderer) {
-        _viewModel = State(initialValue: ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer))
+    private let close: () -> Void
+
+    init(
+        book: Book, bookURL: URL, renderer: some BookRenderer, keyCache: PrivateBookKeyCache,
+        showsContents: Bool, close: @escaping () -> Void
+    ) {
+        _viewModel = State(initialValue: ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer, keyCache: keyCache))
+        _isTableOfContentsPresented = State(initialValue: showsContents)
+        self.close = close
     }
 
     var body: some View {
@@ -58,7 +64,7 @@ struct ReaderView: View {
             await viewModel.setNightStyle(darkTheme)
             dailyReadingGoalMinutes = viewModel.readingGoalProgress.dailyGoalMinutes
             await viewModel.open()
-            if viewModel.openState == .cancelled { dismiss() }
+            if viewModel.openState == .cancelled { close() }
         }
         .onChange(of: darkTheme) { _, style in
             Task { await viewModel.setNightStyle(style) }
@@ -85,7 +91,7 @@ struct ReaderView: View {
         }
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("Home", systemImage: "house", action: dismiss.callAsFunction)
+                Button("Home", systemImage: "house", action: close)
                     .accessibilityHint("Return to your library")
             }
 
@@ -238,7 +244,7 @@ struct ReaderView: View {
             }
 
             ToolbarItem(placement: .primaryAction) {
-                Button("Close reader", systemImage: "xmark", action: dismiss.callAsFunction)
+                Button("Close reader", systemImage: "xmark", action: close)
             }
         }
         .onChange(of: viewModel.readingAidInProgress) { _, kind in

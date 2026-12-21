@@ -71,13 +71,13 @@ final class ReaderViewModel {
         readingGoalService.setDailyGoal(minutes: minutes)
     }
 
-    convenience init(book: Book, bookURL: URL, renderer: some BookRenderer) {
+    convenience init(book: Book, bookURL: URL, renderer: some BookRenderer, keyCache: PrivateBookKeyCache? = nil) {
         self.init(
             book: book,
             bookURL: bookURL,
             renderer: renderer,
             settingsStore: UserDefaultsAppSettingsStore(),
-            privateBookSessionService: PrivateBookSessionService(),
+            privateBookSessionService: PrivateBookSessionService(keyCache: keyCache),
             aiAssistantService: AIAssistantService(),
             visiblePageOCRService: VisiblePageOCRService(),
             intelligenceConsentService: ReadingIntelligenceConsentService()

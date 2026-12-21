@@ -14,6 +14,7 @@ struct VarqApp: App {
 
     let importViewModel: ImportViewModel
     let privateBookViewModel: PrivateBookViewModel
+    let privateShelfViewModel = PrivateShelfViewModel()
     let managedLibraryDirectory: URL
 
     var sharedModelContainer: ModelContainer = {
@@ -53,7 +54,7 @@ struct VarqApp: App {
             importingViewModel?.isImporting == true
         }
         #if DEBUG
-        if AppEnvironment.usesSampleLibrary {
+        if AppEnvironment.sampleLibrary != nil {
             SampleLibrary.fill(sharedModelContainer.mainContext, libraryDirectory: managedLibraryDirectory)
         }
         #endif
@@ -61,13 +62,30 @@ struct VarqApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(
-                importViewModel: importViewModel,
-                privateBookViewModel: privateBookViewModel,
-                managedLibraryDirectory: managedLibraryDirectory
-            )
-            .varqPalette()
+            LibraryView(makeWindow: makeWindow).varqPalette()
         }
         .modelContainer(sharedModelContainer)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: VarqLibraryLayout.windowWidth, height: VarqLibraryLayout.windowHeight)
+
+        WindowGroup("Book", id: VarqWindowID.book, for: UUID.self) { $bookID in
+            BookWindow(bookID: bookID, makeWindow: makeWindow).varqPalette()
+        }
+        .modelContainer(sharedModelContainer)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: VarqLibraryLayout.windowWidth, height: VarqLibraryLayout.windowHeight)
+        .commandsRemoved()
+        .restorationBehavior(.disabled)
+    }
+
+    /// Every window shares the store, the import queue and the private lock, and keeps its own place in the library.
+    private func makeWindow() -> LibraryWindowViewModel {
+        LibraryWindowViewModel(
+            importer: importViewModel,
+            protection: privateBookViewModel,
+            privateShelf: privateShelfViewModel,
+            libraryDirectory: managedLibraryDirectory,
+            context: sharedModelContainer.mainContext
+        )
     }
 }

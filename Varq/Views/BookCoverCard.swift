@@ -1,125 +1,118 @@
-import AppKit
 import SwiftUI
 
+/// A book on the shelf.
 struct BookCoverCard: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.varqDarkTheme) private var darkTheme
-    @AppStorage(AppSettingsKey.showsReadingProgress) private var showsReadingProgress = true
-    @AppStorage(AppSettingsKey.showsPrivateBookBadges) private var showsPrivateBookBadges = true
+    @Environment(\.varqPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppSettingsKey.showsReadingProgress, store: AppEnvironment.defaults) private var showsReadingProgress = true
+    @AppStorage(AppSettingsKey.showsPrivateBookBadges, store: AppEnvironment.defaults) private var showsPrivateBookBadges = true
+    @State private var isHovered = false
 
     let book: Book
+    let width: CGFloat
+    var isMissing = false
+    var isSelected = false
+    var hasCursor = false
+    var addDetails: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: VarqSpacing.compact) {
             cover
-            progressIndicator
-                .opacity(shouldShowReadingProgress ? 1 : 0)
-                .accessibilityHidden(!shouldShowReadingProgress)
-
-            VStack(alignment: .leading, spacing: VarqSpacing.compact) {
+            progressBar
+            VStack(alignment: .leading, spacing: VarqSpacing.tight) {
                 Text(verbatim: book.title)
-                    .font(VarqTypography.uiMedium(.headline))
-                    .foregroundStyle(colorScheme == .dark ? darkTheme.primaryText : Color.varqInkLight)
-                    .lineLimit(2, reservesSpace: true)
-
-                Text(verbatim: book.author)
-                    .font(VarqTypography.ui(.subheadline))
-                    .foregroundStyle(colorScheme == .dark ? darkTheme.accent : Color.varqTerracotta)
-                    .lineLimit(1, reservesSpace: true)
-
-                Text("\(Int(progressValue * 100))% complete")
-                    .font(VarqTypography.ui(.caption))
-                    .foregroundStyle(colorScheme == .dark ? darkTheme.accent : Color.varqSaffron)
-                    .lineLimit(1, reservesSpace: true)
-                    .opacity(shouldShowReadingProgress ? 1 : 0)
-                    .accessibilityHidden(!shouldShowReadingProgress)
-            }
-            // Pad both edges so glyph overhang stays inside the card bounds.
-            .padding(.horizontal, VarqSpacing.regular)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, VarqSpacing.compact)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(cardAccessibilityLabel)
-        .accessibilityValue(cardAccessibilityValue)
-        .accessibilityHint(book.format == .cbr ? "CBR reading support is planned for a future release." : "Open reader")
-    }
-
-    private var cardAccessibilityLabel: String {
-        if book.isPrivate {
-            return "\(book.title) by \(book.author), private book"
-        }
-        return "\(book.title) by \(book.author)"
-    }
-
-    private var cardAccessibilityValue: String {
-        guard book.readingProgress != nil else {
-            return "Not started"
-        }
-        guard showsReadingProgress else {
-            return "Reading progress hidden"
-        }
-        return "\(Int(progressValue * 100)) percent complete"
-    }
-
-    private var shouldShowReadingProgress: Bool {
-        showsReadingProgress && book.readingProgress != nil
-    }
-
-    private var progressValue: Double {
-        min(max(book.readingProgress?.percentComplete ?? 0, 0), 1)
-    }
-
-    private var progressIndicator: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill((colorScheme == .dark ? darkTheme.surface : Color.varqIndigo).opacity(VarqOpacity.bookProgressTrack))
-                Rectangle()
-                    .fill(colorScheme == .dark ? darkTheme.accent : Color.varqSaffron)
-                    .frame(width: proxy.size.width * progressValue)
+                    .font(VarqTypography.bookTitle)
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(2)
+                author
+                Text(isMissing ? "Locate…" : showsReadingProgress ? status.shortText : " ")
+                    .font(isNew ? VarqTypography.captionStrong : VarqTypography.captionMedium)
+                    .foregroundStyle(isNew ? palette.accentInk : palette.inkSecondary)
             }
         }
-        .frame(height: VarqLayout.bookCardProgressHeight)
-        .clipShape(RoundedRectangle(cornerRadius: VarqLayout.bookCardProgressCornerRadius))
-        .accessibilityLabel("Reading progress")
-        .accessibilityValue("\(Int(progressValue * 100)) percent")
+        .multilineTextAlignment(.leading)
+        .frame(width: width, alignment: .leading)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : VarqMotion.direct, value: isHovered)
+        .help(book.title)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isMissing ? "\(status.accessibilityText), file missing" : status.accessibilityText)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var status: BookStatus { BookStatus(book: book) }
+    private var isNew: Bool { book.readingState == .notStarted && !isMissing }
+    private var isRaised: Bool { isHovered || isSelected || hasCursor }
+
+    @ViewBuilder
+    private var author: some View {
+        if book.hasUnknownAuthor {
+            HStack(spacing: VarqSpacing.tight) {
+                Text("No author ·")
+                Button("Add details", action: addDetails)
+                    .buttonStyle(.plain)
+                    .underline()
+            }
+            .font(VarqTypography.caption)
+            .foregroundStyle(palette.inkTertiary)
+            .lineLimit(1)
+        } else {
+            Text(verbatim: book.author)
+                .font(VarqTypography.caption)
+                .foregroundStyle(palette.inkTertiary)
+                .lineLimit(1)
+        }
     }
 
     private var cover: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .topTrailing) {
-                if let coverImageData = book.coverImageData,
-                   let coverImage = NSImage(data: coverImageData) {
-                    Image(nsImage: coverImage)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                } else {
-                    RoundedRectangle(cornerRadius: VarqSpacing.compact)
-                        .fill(colorScheme == .dark ? darkTheme.background : Color.varqIndigo)
-                        .overlay {
-                            Image(systemName: "book.closed")
-                                .font(VarqTypography.ui(.largeTitle))
-                                .foregroundStyle(colorScheme == .dark ? darkTheme.accent : Color.varqSaffron)
-                        }
-                }
-
-                if book.isPrivate && showsPrivateBookBadges {
-                    Image(systemName: "lock.fill")
-                        .font(VarqTypography.ui(.caption))
-                        .foregroundStyle(colorScheme == .dark ? darkTheme.accent : Color.varqSaffron)
-                        .padding(VarqSpacing.compact)
-                        .background((colorScheme == .dark ? darkTheme.background : Color.varqIndigo).opacity(VarqOpacity.privateBookBadgeBackground))
-                        .clipShape(Circle())
-                        .padding(VarqSpacing.compact)
+        BookCoverImage(book: book, width: width)
+            .opacity(isMissing ? VarqLibraryLayout.missingCoverOpacity : 1)
+            .saturation(isMissing ? 0 : 1)
+            .overlay {
+                if isMissing {
+                    VStack(spacing: VarqSpacing.compact) {
+                        Image(systemName: "exclamationmark")
+                            .font(VarqTypography.leadStrong)
+                            .foregroundStyle(Color.varqOnDestructive)
+                            .frame(width: VarqLibraryLayout.warningBadge, height: VarqLibraryLayout.warningBadge)
+                            .background(Color.varqErrorIcon, in: Circle())
+                        Text("File missing")
+                            .font(VarqTypography.captionStrong)
+                            .foregroundStyle(palette.ink)
+                    }
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .clipped()
-        }
-        .aspectRatio(VarqLayout.bookCoverAspectRatio, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: VarqSpacing.compact))
+            .overlay(alignment: .topTrailing) {
+                if book.isPrivate, showsPrivateBookBadges {
+                    Image(systemName: "lock")
+                        .font(VarqTypography.microStrong)
+                        .foregroundStyle(Color.varqOnCoverBadge)
+                        .frame(width: VarqLibraryLayout.coverBadge, height: VarqLibraryLayout.coverBadge)
+                        .background(Color.varqCoverBadge, in: Circle())
+                        .padding(VarqSpacing.snug)
+                }
+            }
+            .varqFocusRing(isRaised, radius: VarqRadius.cover)
+            .background {
+                if isRaised {
+                    RoundedRectangle(cornerRadius: VarqRadius.cover)
+                        .fill(palette.land)
+                        .shadow(color: .varqCardShadow, radius: VarqSpacing.cozy, y: VarqSpacing.compact)
+                }
+            }
+            .offset(y: isRaised && !reduceMotion ? -VarqLibraryLayout.hoverLift : 0)
+    }
+
+    private var progressBar: some View {
+        Capsule()
+            .fill(palette.ink.opacity(VarqLibraryLayout.progressTrackOpacity))
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(palette.isIncreasedContrast ? palette.ink : palette.sun)
+                    .frame(width: width * status.progress)
+            }
+            .frame(height: VarqLibraryLayout.progressHeight)
+            .opacity(showsReadingProgress && book.readingProgress != nil && !isMissing ? 1 : 0)
     }
 }
