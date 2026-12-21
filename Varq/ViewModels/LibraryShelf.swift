@@ -53,6 +53,8 @@ enum LibrarySortKey {
 
     /// Authors are filed by the first author's surname.
     static func author(_ author: String) -> String {
+        // Books without an author go to the end, not under U.
+        guard !author.isEmpty, author.caseInsensitiveCompare(Book.unknownAuthor) != .orderedSame else { return "#" }
         let first = author.components(separatedBy: " and ").first ?? author
         let beforeComma = first.split(separator: ",", maxSplits: 1).first.map(String.init) ?? first
         let words = beforeComma.split(separator: " ")

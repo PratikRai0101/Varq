@@ -183,4 +183,9 @@ struct LibraryShelfTests {
         saving.updateDetails(of: book, title: " New ", author: " ", coverImageData: nil, using: context)
         #expect(book.title == "New" && book.hasUnknownAuthor)
     }
+
+    @Test func booksWithoutAnAuthorAreFiledLast() {
+        #expect(LibrarySortKey.letter(for: LibrarySortKey.author(Book.unknownAuthor)) == "#")
+        #expect(LibrarySortKey.letter(for: LibrarySortKey.author("")) == "#")
+    }
 }
