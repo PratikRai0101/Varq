@@ -1,0 +1,42 @@
+import Foundation
+
+/// The column geometry WebKit was asked to lay a chapter out with.
+struct EpubPaginationLayout: Decodable, Equatable {
+    let columnStride: Double
+    let columnsPerPage: Int
+}
+
+/// Page arithmetic for one laid-out EPUB chapter, kept separate from WebKit so it can be tested.
+struct EpubPagination: Equatable {
+    static let minimumSpreadGap = 48.0
+    /// Text rectangles can end a fraction of a point into the next column.
+    private static let measurementTolerance = 1.0
+
+    var layout = EpubPaginationLayout(columnStride: 1, columnsPerPage: 1)
+    private(set) var pageCount = 1
+    private(set) var pageIndex = 0
+
+    var pageStride: Double { layout.columnStride * Double(max(layout.columnsPerPage, 1)) }
+    var pageOffset: Double { Double(pageIndex) * pageStride }
+    var progression: Double {
+        pageCount > 1 ? Double(pageIndex) / Double(pageCount - 1) : 0
+    }
+
+    mutating func setContentWidth(_ contentWidth: Double) {
+        let pages = ((contentWidth - Self.measurementTolerance) / max(pageStride, 1)).rounded(.up)
+        pageCount = max(Int(pages), 1)
+        pageIndex = min(pageIndex, pageCount - 1)
+    }
+
+    mutating func moveToPage(_ index: Int) {
+        pageIndex = min(max(index, 0), pageCount - 1)
+    }
+
+    func pageIndex(forProgression progression: Double) -> Int {
+        Int((min(max(progression, 0), 1) * Double(pageCount - 1)).rounded())
+    }
+
+    func pageIndex(containing horizontalPosition: Double) -> Int {
+        min(max(Int(horizontalPosition / max(pageStride, 1)), 0), pageCount - 1)
+    }
+}

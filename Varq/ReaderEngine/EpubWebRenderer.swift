@@ -13,6 +13,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     private var pendingNavigation: WKNavigation?
     private var storedHighlights: [Highlight] = []
     private var storedNotes: [ReadingNote] = []
+    private var pagination = EpubPagination()
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
 
@@ -532,7 +533,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             let pageMarkerIndex = 0;
             for (const note of notes) {
                 if (note.kind === 'pageLocation') {
-                    document.body.appendChild(markerFor(note, pageMarkerIndex));
+                    // The body is translated to turn pages, so a fixed marker must live outside it.
+                    document.documentElement.appendChild(markerFor(note, pageMarkerIndex));
                     pageMarkerIndex += 1;
                     continue;
                 }
@@ -549,6 +551,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         })();
         """
         _ = try? await evaluate(script: js)
+        // Inline markers can move the last lines of a chapter onto another page.
+        try? await measurePagination()
     }
 
     func navigate(to highlightAnchor: TextHighlightAnchor) async throws {
@@ -576,7 +580,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             }
             function findOffset(nodes, target) {
                 for (const n of nodes) {
-                    if (target >= n.start && target <= n.end) {
+                    if (target >= n.start && target < n.end) {
                         return { node: n.node, offset: target - n.start };
                     }
                 }
@@ -588,14 +592,18 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 const range = document.createRange();
                 range.setStart(info.node, info.offset);
                 range.collapse(true);
-                const rect = range.getBoundingClientRect();
-                if (rect.top < 0 || rect.bottom > window.innerHeight) {
-                    info.node.parentElement.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                }
+                return document.body.getBoundingClientRect().left * -1 + range.getBoundingClientRect().left;
             }
+            return null;
         })();
         """
-        _ = try? await evaluate(script: js)
+        guard let horizontalPosition = try? await evaluate(script: js) as? NSNumber else {
+            return
+        }
+        let pageIndex = pagination.pageIndex(containing: horizontalPosition.doubleValue)
+        guard pageIndex != pagination.pageIndex else { return }
+        try? await showPage(pageIndex)
+        await renderNotes(storedNotes)
     }
 
     func close() async {
@@ -608,6 +616,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         }
         publication = nil
         currentLocator = nil
+        pagination = EpubPagination()
         webView.loadHTMLString("", baseURL: nil)
     }
 
@@ -616,11 +625,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return false
         }
 
-        let metrics = try await paginationMetrics()
-        let nextOffset = min(metrics.offset + metrics.clientWidth, metrics.maximumOffset)
-        if nextOffset > metrics.offset {
-            let progression = try await setProgression(nextOffset / metrics.maximumOffset)
-            try updateCurrentLocator(progression: progression)
+        if pagination.pageIndex + 1 < pagination.pageCount {
+            try await showPage(pagination.pageIndex + 1)
             await renderNotes(storedNotes)
             return true
         }
@@ -638,11 +644,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return false
         }
 
-        let metrics = try await paginationMetrics()
-        let previousOffset = max(metrics.offset - metrics.clientWidth, 0)
-        if previousOffset < metrics.offset {
-            let progression = try await setProgression(previousOffset / metrics.maximumOffset)
-            try updateCurrentLocator(progression: progression)
+        if pagination.pageIndex > 0 {
+            try await showPage(pagination.pageIndex - 1)
             await renderNotes(storedNotes)
             return true
         }
@@ -745,8 +748,9 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             return
         }
         try await applyPaginationStyle()
-        let progression = try await setProgression(currentLocator.progression)
-        try updateCurrentLocator(progression: progression)
+        try await measurePagination()
+        // Keep the saved progression, so repeated resizing cannot drift away from the reader's place.
+        try await movePage(to: pagination.pageIndex(forProgression: currentLocator.progression))
     }
 
     private func loadSpineResource(at spineIndex: Int, progression: Double) async throws {
@@ -757,12 +761,13 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         let resource = publication.spine[spineIndex]
         try await load(resource, allowingReadAccessTo: publication.rootDirectory)
         try await applyPaginationStyle()
-        let actualProgression = try await setProgression(progression)
+        try await measurePagination()
+        try await movePage(to: pagination.pageIndex(forProgression: progression))
         currentLocator = try BookLocator(
             format: .epub,
             spineIndex: spineIndex,
             resourceHref: resource.href,
-            progression: actualProgression
+            progression: pagination.progression
         )
         await renderHighlights(storedHighlights)
         await renderNotes(storedNotes)
@@ -780,7 +785,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     private func applyPaginationStyle() async throws {
         let margin = appearance.horizontalMargin
         let columns = appearance.epubPageLayout == .twoPageSpread ? 2 : 1
-        let columnGap = columns > 1 ? 48.0 : 0.0
+        // The gap is at least as wide as both page margins, so a neighbouring page never shows at the edge.
+        let columnGap = columns > 1 ? max(2 * margin, EpubPagination.minimumSpreadGap) : 2 * margin
         let js = """
         (() => {
             const width = Math.max(window.innerWidth, 1);
@@ -789,7 +795,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             const columns = \(columns);
             const columnGap = \(columnGap);
             const availableWidth = Math.max(width - 2 * margin, 1);
-            const columnWidth = Math.max((availableWidth - (columns - 1) * columnGap) / columns, 1);
+            const columnWidth = Math.max(Math.floor((availableWidth - (columns - 1) * columnGap) / columns), 1);
+            const bodyWidth = columns * columnWidth + (columns - 1) * columnGap;
             const existingStyle = document.getElementById('varq-pagination-style');
             const style = existingStyle || document.createElement('style');
             if (!existingStyle) {
@@ -806,12 +813,17 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     background: \(appearance.pageTone.cssBackgroundColor) !important;
                 }
                 body {
-                    width: ${availableWidth}px !important;
+                    box-sizing: content-box !important;
+                    width: ${bodyWidth}px !important;
+                    min-width: 0 !important;
+                    max-width: none !important;
                     height: ${height}px !important;
                     min-height: 0 !important;
                     margin: 0 ${margin}px !important;
                     padding: 0 !important;
-                    overflow: hidden !important;
+                    border: 0 !important;
+                    overflow: visible !important;
+                    transform-origin: 0 0 !important;
                     column-width: ${columnWidth}px !important;
                     column-gap: ${columnGap}px !important;
                     column-fill: auto !important;
@@ -865,52 +877,45 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     scrollbar-width: none !important;
                 }
             `;
-            return true;
+            return JSON.stringify({ columnStride: columnWidth + columnGap, columnsPerPage: columns });
         })();
         """
-        _ = try await evaluate(script: js)
+        let layout = try await evaluate(script: js)
+        pagination.layout = try decode(EpubPaginationLayout.self, from: layout)
     }
 
-    private func paginationMetrics() async throws -> PaginationMetrics {
-        let result = try await evaluate(script: """
+    /// Counts pages from the laid-out text. `clientWidth` and `scrollWidth` describe the window
+    /// rather than the body in quirks-mode books, which used to clip every page after the first.
+    private func measurePagination() async throws {
+        let contentWidth = try await evaluate(script: """
         (() => {
-            const root = document.body;
-            return JSON.stringify({
-                clientWidth: root.clientWidth,
-                maximumOffset: Math.max(root.scrollWidth - root.clientWidth, 0),
-                offset: root.scrollLeft
-            });
+            const range = document.createRange();
+            range.selectNodeContents(document.body);
+            const right = range.getBoundingClientRect().right;
+            return Math.max(right - document.body.getBoundingClientRect().left, 0);
         })();
         """)
-        return try decodePaginationMetrics(from: result)
+        pagination.setContentWidth((contentWidth as? NSNumber)?.doubleValue ?? 0)
     }
 
-    private func setProgression(_ progression: Double) async throws -> Double {
-        let result = try await evaluate(script: """
-        (() => {
-            const root = document.body;
-            const maximumOffset = Math.max(root.scrollWidth - root.clientWidth, 0);
-            root.scrollLeft = maximumOffset * \(progression);
-            return JSON.stringify({
-                clientWidth: root.clientWidth,
-                maximumOffset,
-                offset: root.scrollLeft
-            });
-        })();
+    private func showPage(_ pageIndex: Int) async throws {
+        try await movePage(to: pageIndex)
+        try updateCurrentLocator(progression: pagination.progression)
+    }
+
+    private func movePage(to pageIndex: Int) async throws {
+        pagination.moveToPage(pageIndex)
+        _ = try await evaluate(script: """
+        document.body.style.setProperty('transform', 'translateX(-\(pagination.pageOffset)px)', 'important'); true;
         """)
-        let metrics = try decodePaginationMetrics(from: result)
-        guard metrics.maximumOffset > 0 else {
-            return 0
-        }
-        return metrics.offset / metrics.maximumOffset
     }
 
-    private func decodePaginationMetrics(from result: Any) throws -> PaginationMetrics {
+    private func decode<Value: Decodable>(_ type: Value.Type, from result: Any) throws -> Value {
         guard let json = result as? String,
               let data = json.data(using: .utf8) else {
             throw BookRendererError.invalidLocator
         }
-        return try JSONDecoder().decode(PaginationMetrics.self, from: data)
+        return try JSONDecoder().decode(type, from: data)
     }
 
     private func serializeAnchors(_ anchors: [[String: Any]]) -> String {
@@ -964,10 +969,4 @@ private struct WebNoteMarker: Encodable {
     let endOffset: Int?
     let summary: String
     let color: String
-}
-
-private struct PaginationMetrics: Decodable {
-    let clientWidth: Double
-    let maximumOffset: Double
-    let offset: Double
 }

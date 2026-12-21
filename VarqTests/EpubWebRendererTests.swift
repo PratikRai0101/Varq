@@ -51,6 +51,71 @@ struct EpubWebRendererTests {
         #expect(abs(paginationHeight - viewportHeight) < 1)
     }
 
+    @Test(arguments: [EpubPageLayout.singlePage, .twoPageSpread], [900.0, 1301.0])
+    func everyPageKeepsItsTextInsideTheMargins(layout: EpubPageLayout, width: Double) async throws {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: width, height: 500), configuration: config)
+        let renderer = EpubWebRenderer(
+            webView: webView,
+            publicationService: EpubPublicationService(),
+            sessionRootDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        )
+        try await renderer.open(bookURL: paginationFixtureURL)
+        try await renderer.updateReadingAppearance(ReadingAppearance(epubPageLayout: layout, horizontalMargin: 40))
+
+        // A line is clipped when it straddles either margin of the visible page.
+        let clippedLines = """
+        (() => {
+            const range = document.createRange();
+            range.selectNodeContents(document.body);
+            return [...document.querySelectorAll('p')].flatMap(p => {
+                range.selectNodeContents(p);
+                return [...range.getClientRects()];
+            }).filter(r => r.right > 0 && r.left < window.innerWidth &&
+                (r.left < 39 || r.right > window.innerWidth - 39)).length;
+        })()
+        """
+        let visibleLines = clippedLines.replacingOccurrences(of: """
+         &&
+                (r.left < 39 || r.right > window.innerWidth - 39)
+        """, with: "")
+        var pages = 0
+        repeat {
+            pages += 1
+            #expect(try await browserNumber(clippedLines, in: webView) == 0)
+            #expect(try await browserNumber(visibleLines, in: webView) > 0)
+        } while try await renderer.goForward()
+
+        #expect(pages > 2)
+        #expect(renderer.currentLocator?.progression == 1)
+        var returned = 1
+        while try await renderer.goBackward() { returned += 1 }
+        #expect(returned == pages)
+        #expect(renderer.currentLocator?.progression == 0)
+        await renderer.close()
+    }
+
+    @Test func resizingRepeatedlyKeepsTheSavedPlace() async throws {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: 900, height: 500), configuration: config)
+        let renderer = EpubWebRenderer(
+            webView: webView,
+            publicationService: EpubPublicationService(),
+            sessionRootDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        )
+        try await renderer.open(bookURL: paginationFixtureURL)
+        #expect(try await renderer.goForward())
+        let locator = renderer.currentLocator
+        for width in [520.0, 1200, 640, 900] {
+            webView.setFrameSize(.init(width: width, height: 500))
+            try await renderer.updateViewport()
+        }
+        #expect(renderer.currentLocator == locator)
+        await renderer.close()
+    }
+
     @Test func bookAuthoredScriptsDoNotExecuteButReaderScriptsStillWork() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -156,6 +221,12 @@ struct EpubWebRendererTests {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("Fixtures/minimal.epub")
+    }
+
+    private var paginationFixtureURL: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/pagination.epub")
     }
 
     private func browserNumber(_ expression: String, in webView: WKWebView) async throws -> Double {
