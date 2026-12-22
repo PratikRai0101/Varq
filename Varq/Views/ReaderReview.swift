@@ -51,7 +51,7 @@ struct ReaderReview: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(VarqReaderLayout.barPadding)
-        .frame(height: VarqReaderLayout.barHeight)
+        .scaledFrame(height: VarqReaderLayout.barHeight)
     }
 
     private var chips: some View {
@@ -237,7 +237,7 @@ private struct ReviewArrowStyle: ButtonStyle {
             configuration.label
                 .font(VarqTypography.controlStrong)
                 .foregroundStyle(isEnabled ? palette.ink : palette.inkTertiary.opacity(VarqOpacity.disabledArrow))
-                .frame(width: VarqReaderLayout.reviewArrow, height: VarqReaderLayout.reviewArrow)
+                .scaledFrame(width: VarqReaderLayout.reviewArrow, height: VarqReaderLayout.reviewArrow)
                 .background(configuration.isPressed ? palette.pressed : isHovered && isEnabled ? palette.hover : .clear, in: Circle())
                 .overlay { Circle().strokeBorder(palette.rule) }
                 .varqFocusRing(isFocused, radius: VarqReaderLayout.reviewArrow / 2)

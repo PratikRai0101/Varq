@@ -52,7 +52,7 @@ private struct PDFPageField: View {
                 .monospacedDigit()
                 .multilineTextAlignment(.center)
                 .focused($isFocused)
-                .frame(width: VarqReaderLayout.pageFieldWidth, height: VarqControlSize.segment)
+                .scaledFrame(width: VarqReaderLayout.pageFieldWidth, height: VarqControlSize.segment)
                 .background(palette.raised, in: RoundedRectangle(cornerRadius: VarqRadius.small))
                 .overlay {
                     RoundedRectangle(cornerRadius: VarqRadius.small)
@@ -99,14 +99,14 @@ private struct PDFZoomControl: View {
             Button("\(Int((model.zoom * 100).rounded()))%") { model.setZoom(1) }
                 .font(VarqTypography.controlMedium)
                 .monospacedDigit()
-                .frame(width: VarqReaderLayout.zoomValueWidth)
+                .scaledFrame(width: VarqReaderLayout.zoomValueWidth)
                 .help("Actual size")
                 .accessibilityLabel("Zoom \(Int((model.zoom * 100).rounded())) percent")
                 .accessibilityHint("Shows the page at its actual size")
             step("Zoom in", "plus", up: true, isEnabled: model.zoom < PageZoom.range.upperBound)
         }
         .buttonStyle(.plain)
-        .frame(height: VarqControlSize.segment)
+        .scaledFrame(height: VarqControlSize.segment)
         .overlay { RoundedRectangle(cornerRadius: VarqRadius.small).strokeBorder(palette.rule) }
     }
 
@@ -114,7 +114,7 @@ private struct PDFZoomControl: View {
         Button { model.stepZoom(up: up) } label: {
             Image(systemName: symbol)
                 .font(VarqTypography.microStrong)
-                .frame(width: VarqControlSize.segment, height: VarqControlSize.segment)
+                .scaledFrame(width: VarqControlSize.segment, height: VarqControlSize.segment)
                 .contentShape(Rectangle())
         }
         .disabled(!isEnabled)

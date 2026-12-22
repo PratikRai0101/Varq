@@ -11,7 +11,7 @@ struct ReaderRunningHead: View {
             Spacer(minLength: 0)
             if let chapter = model.currentChapter { Text(chapter.title) }
         }
-        .font(VarqTypography.captionMedium)
+        .font(VarqTypography.furniture)
         .tracking(VarqTypography.furnitureTracking)
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
@@ -30,7 +30,7 @@ struct ReaderFooter: View {
             ReaderTrack(progress: model.progress)
             Text(model.progressLabel)
         }
-        .font(VarqTypography.captionMedium)
+        .font(VarqTypography.furniture)
         .monospacedDigit()
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
@@ -83,7 +83,7 @@ struct ReaderSelectionBar: View {
                                 Circle().strokeBorder(Color.varqOnSelectionBar, lineWidth: VarqStroke.focus).padding(-VarqSpacing.tight)
                             }
                         }
-                        .frame(width: VarqReaderLayout.paletteCell, height: VarqReaderLayout.paletteCell)
+                        .scaledFrame(width: VarqReaderLayout.paletteCell, height: VarqReaderLayout.paletteCell)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SelectionBarButtonStyle())
@@ -99,11 +99,12 @@ struct ReaderSelectionBar: View {
             if !VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
         }
         .padding(.horizontal, VarqDevice.pick(mac: VarqSpacing.tight, pad: VarqSpacing.compact))
-        .frame(height: VarqReaderLayout.paletteHeight)
+        .scaledFrame(height: VarqReaderLayout.paletteHeight)
         .foregroundStyle(Color.varqOnSelectionBar)
         .background(Color.varqSelectionBar, in: RoundedRectangle(cornerRadius: VarqReaderLayout.paletteRadius))
         .overlay { RoundedRectangle(cornerRadius: VarqReaderLayout.paletteRadius).strokeBorder(Color.varqOnSelectionBar.opacity(VarqOpacity.selectionBarEdge)) }
         .shadow(color: .varqCardShadow, radius: VarqSpacing.compact, y: VarqSpacing.tight)
+        .varqBarTextSize()
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selected text")
@@ -117,7 +118,7 @@ struct ReaderSelectionBar: View {
             }
             .font(VarqTypography.controlMedium)
             .padding(.horizontal, VarqSpacing.small)
-            .frame(height: VarqReaderLayout.paletteCell)
+            .scaledFrame(height: VarqReaderLayout.paletteCell)
             .contentShape(Rectangle())
         }
         .buttonStyle(SelectionBarButtonStyle())
@@ -148,16 +149,17 @@ struct ReaderSelectionBarPlacement<Bar: View>: View {
     let size: CGSize
     @ViewBuilder let bar: Bar
     @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
 
     var body: some View {
-        let half = VarqReaderLayout.paletteHeight / 2
+        let half = max(height, VarqReaderLayout.paletteHeight) / 2
         let margin = VarqReaderLayout.paletteMargin
         let above = selection.minY - VarqReaderLayout.paletteGap - half
         let below = selection.maxY + VarqReaderLayout.paletteGap + half
         let y = above >= half ? above : min(below, size.height - half)
         let x = min(max(selection.midX, width / 2 + margin), max(size.width - width / 2 - margin, width / 2 + margin))
         bar
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { (width, height) = ($0.width, $0.height) }
             .position(x: x, y: y)
     }
 }
@@ -178,12 +180,12 @@ struct ReaderBanner: View {
                     .buttonStyle(.plain)
                     .font(VarqTypography.controlStrong)
                     .padding(.horizontal, VarqSpacing.cozy)
-                    .frame(height: VarqSheetLayout.buttonHeight)
+                    .scaledFrame(height: VarqSheetLayout.buttonHeight)
                     .background(Color.varqErrorButton, in: RoundedRectangle(cornerRadius: VarqRadius.small))
             }
             Button(action: dismiss) {
                 Image(systemName: "xmark").font(VarqTypography.microStrong)
-                    .frame(width: VarqSheetLayout.buttonHeight, height: VarqSheetLayout.buttonHeight)
+                    .scaledFrame(width: VarqSheetLayout.buttonHeight, height: VarqSheetLayout.buttonHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

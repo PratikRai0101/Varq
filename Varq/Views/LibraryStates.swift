@@ -5,10 +5,15 @@ struct LibraryFirstRun: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
     @Environment(\.libraryArrangement) private var arrangement
+    @State private var copyHeight: CGFloat = 0
     let isDropTargeted: Bool
 
     private var skyHeight: CGFloat {
-        arrangement.isUpright ? VarqLibraryLayout.emptySkyHeightUpright : VarqLibraryLayout.emptySkyHeight
+        guard VarqDevice.isTouch else { return VarqLibraryLayout.emptySkyHeight }
+        let needed = copyHeight + VarqLibraryLayout.emptyCopyBottom
+        return arrangement.isUpright
+            ? max(VarqLibraryLayout.emptySkyHeightUpright, needed + VarqLibraryLayout.emptySun / 2)
+            : max(VarqLibraryLayout.emptySkyHeight, needed)
     }
 
     var body: some View {
@@ -27,6 +32,7 @@ struct LibraryFirstRun: View {
             .overlay(alignment: .bottom) { HorizonLine() }
             dropZone
         }
+        .scrollsWithLargeText()
     }
 
     private var copy: some View {
@@ -41,6 +47,7 @@ struct LibraryFirstRun: View {
                 .accessibilityAddTraits(.isHeader)
             Text("Add EPUB, PDF or CBZ files. Varq copies them into its own library, so the originals stay exactly where they are.")
                 .font(VarqTypography.lead)
+                .fixedSize(horizontal: false, vertical: true)
                 .lineSpacing(VarqSpacing.snug)
                 .foregroundStyle(palette.inkSecondary)
                 .frame(maxWidth: VarqLibraryLayout.stateLineWidth, alignment: .leading)
@@ -53,6 +60,7 @@ struct LibraryFirstRun: View {
         .frame(maxWidth: VarqLibraryLayout.emptyCopyWidth, alignment: .leading)
         .padding(.leading, arrangement.inset)
         .padding(.top, VarqLibraryLayout.emptyCopyTopPadding)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { copyHeight = $0 }
     }
 
     private var dropZone: some View {

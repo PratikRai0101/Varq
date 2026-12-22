@@ -38,7 +38,11 @@ final class ReaderScreen {
     /// Comics and PDFs keep their bar, because it isn't part of the page.
     private let hidesBar: Bool
     var width: CGFloat = .infinity {
-        didSet { if !fitsBothPanels, isAssistantShown { isSidebarShown = false } }
+        didSet { closeExtraPanel() }
+    }
+    /// Large text widens the panels and needs more of the page.
+    var textScale = VarqTextScale() {
+        didSet { closeExtraPanel() }
     }
 
     init(format: BookFormat, showsContents: Bool = false) {
@@ -47,7 +51,11 @@ final class ReaderScreen {
         hidesBar = format == .epub
     }
 
-    var fitsBothPanels: Bool { width >= VarqReaderLayout.bothPanelsMinimumWidth }
+    var fitsBothPanels: Bool { width >= textScale.gently(VarqReaderLayout.bothPanelsMinimumWidth) }
+
+    private func closeExtraPanel() {
+        if !fitsBothPanels, isAssistantShown { isSidebarShown = false }
+    }
 
     // MARK: Bar
 

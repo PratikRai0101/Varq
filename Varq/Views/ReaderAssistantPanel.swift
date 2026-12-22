@@ -3,14 +3,15 @@ import SwiftUI
 /// Help with the text, made on this device.
 struct ReaderAssistantPanel: View {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     let model: ReaderViewModel
     let screen: ReaderScreen
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Assistant").font(VarqTypography.rowStrong)
-                    + Text(" · on this \(VarqDevice.name)").font(VarqTypography.row).foregroundStyle(palette.inkSecondary)
+                Text("Assistant").font(VarqTypography.rowStrong.font(textScale))
+                    + Text(" · on this \(VarqDevice.name)").font(VarqTypography.row.font(textScale)).foregroundStyle(palette.inkSecondary)
                 Spacer()
                 Button { screen.toggleAssistant() } label: { Image(systemName: "xmark").font(VarqTypography.microStrong) }
                     .buttonStyle(VarqBarButtonStyle())
@@ -20,19 +21,18 @@ struct ReaderAssistantPanel: View {
             .accessibilityAddTraits(.isHeader)
             .padding(EdgeInsets(top: VarqSpacing.cozy, leading: VarqSpacing.regular, bottom: VarqSpacing.cozy, trailing: VarqSpacing.compact))
 
-            LazyVGrid(columns: [GridItem(spacing: VarqSpacing.compact), GridItem()], spacing: VarqSpacing.compact) {
-                ForEach(kinds, id: \.self) { kind in
-                    Button(kind.buttonTitle) { Task { await model.requestReadingAid(kind) } }
-                        .buttonStyle(AssistantKindStyle(isOn: kind == currentKind))
-                        .disabled(model.isGeneratingReadingAid || (kind.needsSelection && model.selection == nil))
+            if textScale.isLarge {
+                // The buttons alone can fill the panel, so they scroll with the answer.
+                ScrollView {
+                    VStack(spacing: 0) {
+                        kindButtons
+                        paddedResult
+                    }
                 }
+            } else {
+                kindButtons
+                ScrollView { paddedResult }.scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, VarqSpacing.regular)
-            .padding(.bottom, VarqSpacing.regular)
-            .varqDivider(.bottom)
-
-            ScrollView { result.frame(maxWidth: .infinity, alignment: .leading).padding(VarqSpacing.regular) }
-                .scrollBounceBehavior(.basedOnSize)
 
             Text("Made with Apple Intelligence on this \(VarqDevice.name). Nothing left the device.")
                 .font(VarqTypography.caption)
@@ -42,12 +42,29 @@ struct ReaderAssistantPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .varqDivider(.top)
         }
-        .frame(width: screen.isSidebarShown ? VarqReaderLayout.rightPanelNarrowWidth : VarqReaderLayout.rightPanelWidth)
+        .frame(width: textScale.column(screen.isSidebarShown ? VarqReaderLayout.rightPanelNarrowWidth : VarqReaderLayout.rightPanelWidth))
         .frame(maxHeight: .infinity)
         .background(palette.raised)
         .overlay(alignment: .leading) { palette.rule.frame(width: VarqSpacing.hairline) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Assistant")
+    }
+
+    private var paddedResult: some View {
+        result.frame(maxWidth: .infinity, alignment: .leading).padding(VarqSpacing.regular)
+    }
+
+    private var kindButtons: some View {
+        LazyVGrid(columns: textScale.isLarge ? [GridItem()] : [GridItem(spacing: VarqSpacing.compact), GridItem()], spacing: VarqSpacing.compact) {
+            ForEach(kinds, id: \.self) { kind in
+                Button(kind.buttonTitle) { Task { await model.requestReadingAid(kind) } }
+                    .buttonStyle(AssistantKindStyle(isOn: kind == currentKind))
+                    .disabled(model.isGeneratingReadingAid || (kind.needsSelection && model.selection == nil))
+            }
+        }
+        .padding(.horizontal, VarqSpacing.regular)
+        .padding(.bottom, VarqSpacing.regular)
+        .varqDivider(.bottom)
     }
 
     private var kinds: [ReadingAidKind] {
@@ -152,7 +169,8 @@ private struct AssistantKindStyle: ButtonStyle {
         configuration.label
             .font(VarqTypography.captionMedium)
             .lineLimit(1)
-            .frame(maxWidth: .infinity, minHeight: VarqReaderLayout.assistantButtonHeight)
+            .frame(maxWidth: .infinity)
+            .scaledFrame(minHeight: VarqReaderLayout.assistantButtonHeight)
             .foregroundStyle(isOn ? palette.land : isEnabled ? palette.ink : palette.inkTertiary)
             .background(configuration.isPressed ? palette.pressed : .clear, in: RoundedRectangle(cornerRadius: VarqRadius.control))
             .background(isOn ? palette.ink : isEnabled ? palette.land : .clear, in: RoundedRectangle(cornerRadius: VarqRadius.control))

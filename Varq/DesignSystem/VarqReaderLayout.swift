@@ -12,6 +12,7 @@ enum VarqReaderLayout {
     static let toolSpacing: CGFloat = 4
     static let toolSeparatorHeight: CGFloat = 20
     static let titleMinimumGap: CGFloat = 16
+    static let titleMinimumWidth: CGFloat = 90
     /// The pointer brings the bar back from anywhere in this band.
     static let barRevealHeight: CGFloat = 78
 

@@ -43,6 +43,8 @@ enum VarqLibraryLayout {
     static let emptyCopyWidth: CGFloat = 600
     static let emptyCopyTopPadding: CGFloat = 14
     static let emptySkyHeight: CGFloat = 380
+    /// Kept clear under the text: to the horizon, or upright to the sun.
+    static let emptyCopyBottom: CGFloat = 32
     static let emptySun: CGFloat = 300
     static let emptySunTrailing: CGFloat = VarqDevice.pick(mac: 220, pad: 40)
     /// Upright, the sun comes up under the text instead of beside it.
@@ -54,6 +56,10 @@ enum VarqLibraryLayout {
     static let coverAspectRatio: CGFloat = 2.0 / 3.0
     static let shelfColumnSpacing: CGFloat = VarqDevice.pick(mac: 26, pad: 20)
     static let shelfRowSpacing: CGFloat = VarqDevice.pick(mac: 28, pad: 26)
+    /// At accessibility text sizes: a small cover with its text beside it.
+    static let listCoverWidth: CGFloat = 84
+    static let listTextMinimumWidth: CGFloat = 104
+    static let listColumnSpacing: CGFloat = 34
     static let shelfHeaderTop: CGFloat = 22
     static let progressHeight: CGFloat = 3
     static let coverBadge: CGFloat = 24

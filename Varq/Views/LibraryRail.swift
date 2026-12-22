@@ -4,6 +4,7 @@ import SwiftUI
 struct LibraryRail: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
 
     private var library: LibraryViewModel { window.library }
 
@@ -31,7 +32,7 @@ struct LibraryRail: View {
                             .font(VarqTypography.control)
                             .foregroundStyle(palette.inkTertiary)
                             .padding(.horizontal, VarqSpacing.small)
-                            .frame(height: VarqLibraryLayout.railRowHeight)
+                            .frame(height: textScale(VarqLibraryLayout.railRowHeight))
                     }
                     ForEach(library.collections) { collection in
                         RailRow(shelf: .collection(collection.id))
@@ -47,19 +48,26 @@ struct LibraryRail: View {
                                 Button("Lock now") { window.privateShelf.lock() }
                             }
                         }
+                    // Bigger text leaves no room for it under the list.
+                    if textScale.isGrown { week.padding(.top, VarqSpacing.large) }
                 }
             }
             .scrollIndicators(.never)
-            if !library.allBooks.isEmpty {
-                ReadingWeekView(week: window.week).padding(.horizontal, VarqSpacing.small)
-            }
+            if !textScale.isGrown { week }
         }
         .padding(VarqLibraryLayout.railPadding)
-        .frame(width: VarqLibraryLayout.railWidth)
+        .frame(width: textScale.column(VarqLibraryLayout.railWidth))
         .frame(maxHeight: .infinity)
         .background(palette.rail)
         .overlay(alignment: .trailing) {
             if palette.isIncreasedContrast { palette.ink.frame(width: VarqSpacing.hairline) }
+        }
+    }
+
+    @ViewBuilder
+    private var week: some View {
+        if !library.allBooks.isEmpty {
+            ReadingWeekView(week: window.week).padding(.horizontal, VarqSpacing.small)
         }
     }
 
@@ -80,7 +88,7 @@ struct LibraryRail: View {
                 .font(VarqTypography.captionStrong)
                 .buttonStyle(.plain)
                 .foregroundStyle(palette.inkTertiary)
-                .frame(width: VarqLibraryLayout.railAddButton, height: VarqLibraryLayout.railAddButton)
+                .scaledFrame(width: VarqLibraryLayout.railAddButton, height: VarqLibraryLayout.railAddButton)
                 .contentShape(Rectangle())
                 .padding(.top, VarqSpacing.roomy)
                 .padding(.trailing, VarqSpacing.snug)
@@ -92,6 +100,7 @@ struct LibraryRail: View {
 private struct RailRow: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     @State private var isHovered = false
     @State private var isTargeted = false
     let shelf: LibraryShelf
@@ -111,7 +120,7 @@ private struct RailRow: View {
                 if let symbolName = shelf == .privateBooks && window.privateShelf.isUnlocked ? "lock.open" : shelf.symbolName {
                     Image(systemName: symbolName)
                         .font(VarqTypography.control)
-                        .frame(width: VarqLibraryLayout.railSymbolWidth)
+                        .scaledFrame(width: VarqLibraryLayout.railSymbolWidth)
                         .accessibilityHidden(true)
                 }
                 Text(window.library.title(for: shelf)).lineLimit(1)
@@ -123,7 +132,7 @@ private struct RailRow: View {
             .font(isSelected ? VarqTypography.railRowStrong : VarqTypography.railRow)
             .foregroundStyle(isSelected || isTargeted ? palette.ink : palette.inkSecondary)
             .padding(.horizontal, VarqSpacing.small)
-            .frame(height: VarqLibraryLayout.railRowHeight)
+            .frame(height: textScale(VarqLibraryLayout.railRowHeight))
             .background(background, in: RoundedRectangle(cornerRadius: VarqRadius.control))
             .overlay {
                 if isTargeted || (isSelected && palette.isIncreasedContrast) {

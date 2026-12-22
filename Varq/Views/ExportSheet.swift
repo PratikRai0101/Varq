@@ -3,6 +3,7 @@ import SwiftUI
 /// Sends highlights to an Obsidian vault as Markdown.
 struct ExportSheet: View {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     @Environment(\.dismiss) private var dismiss
     @State private var model: ObsidianVaultExportViewModel
 
@@ -44,12 +45,15 @@ struct ExportSheet: View {
     }
 
     private func row(_ label: String, topPadding: CGFloat = 0, @ViewBuilder content: () -> some View) -> some View {
-        HStack(alignment: .top, spacing: VarqSpacing.cozy) {
+        let layout = textScale.isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: VarqSpacing.snug))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: VarqSpacing.cozy))
+        return layout {
             Text(label)
                 .font(VarqTypography.control)
                 .foregroundStyle(palette.inkSecondary)
-                .padding(.top, topPadding)
-                .frame(width: VarqSheetLayout.labelWidth, alignment: .trailing)
+                .padding(.top, textScale.isLarge ? 0 : topPadding)
+                .frame(width: textScale.isLarge ? nil : textScale.gently(VarqSheetLayout.labelWidth), alignment: .trailing)
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(model.report != nil)
@@ -63,7 +67,7 @@ struct ExportSheet: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .padding(.horizontal, VarqSpacing.compact)
-                .frame(maxWidth: .infinity, minHeight: VarqSheetLayout.fieldHeight, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: textScale.gently(VarqSheetLayout.fieldHeight), alignment: .leading)
                 .background(palette.field, in: RoundedRectangle(cornerRadius: VarqRadius.small))
                 .overlay { RoundedRectangle(cornerRadius: VarqRadius.small).strokeBorder(palette.rule) }
             Button("Choose…") { Task { await model.chooseFolder() } }.buttonStyle(VarqSheetButtonStyle())

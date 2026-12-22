@@ -8,6 +8,7 @@ struct ReaderView: View {
     @Environment(\.varqDarkTheme) private var darkTheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isReaderSettled) private var isSettled
+    @Environment(\.varqTextScale) private var textScale
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @State private var model: ReaderViewModel
     @State private var screen: ReaderScreen
@@ -55,6 +56,7 @@ struct ReaderView: View {
             if case let .active(point) = phase { screen.pointerMoved(to: point.y) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screen.width = $0 }
+        .onChange(of: textScale, initial: true) { screen.textScale = textScale }
         .sheet(item: Binding(get: { model.noteEditorState }, set: { if $0 == nil { model.cancelNoteEditing() } })) { state in
             ReaderNoteSheet(model: model, state: state).readerPalette(for: model)
         }

@@ -65,7 +65,7 @@ struct SettingsView: View {
                 ForEach(SettingsViewModel.Tab.allCases) { tab in
                     Button { model.selectedTab = tab } label: {
                         VStack(spacing: VarqSpacing.snug) {
-                            Image(systemName: tab.symbolName).font(VarqTypography.lead).frame(height: VarqSettingsLayout.tabSymbolHeight)
+                            Image(systemName: tab.symbolName).font(VarqTypography.lead).scaledFrame(height: VarqSettingsLayout.tabSymbolHeight)
                             Text(tab.title)
                         }
                     }
@@ -138,7 +138,7 @@ struct SettingsView: View {
                         .accessibilityValue("\(Int(model.settings.defaultReadingAppearance.fontSize)) points")
                     Text("A").font(VarqTypography.sizeLarge).accessibilityHidden(true)
                 }
-                .frame(width: VarqSettingsLayout.sliderWidth)
+                .scaledFrame(width: VarqSettingsLayout.sliderWidth)
                 .help("\(Int(model.settings.defaultReadingAppearance.fontSize)) pt")
             }
             SettingsRow("Line spacing") {
@@ -160,7 +160,7 @@ struct SettingsView: View {
                 }
                 .font(VarqTypography.caption)
                 .foregroundStyle(palette.inkSecondary)
-                .frame(width: VarqSettingsLayout.sliderWidth)
+                .scaledFrame(width: VarqSettingsLayout.sliderWidth)
             }
             SettingsRow("Layout") {
                 segments("Layout", reading(\.epubPageLayout), [(.singlePage, "Single page"), (.twoPageSpread, "Two-page spread")])
@@ -259,7 +259,7 @@ private struct SettingsTabStyle: ButtonStyle {
             .font(isOn ? VarqTypography.captionStrong : VarqTypography.captionMedium)
             .foregroundStyle(isOn ? palette.ink : palette.inkSecondary)
             .padding(.vertical, VarqSpacing.snug)
-            .frame(width: VarqSettingsLayout.tabWidth)
+            .scaledFrame(width: VarqSettingsLayout.tabWidth)
             .background(
                 configuration.isPressed ? palette.pressed : isOn ? palette.selection : isHovered ? palette.hover : .clear,
                 in: RoundedRectangle(cornerRadius: VarqRadius.control)
@@ -303,6 +303,7 @@ private struct SettingsGroup<Content: View>: View {
 
 private struct SettingsRow<Control: View>: View {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     let title: String
     let detail: String?
     @ViewBuilder let control: Control
@@ -314,7 +315,10 @@ private struct SettingsRow<Control: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: VarqSpacing.medium) {
+        let layout = textScale.isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: VarqSpacing.small))
+            : AnyLayout(HStackLayout(spacing: VarqSpacing.medium))
+        return layout {
             VStack(alignment: .leading, spacing: VarqSpacing.micro) {
                 Text(title).font(VarqTypography.control)
                 if let detail {

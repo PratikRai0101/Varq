@@ -78,6 +78,7 @@ private struct TypesetCover: View {
                 .tracking(VarqTypography.formatTracking)
                 .opacity(VarqOpacity.typesetFormat)
         }
+        .varqFixedTextSize()
         .foregroundStyle(Color.varqTypesetInk)
         .multilineTextAlignment(.leading)
         .padding(VarqLibraryLayout.typesetPadding)

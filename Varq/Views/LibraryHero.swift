@@ -5,11 +5,13 @@ struct LibraryHero: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
     @Environment(\.libraryArrangement) private var arrangement
+    @Environment(\.varqTextScale) private var textScale
+    @State private var copyHeight: CGFloat = 0
     let book: Book
     let width: CGFloat
 
     private var status: BookStatus { BookStatus(book: book) }
-    private var layout: HeroLayout { arrangement.hero }
+    private var layout: HeroLayout { arrangement.hero.holding(copyHeight: copyHeight) }
     private var scale: CGFloat { layout.scale(in: width) }
     private var copyWidth: CGFloat { layout.copyWidth(in: width, inset: arrangement.inset) }
 
@@ -45,33 +47,41 @@ struct LibraryHero: View {
                 Text(verbatim: book.author)
                     .font(VarqTypography.heroAuthor)
                     .foregroundStyle(palette.inkSecondary)
-                    .lineLimit(1)
+                    .lineLimit(arrangement.isLargeText ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             line
+                .fixedSize(horizontal: false, vertical: true)
                 .font(VarqTypography.lead)
                 .lineSpacing(VarqSpacing.snug)
                 .foregroundStyle(palette.inkSecondary)
                 .frame(maxWidth: layout.lineWidth, alignment: .leading)
                 .padding(.top, VarqSpacing.roomy)
-            HStack(spacing: VarqSpacing.large) {
-                Button { window.open(book) } label: { Label(status.continueTitle, systemImage: "book") }
-                    .buttonStyle(VarqSunButtonStyle())
-                if book.format != .cbz {
-                    Button("Contents") { window.open(book, showingContents: true) }
-                        .buttonStyle(VarqGhostButtonStyle())
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: VarqSpacing.large) { buttons }.fixedSize()
+                VStack(alignment: .leading, spacing: VarqSpacing.cozy) { buttons }
             }
-            .fixedSize()
             .padding(.top, VarqSpacing.large)
         }
         .frame(width: copyWidth, alignment: .leading)
         .padding(.leading, arrangement.inset)
         .padding(.top, layout.topPadding)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { copyHeight = $0 }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        Button { window.open(book) } label: { Label(status.continueTitle, systemImage: "book") }
+            .buttonStyle(VarqSunButtonStyle())
+        if book.format != .cbz {
+            Button("Contents") { window.open(book, showingContents: true) }
+                .buttonStyle(VarqGhostButtonStyle())
+        }
     }
 
     private var line: Text {
         let chapter = status.chapterText.map { Text(verbatim: "\($0). ") } ?? Text(verbatim: "")
-        let page = status.pageText.map { Text(verbatim: "\($0), ").font(VarqTypography.leadStrong).foregroundStyle(palette.ink) } ?? Text(verbatim: "")
+        let page = status.pageText.map { Text(verbatim: "\($0), ").font(VarqTypography.leadStrong.font(textScale)).foregroundStyle(palette.ink) } ?? Text(verbatim: "")
         // Kept together, so a line never ends between "40" and "m".
         let timeLeft = status.timeLeftText?.replacingOccurrences(of: " ", with: "\u{00A0}")
         let rest = ["\(status.percentText) read", timeLeft].compactMap { $0 }.joined(separator: ", ")
@@ -146,7 +156,7 @@ struct LibraryContinueStrip: View {
         .lineLimit(1)
         .padding(.leading, arrangement.inset)
         .padding(.trailing, VarqLibraryLayout.barTrailingPadding)
-        .frame(height: VarqLibraryLayout.stripHeight)
+        .scaledFrame(height: VarqLibraryLayout.stripHeight)
         .background(palette.sky)
         .overlay(alignment: .bottom) { HorizonLine() }
         .contextMenu { BookMenu(book: book) }

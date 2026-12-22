@@ -8,6 +8,7 @@ struct LibraryView: View {
     @Environment(\.varqPalette) private var palette
     @State private var window: LibraryWindowViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.varqTextScale) private var textScale
     @State private var isDropTargeted = false
     @State private var zoom = CoverZoom()
     @State private var size = CGSize.zero
@@ -16,7 +17,7 @@ struct LibraryView: View {
         _window = State(initialValue: makeWindow())
     }
 
-    private var arrangement: LibraryArrangement { LibraryArrangement(window: size) }
+    private var arrangement: LibraryArrangement { LibraryArrangement(window: size, isLargeText: textScale.isLarge) }
 
     var body: some View {
         ZStack {
@@ -121,6 +122,7 @@ private struct LibraryShelfScroller: View {
     @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.varqTextScale) private var textScale
     @FocusState private var isFocused: Bool
     @State private var position = ScrollPosition(idType: String.self)
 
@@ -150,7 +152,7 @@ private struct LibraryShelfScroller: View {
                         LetterIndex(letters: library.sections.map(\.letter), current: position.viewID(type: String.self) ?? library.sections.first?.letter) { go(to: $0) }
                     }
                 }
-                .background { keyCatcher(columns: ShelfColumns(width: geometry.size.width, inset: arrangement.inset).count, proxy: proxy) }
+                .background { keyCatcher(columns: ShelfColumns(width: geometry.size.width, arrangement: arrangement, textScale: textScale).count, proxy: proxy) }
             }
         }
         // A new shelf or order starts at the top.

@@ -51,7 +51,7 @@ struct VarqSunButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .foregroundStyle(isEnabled ? palette.onSun : palette.inkTertiary)
                 .padding(.horizontal, size == .large ? VarqSpacing.roomy : VarqSpacing.medium)
-                .frame(height: size == .large ? VarqControlSize.sunLarge : VarqControlSize.sunSmall)
+                .scaledFrame(height: size == .large ? VarqControlSize.sunLarge : VarqControlSize.sunSmall)
                 .background(isEnabled ? palette.sun : palette.field, in: Capsule())
                 .overlay {
                     Capsule().fill(configuration.isPressed ? palette.pressed : isHovered && isEnabled ? palette.hover : .clear)
@@ -80,7 +80,7 @@ struct VarqGhostButtonStyle: ButtonStyle {
         @State private var isHovered = false
         let configuration: Configuration
         let isDanger: Bool
-        let font: Font
+        let font: VarqFont
 
         var body: some View {
             configuration.label
@@ -119,11 +119,14 @@ struct VarqBarButtonStyle: ButtonStyle {
         @Environment(\.varqPalette) private var palette
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.varqBarButtonHeight) private var height
+        @Environment(\.varqBarButtonHeight) private var drawnHeight
+        @Environment(\.varqTextScale) private var textScale
         @State private var isHovered = false
         let configuration: Configuration
         let isOn: Bool
         let isFilled: Bool
+
+        private var height: CGFloat { textScale.gently(drawnHeight) }
 
         var body: some View {
             configuration.label
@@ -171,7 +174,7 @@ struct VarqOutlineButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .foregroundStyle(isEnabled ? (isDanger ? palette.danger : palette.ink) : palette.inkTertiary)
                 .padding(.horizontal, VarqSpacing.cozy)
-                .frame(height: VarqControlSize.bar)
+                .scaledFrame(height: VarqControlSize.bar)
                 .background(
                     configuration.isPressed ? palette.pressed : isHovered && isEnabled ? palette.hover : .clear,
                     in: RoundedRectangle(cornerRadius: VarqRadius.control)
@@ -210,7 +213,7 @@ struct VarqSheetButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .foregroundStyle(ink)
                 .padding(.horizontal, VarqSpacing.medium)
-                .frame(height: VarqSheetLayout.buttonHeight)
+                .scaledFrame(height: VarqSheetLayout.buttonHeight)
                 .background(fill, in: RoundedRectangle(cornerRadius: VarqRadius.small))
                 .overlay {
                     if configuration.isPressed { RoundedRectangle(cornerRadius: VarqRadius.small).fill(palette.pressed) }
@@ -276,7 +279,7 @@ struct VarqFieldStyle: ViewModifier {
             .font(VarqTypography.control)
             .focused($isFocused)
             .padding(.horizontal, VarqSpacing.compact)
-            .frame(height: VarqSheetLayout.fieldHeight)
+            .scaledFrame(height: VarqSheetLayout.fieldHeight)
             .background(palette.field, in: RoundedRectangle(cornerRadius: VarqRadius.small))
             .overlay {
                 RoundedRectangle(cornerRadius: VarqRadius.small)
@@ -312,12 +315,14 @@ private struct VarqDividerModifier: ViewModifier {
 
 private struct VarqSheetModifier: ViewModifier {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     let width: CGFloat
 
     func body(content: Content) -> some View {
         content
             .padding(VarqSpacing.roomy)
-            .frame(width: width)
+            .scrollsWithLargeText()
+            .frame(width: textScale.column(width))
             .background(palette.raised)
             .presentationBackground(palette.raised)
             #if os(iOS)
@@ -329,6 +334,7 @@ private struct VarqSheetModifier: ViewModifier {
 /// Two to four choices in one track, with the chosen one raised.
 struct VarqSegmentedPicker<Value: Hashable>: View {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     @Binding var selection: Value
@@ -336,40 +342,54 @@ struct VarqSegmentedPicker<Value: Hashable>: View {
     var track: Color?
     var selected: Color?
     /// Sets each label in a font of its own, for choosing a typeface.
-    var font: ((Value) -> Font)?
+    var font: ((Value) -> VarqFont)?
     /// Room beside each label when the picker is only as wide as its labels.
     var labelPadding: CGFloat = 0
 
     var body: some View {
-        HStack(spacing: VarqSpacing.micro) {
-            ForEach(options, id: \.value) { option in
-                Button {
-                    withAnimation(reduceMotion ? nil : VarqMotion.direct) { selection = option.value }
-                } label: {
-                    Text(option.label)
-                        .font(font?(option.value) ?? (option.value == selection ? VarqTypography.captionStrong : VarqTypography.captionMedium))
-                        .lineLimit(1)
-                        .padding(.horizontal, labelPadding)
-                        .frame(maxWidth: .infinity, minHeight: VarqControlSize.segment)
-                        .background {
-                            if option.value == selection {
-                                RoundedRectangle(cornerRadius: VarqRadius.small)
-                                    .fill(selected ?? palette.raised)
-                                    .shadow(color: .varqCardShadow.opacity(VarqOpacity.segmentShadow), radius: VarqSpacing.hairline, y: VarqSpacing.hairline)
-                                if palette.isIncreasedContrast {
-                                    RoundedRectangle(cornerRadius: VarqRadius.small).strokeBorder(palette.ink)
-                                }
-                            }
-                        }
-                        .contentShape(Rectangle())
+        Group {
+            if textScale.isLarge {
+                // Labels too long to share a line stand under each other.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: VarqSpacing.micro) { choices }
+                    VStack(spacing: VarqSpacing.micro) { choices }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(option.value == selection ? .isSelected : [])
+            } else {
+                HStack(spacing: VarqSpacing.micro) { choices }
             }
         }
         .padding(VarqSpacing.micro)
         .background(track ?? palette.field, in: RoundedRectangle(cornerRadius: VarqRadius.control))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+    }
+
+    private var choices: some View {
+        ForEach(options, id: \.value) { option in
+            Button {
+                withAnimation(reduceMotion ? nil : VarqMotion.direct) { selection = option.value }
+            } label: {
+                Text(option.label)
+                    .font(font?(option.value) ?? (option.value == selection ? VarqTypography.captionStrong : VarqTypography.captionMedium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: textScale.isLarge, vertical: false)
+                    .padding(.horizontal, labelPadding)
+                    .frame(maxWidth: .infinity)
+                    .scaledFrame(minHeight: VarqControlSize.segment)
+                    .background {
+                        if option.value == selection {
+                            RoundedRectangle(cornerRadius: VarqRadius.small)
+                                .fill(selected ?? palette.raised)
+                                .shadow(color: .varqCardShadow.opacity(VarqOpacity.segmentShadow), radius: VarqSpacing.hairline, y: VarqSpacing.hairline)
+                            if palette.isIncreasedContrast {
+                                RoundedRectangle(cornerRadius: VarqRadius.small).strokeBorder(palette.ink)
+                            }
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(option.value == selection ? .isSelected : [])
+        }
     }
 }

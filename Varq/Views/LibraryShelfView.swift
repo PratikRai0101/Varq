@@ -9,6 +9,7 @@ struct LibraryShelfView: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     let width: CGFloat
 
     private var library: LibraryViewModel { window.library }
@@ -45,9 +46,9 @@ struct LibraryShelfView: View {
     }
 
     private func grid(_ books: [Book]) -> some View {
-        let layout = ShelfColumns(width: width, inset: arrangement.inset)
+        let layout = ShelfColumns(width: width, arrangement: arrangement, textScale: textScale)
         return LazyVGrid(
-            columns: Array(repeating: GridItem(.fixed(layout.cardWidth), spacing: VarqLibraryLayout.shelfColumnSpacing, alignment: .top), count: layout.count),
+            columns: Array(repeating: GridItem(.fixed(layout.cardWidth), spacing: layout.spacing, alignment: .top), count: layout.count),
             alignment: .leading,
             spacing: VarqLibraryLayout.shelfRowSpacing
         ) {
@@ -60,11 +61,15 @@ struct LibraryShelfView: View {
 struct ShelfColumns: Equatable {
     let count: Int
     let cardWidth: CGFloat
+    let spacing: CGFloat
 
-    init(width: CGFloat, inset: CGFloat) {
-        let available = max(width - inset * 2, VarqLibraryLayout.coverMinimumWidth)
-        let spacing = VarqLibraryLayout.shelfColumnSpacing
-        count = max(Int((available + spacing) / (VarqLibraryLayout.coverMinimumWidth + spacing)), 1)
+    init(width: CGFloat, arrangement: LibraryArrangement, textScale: VarqTextScale) {
+        let minimum = arrangement.isLargeText
+            ? VarqLibraryLayout.listCoverWidth + VarqSpacing.regular + textScale(VarqLibraryLayout.listTextMinimumWidth)
+            : VarqLibraryLayout.coverMinimumWidth
+        let available = max(width - arrangement.inset * 2, minimum)
+        spacing = arrangement.isLargeText ? VarqLibraryLayout.listColumnSpacing : VarqLibraryLayout.shelfColumnSpacing
+        count = max(Int((available + spacing) / (minimum + spacing)), 1)
         cardWidth = ((available - spacing * CGFloat(count - 1)) / CGFloat(count)).rounded(.down)
     }
 }
@@ -72,6 +77,7 @@ struct ShelfColumns: Equatable {
 private struct ShelfCard: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.libraryArrangement) private var arrangement
     let book: Book
     let width: CGFloat
 
@@ -79,6 +85,7 @@ private struct ShelfCard: View {
         BookCoverCard(
             book: book,
             width: width,
+            isListed: arrangement.isLargeText,
             isMissing: window.isMissing(book),
             isSelected: window.selection.contains(book.id),
             hasCursor: window.cursor == book.id,
@@ -87,7 +94,7 @@ private struct ShelfCard: View {
         .onTapGesture(perform: choose)
         .accessibilityAction { choose() }
         .draggable(BookDragItem(bookIDs: window.targets(for: book).map(\.id))) {
-            DragPreview(book: book, width: width, count: window.targets(for: book).count, isTilted: !reduceMotion)
+            DragPreview(book: book, width: arrangement.isLargeText ? VarqLibraryLayout.listCoverWidth : width, count: window.targets(for: book).count, isTilted: !reduceMotion)
         }
         .contextMenu { BookMenu(book: book) }
     }
@@ -142,6 +149,7 @@ struct CountBadge: View {
             .padding(.horizontal, VarqSpacing.snug)
             .frame(minWidth: VarqLibraryLayout.countBadge, minHeight: VarqLibraryLayout.countBadge)
             .background(Color.varqCountBadge, in: Capsule())
+            .varqFixedTextSize()
     }
 }
 
@@ -171,6 +179,7 @@ struct LetterIndex: View {
                 .disabled(!hasBooks)
             }
         }
+        .varqFixedTextSize()
         .frame(width: VarqLibraryLayout.letterIndexWidth)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Letters")

@@ -3,6 +3,7 @@ import SwiftUI
 /// A book on the shelf.
 struct BookCoverCard: View {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AppSettingsKey.showsReadingProgress, store: AppEnvironment.defaults) private var showsReadingProgress = true
     @AppStorage(AppSettingsKey.showsPrivateBookBadges, store: AppEnvironment.defaults) private var showsPrivateBookBadges = true
@@ -10,24 +11,29 @@ struct BookCoverCard: View {
 
     let book: Book
     let width: CGFloat
+    /// The text stands beside the cover instead of under it.
+    var isListed = false
     var isMissing = false
     var isSelected = false
     var hasCursor = false
     var addDetails: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: VarqSpacing.compact) {
-            cover
-            progressBar
-            VStack(alignment: .leading, spacing: VarqSpacing.tight) {
-                Text(verbatim: book.title)
-                    .font(VarqTypography.bookTitle)
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(2)
-                author
-                Text(isMissing ? "Locate…" : showsReadingProgress ? status.shortText : " ")
-                    .font(isNew ? VarqTypography.captionStrong : VarqTypography.captionMedium)
-                    .foregroundStyle(isNew ? palette.accentInk : palette.inkSecondary)
+        Group {
+            if isListed {
+                HStack(alignment: .top, spacing: VarqSpacing.regular) {
+                    cover
+                    VStack(alignment: .leading, spacing: VarqSpacing.compact) {
+                        progressBar.padding(.top, VarqSpacing.tight)
+                        details
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: VarqSpacing.compact) {
+                    cover
+                    progressBar
+                    details
+                }
             }
         }
         .multilineTextAlignment(.leading)
@@ -39,6 +45,21 @@ struct BookCoverCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMissing ? "\(status.accessibilityText), file missing" : status.accessibilityText)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var coverWidth: CGFloat { isListed ? VarqLibraryLayout.listCoverWidth : width }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: VarqSpacing.tight) {
+            Text(verbatim: book.title)
+                .font(VarqTypography.bookTitle)
+                .foregroundStyle(palette.ink)
+                .lineLimit(textScale.isGrown ? 3 : 2)
+            author
+            Text(isMissing ? "Locate…" : showsReadingProgress ? status.shortText : " ")
+                .font(isNew ? VarqTypography.captionStrong : VarqTypography.captionMedium)
+                .foregroundStyle(isNew ? palette.accentInk : palette.inkSecondary)
+        }
     }
 
     private var status: BookStatus { BookStatus(book: book) }
@@ -66,7 +87,7 @@ struct BookCoverCard: View {
     }
 
     private var cover: some View {
-        BookCoverImage(book: book, width: width)
+        BookCoverImage(book: book, width: coverWidth)
             .coverZoomSource(book)
             .opacity(isMissing ? VarqLibraryLayout.missingCoverOpacity : 1)
             .saturation(isMissing ? 0 : 1)
@@ -94,6 +115,7 @@ struct BookCoverCard: View {
                         .padding(VarqSpacing.snug)
                 }
             }
+            .varqFixedTextSize()
             .varqFocusRing(isRaised, radius: VarqRadius.cover)
             .background {
                 if isRaised {
@@ -109,9 +131,11 @@ struct BookCoverCard: View {
         Capsule()
             .fill(palette.ink.opacity(VarqLibraryLayout.progressTrackOpacity))
             .overlay(alignment: .leading) {
-                Capsule()
-                    .fill(palette.isIncreasedContrast ? palette.ink : palette.sun)
-                    .frame(width: width * status.progress)
+                GeometryReader { track in
+                    Capsule()
+                        .fill(palette.isIncreasedContrast ? palette.ink : palette.sun)
+                        .frame(width: track.size.width * status.progress)
+                }
             }
             .frame(height: VarqLibraryLayout.progressHeight)
             .opacity(showsReadingProgress && book.readingProgress != nil && !isMissing ? 1 : 0)

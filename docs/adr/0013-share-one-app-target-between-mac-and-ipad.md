@@ -15,7 +15,7 @@ Varq builds for iPadOS 18 from the same app target as the Mac app. The owner ask
 
 - Each device keeps its own library. Handoff and CloudKit sync stay in v1.4 and need their own decision.
 - iPhone is not supported.
-- Interface text doesn't follow the system's larger text sizes yet. The design treats that as its own layout.
+- Interface text follows the iPad's text size up to twice its drawn size. The bars stop at the first accessibility size, and the Mac's text stays as drawn.
 - The unit tests run on the Mac. Touch and layout are checked by hand in the simulator; the Pencil needs a real iPad.
 
 ## Considered options

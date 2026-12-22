@@ -41,7 +41,7 @@ struct ImportListView: View {
             .padding(VarqSpacing.cozy)
             .varqDivider(.top)
         }
-        .frame(width: VarqLibraryLayout.importWidth)
+        .scaledFrame(width: VarqLibraryLayout.importWidth)
         .background(palette.raised)
     }
 

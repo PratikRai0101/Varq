@@ -71,6 +71,11 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 - The selection pill keeps 16 pt from the screen's edges.
 - The ground runs under the status bar, the home indicator and the keyboard, so a page never reflows while someone types.
 - The status bar hides with the reader's bar, and wherever its color can't be read on the page tone.
+- **Larger text:** `VarqTypography` tokens are `VarqFont`s, which grow with the iPad's text size, up to twice their drawn size. The Mac always gets the drawn size.
+  - Display titles from 24 pt and controls (`scaledFrame`) grow half as much. The sky's title and text drawn on covers and badges don't grow.
+  - From the first accessibility size (`VarqTextScale.isLarge`) the shelf lists 84 pt covers with their text beside them, in up to three columns, and settings rows put the control under its name.
+  - The sky lowers its horizon until its text fits (`HeroLayout.holding(copyHeight:)`).
+  - Bars and the selection pill stop at the first accessibility size (`varqBarTextSize`). Holding one of the reader's symbols shows its name large.
 - Say "Touch and hold" instead of "Right-click", and name the way in the device has: Face ID, Touch ID or passcode.
 
 ## Iconography and motifs

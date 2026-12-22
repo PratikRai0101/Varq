@@ -13,6 +13,8 @@ struct ReaderAppearancePopover: View {
         _margin = State(initialValue: model.readingAppearance.horizontalMargin)
     }
 
+    @Environment(\.varqTextScale) private var textScale
+
     private var appearance: ReadingAppearance { model.readingAppearance }
 
     var body: some View {
@@ -69,7 +71,8 @@ struct ReaderAppearancePopover: View {
                 .padding(.top, VarqSpacing.medium)
         }
         .padding(VarqSpacing.regular)
-        .frame(width: VarqReaderLayout.popoverWidth)
+        .scrollsWithLargeText()
+        .frame(width: textScale.gently(VarqReaderLayout.popoverWidth))
         .background(palette.raised)
         // The page reflows once the slider rests, not at every step of the way.
         .task(id: fontSize) {
@@ -90,7 +93,7 @@ struct ReaderAppearancePopover: View {
     }
 
     private func picker<Value: Hashable>(
-        _ title: String, _ value: Value, _ options: [(Value, String)], font: ((Value) -> Font)? = nil,
+        _ title: String, _ value: Value, _ options: [(Value, String)], font: ((Value) -> VarqFont)? = nil,
         set: @escaping (Value) async -> Void
     ) -> some View {
         VarqSegmentedPicker(
@@ -143,6 +146,7 @@ private struct PageToneButton: View {
                     .overlay {
                         Text("Aa")
                             .font(VarqTypography.toneSample)
+                            .varqFixedTextSize()
                             .foregroundStyle(ReaderPalette.palette(for: tone, nightStyle: nightStyle).ink.color)
                     }
                 Text(tone.displayName).font(VarqTypography.caption).foregroundStyle(palette.ink)

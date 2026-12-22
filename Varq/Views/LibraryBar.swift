@@ -5,6 +5,7 @@ struct LibraryBar: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
 
     private var library: LibraryViewModel { window.library }
 
@@ -25,9 +26,10 @@ struct LibraryBar: View {
         }
         .padding(.leading, arrangement.barLeadingPadding)
         .padding(.trailing, VarqLibraryLayout.barTrailingPadding)
-        .frame(height: VarqLibraryLayout.barHeight)
+        .scaledFrame(height: VarqLibraryLayout.barHeight)
         .padding(.top, VarqLibraryLayout.barTopMargin)
         .background(palette.sky)
+        .varqBarTextSize()
         .contentShape(Rectangle())
     }
 
@@ -41,7 +43,7 @@ struct LibraryBar: View {
 
     private var crumb: some View {
         HStack(spacing: VarqSpacing.compact) {
-            if library.isPrivateShelfLocked { Image(systemName: "lock").accessibilityHidden(true) }
+            if library.isPrivateShelfLocked { Image(systemName: "lock").font(VarqTypography.control).accessibilityHidden(true) }
             Text(library.isSearching ? "Search" : library.title(for: library.shelf)).font(VarqTypography.rowStrong)
             Text("\(library.isSearching ? library.searchResults.books.count : library.count(for: library.shelf))")
                 .font(VarqTypography.row)
@@ -61,13 +63,15 @@ struct LibraryBar: View {
         } label: {
             HStack(spacing: VarqSpacing.snug) {
                 Image(systemName: "arrow.up.arrow.down").font(VarqTypography.micro)
-                Text(library.sortOrder.displayName)
+                // The upright bar has no room for the order's name in large text.
+                if !(textScale.isLarge && arrangement.isUpright) { Text(library.sortOrder.displayName) }
             }
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(VarqBarButtonStyle())
         .fixedSize()
+        .accessibilityLabel("Sort by, \(library.sortOrder.displayName)")
         .help("Sort books")
     }
 
@@ -96,6 +100,7 @@ struct LibraryBar: View {
 private struct LibrarySearchField: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -121,8 +126,8 @@ private struct LibrarySearchField: View {
         }
         .font(VarqTypography.control)
         .padding(.horizontal, VarqSpacing.small)
-        .frame(height: VarqLibraryLayout.barControlHeight)
-        .frame(minWidth: VarqLibraryLayout.searchMinimumWidth, maxWidth: VarqLibraryLayout.searchWidth)
+        .scaledFrame(height: VarqLibraryLayout.barControlHeight)
+        .frame(minWidth: VarqLibraryLayout.searchMinimumWidth, maxWidth: textScale.gently(VarqLibraryLayout.searchWidth))
         .background(isFocused ? palette.raised : palette.field, in: RoundedRectangle(cornerRadius: VarqRadius.control))
         .overlay {
             RoundedRectangle(cornerRadius: VarqRadius.control)

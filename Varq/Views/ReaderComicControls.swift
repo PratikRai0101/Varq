@@ -46,6 +46,7 @@ struct ReaderComicTools: View {
 }
 
 private struct ComicLayoutPopover: View {
+    @Environment(\.varqTextScale) private var textScale
     @Environment(\.varqPalette) private var palette
     let model: ReaderViewModel
 
@@ -74,7 +75,8 @@ private struct ComicLayoutPopover: View {
                 .padding(.top, VarqSpacing.medium)
         }
         .padding(VarqSpacing.medium)
-        .frame(width: VarqReaderLayout.comicPopoverWidth)
+        .scrollsWithLargeText()
+        .frame(width: textScale.gently(VarqReaderLayout.comicPopoverWidth))
         .background(palette.raised)
     }
 
@@ -147,6 +149,7 @@ struct ReaderComicStrip: View {
         .monospacedDigit()
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
+        .varqBarTextSize()
         .padding(.horizontal, VarqSpacing.large)
         .padding(.bottom, VarqReaderLayout.comicStripBottom)
     }

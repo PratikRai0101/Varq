@@ -3,6 +3,7 @@ import SwiftUI
 /// Contents, highlights and notes beside the page. PDFs also get their pages.
 struct ReaderSidebar: View {
     @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     let model: ReaderViewModel
     @Bindable var screen: ReaderScreen
 
@@ -16,7 +17,7 @@ struct ReaderSidebar: View {
             case .notes: ReaderNotesTab(model: model)
             }
         }
-        .frame(width: width)
+        .frame(width: textScale.column(width))
         .frame(maxHeight: .infinity, alignment: .top)
         .background(palette.raised)
         .overlay(alignment: .trailing) { palette.rule.frame(width: VarqSpacing.hairline) }
@@ -293,7 +294,7 @@ struct ReaderChip: View {
             }
             .foregroundStyle(isOn ? palette.land : palette.ink)
             .padding(.horizontal, VarqSpacing.small)
-            .frame(height: VarqReaderLayout.chipHeight)
+            .scaledFrame(height: VarqReaderLayout.chipHeight)
             .background(isOn ? palette.ink : .clear, in: Capsule())
             .overlay { if !isOn { Capsule().strokeBorder(palette.rule) } }
             .contentShape(Capsule())

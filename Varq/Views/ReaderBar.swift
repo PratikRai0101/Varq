@@ -19,10 +19,11 @@ struct ReaderBar<Tools: View>: View {
             HStack(spacing: VarqReaderLayout.toolSpacing) { tools }.fixedSize()
         }
         .padding(VarqReaderLayout.barPadding)
-        .frame(height: VarqReaderLayout.barHeight)
+        .scaledFrame(height: VarqReaderLayout.barHeight)
         .padding(.top, VarqReaderLayout.barTopMargin)
         .environment(\.varqBarButtonHeight, VarqReaderLayout.toolHeight)
         .contentShape(Rectangle())
+        .varqBarTextSize()
     }
 }
 
@@ -44,7 +45,12 @@ private struct BarLayout: Layout {
         subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
 
         let space = (bounds.minX + leading + gap)...max(bounds.minX + leading + gap, bounds.maxX - trailing - gap)
-        let width = min(subviews[1].sizeThatFits(.unspecified).width, space.upperBound - space.lowerBound)
+        let ideal = subviews[1].sizeThatFits(.unspecified).width
+        let width = min(ideal, space.upperBound - space.lowerBound)
+        guard width >= min(ideal, VarqReaderLayout.titleMinimumWidth) else {
+            // A few letters of a title say nothing, so it makes way for the tools.
+            return subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY - bounds.height * 4), proposal: .zero)
+        }
         let x = min(max(bounds.midX - width / 2, space.lowerBound), space.upperBound - width)
         subviews[1].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: width, height: nil))
     }
@@ -80,6 +86,7 @@ struct ReaderToolButton: View {
         }
         .buttonStyle(VarqBarButtonStyle(isOn: isOn))
         .accessibilityLabel(title)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .help(help ?? title)
     }
@@ -97,16 +104,19 @@ struct ReaderToolSeparator: View {
 }
 
 struct ReaderAssistantButton: View {
+    @Environment(\.varqTextScale) private var textScale
     let screen: ReaderScreen
 
     var body: some View {
         Button { screen.toggleAssistant() } label: {
             HStack(spacing: VarqSpacing.compact) {
                 Image(systemName: "text.bubble")
-                Text("Assistant")
+                if !textScale.isLarge { Text("Assistant") }
             }
         }
         .buttonStyle(VarqBarButtonStyle(isOn: screen.isAssistantShown))
+        .accessibilityLabel("Assistant")
+        .accessibilityShowsLargeContentViewer { Label("Assistant", systemImage: "text.bubble") }
         .accessibilityAddTraits(screen.isAssistantShown ? .isSelected : [])
         .help("Explain, simplify and summarize on this \(VarqDevice.name)")
     }

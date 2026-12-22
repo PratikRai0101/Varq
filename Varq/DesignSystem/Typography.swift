@@ -105,45 +105,47 @@ enum VarqOpacity {
 
 enum VarqTypography {
     // New York: titles, authors and anything quoted from a book.
-    static let wordmark = Font.system(size: 30, weight: .medium, design: .serif).italic()
-    static let emptyTitle = Font.system(size: 76, weight: .regular, design: .serif)
-    static let stateTitle = Font.system(size: 40, weight: .regular, design: .serif)
-    static let reviewQuote = Font.system(size: 38, weight: .regular, design: .serif)
-    static let noticeTitle = Font.system(size: 32, weight: .regular, design: .serif)
-    static let dropTitle = Font.system(size: 26, weight: .regular, design: .serif)
-    static let statValue = Font.system(size: 26, weight: .regular, design: .serif)
-    static let sectionTitle = Font.system(size: 24, weight: .regular, design: .serif)
-    static let sheetTitle = Font.system(size: 20, weight: .regular, design: .serif)
-    static let heroAuthor = Font.system(size: 20, weight: .regular, design: .serif).italic()
-    static let typesetTitle = Font.system(size: 17, weight: .medium, design: .serif)
-    static let searchTitle = Font.system(size: 19, weight: .regular, design: .serif)
-    static let stripTitle = Font.system(size: 16, weight: .regular, design: .serif)
-    static let bookTitle = Font.system(size: 15, weight: .regular, design: .serif)
-    static let quote = Font.system(size: 16, weight: .regular, design: .serif)
-    static let toneSample = Font.system(size: 15, weight: .medium, design: .serif)
-    static let sizeSmall = Font.system(size: 13, weight: .regular, design: .serif)
-    static let sizeLarge = Font.system(size: 20, weight: .regular, design: .serif)
-    static let sourceQuote = Font.system(size: 14, weight: .regular, design: .serif)
+    static let wordmark = VarqFont(size: 30, weight: .medium, design: .serif, isItalic: true, growth: .gentle)
+    static let emptyTitle = VarqFont(size: 76, design: .serif, growth: .held)
+    static let stateTitle = VarqFont(size: 40, design: .serif, growth: .gentle)
+    static let reviewQuote = VarqFont(size: 38, design: .serif, growth: .gentle)
+    static let noticeTitle = VarqFont(size: 32, design: .serif, growth: .gentle)
+    static let dropTitle = VarqFont(size: 26, design: .serif, growth: .gentle)
+    static let statValue = VarqFont(size: 26, design: .serif, growth: .gentle)
+    static let sectionTitle = VarqFont(size: 24, design: .serif, growth: .gentle)
+    static let sheetTitle = VarqFont(size: 20, design: .serif)
+    static let heroAuthor = VarqFont(size: 20, design: .serif, isItalic: true, growth: .gentle)
+    static let typesetTitle = VarqFont(size: 17, weight: .medium, design: .serif)
+    static let searchTitle = VarqFont(size: 19, design: .serif)
+    static let stripTitle = VarqFont(size: 16, design: .serif)
+    static let bookTitle = VarqFont(size: 15, design: .serif)
+    static let quote = VarqFont(size: 16, design: .serif)
+    static let toneSample = VarqFont(size: 15, weight: .medium, design: .serif)
+    static let sizeSmall = VarqFont(size: 13, design: .serif)
+    static let sizeLarge = VarqFont(size: 20, design: .serif)
+    static let sourceQuote = VarqFont(size: 14, design: .serif)
 
     // SF Pro: everything you operate.
-    static let reviewNote = Font.system(size: 17)
-    static let path = Font.system(size: 12, design: .monospaced)
-    static let lead = Font.system(size: 15)
-    static let leadStrong = Font.system(size: 15, weight: .semibold)
-    static let leadMedium = Font.system(size: 15, weight: .medium)
-    static let row = Font.system(size: 14)
-    static let rowStrong = Font.system(size: 14, weight: .semibold)
-    static let control = Font.system(size: 13)
-    static let railRow = VarqDevice.pick(mac: row, pad: Font.system(size: 16))
-    static let railRowStrong = VarqDevice.pick(mac: rowStrong, pad: Font.system(size: 16, weight: .semibold))
+    static let reviewNote = VarqFont(size: 17)
+    static let path = VarqFont(size: 12, design: .monospaced)
+    static let lead = VarqFont(size: 15)
+    static let leadStrong = VarqFont(size: 15, weight: .semibold)
+    static let leadMedium = VarqFont(size: 15, weight: .medium)
+    static let row = VarqFont(size: 14)
+    static let rowStrong = VarqFont(size: 14, weight: .semibold)
+    static let control = VarqFont(size: 13)
+    static let railRow = VarqDevice.pick(mac: row, pad: VarqFont(size: 16))
+    static let railRowStrong = VarqDevice.pick(mac: rowStrong, pad: VarqFont(size: 16, weight: .semibold))
     static let railCount = VarqDevice.pick(mac: control, pad: row)
-    static let controlMedium = Font.system(size: 13, weight: .medium)
-    static let controlStrong = Font.system(size: 13, weight: .semibold)
-    static let caption = Font.system(size: 12)
-    static let captionMedium = Font.system(size: 12, weight: .medium)
-    static let captionStrong = Font.system(size: 12, weight: .semibold)
-    static let micro = Font.system(size: 11)
-    static let microStrong = Font.system(size: 11, weight: .semibold)
+    static let controlMedium = VarqFont(size: 13, weight: .medium)
+    static let controlStrong = VarqFont(size: 13, weight: .semibold)
+    static let caption = VarqFont(size: 12)
+    static let captionMedium = VarqFont(size: 12, weight: .medium)
+    static let captionStrong = VarqFont(size: 12, weight: .semibold)
+    /// Around the page, where the margins set the room.
+    static let furniture = VarqFont(size: 12, weight: .medium, growth: .gentle)
+    static let micro = VarqFont(size: 11)
+    static let microStrong = VarqFont(size: 11, weight: .semibold)
 
     /// New York's own leading is loose at display sizes.
     static let heroLineTightening: CGFloat = 0.18
@@ -161,10 +163,10 @@ enum VarqTypography {
     static let defaultReadingSize: CGFloat = 17
 
     /// A typeface's name set in itself.
-    static func typefaceSample(_ family: ReadingFontFamily) -> Font {
+    static func typefaceSample(_ family: ReadingFontFamily) -> VarqFont {
         switch family {
-        case .newYork: .system(size: 14, weight: .medium, design: .serif)
-        case .georgia: .custom("Georgia", size: 14)
+        case .newYork: VarqFont(size: 14, weight: .medium, design: .serif)
+        case .georgia: VarqFont(size: 14, family: "Georgia")
         }
     }
 
@@ -178,5 +180,5 @@ enum VarqTypography {
 }
 
 extension ReadingFontFamily {
-    var sampleFont: Font { VarqTypography.typefaceSample(self) }
+    var sampleFont: VarqFont { VarqTypography.typefaceSample(self) }
 }

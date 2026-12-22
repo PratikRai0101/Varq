@@ -49,7 +49,7 @@ struct ReaderNoteSheet: View {
                 .focused($isFocused)
                 .scrollContentBackground(.hidden)
                 .padding(VarqSpacing.compact)
-                .frame(height: VarqReaderLayout.noteTextHeight)
+                .scaledFrame(height: VarqReaderLayout.noteTextHeight)
                 .background(palette.land, in: RoundedRectangle(cornerRadius: VarqRadius.control))
                 .overlay {
                     RoundedRectangle(cornerRadius: VarqRadius.control)
@@ -107,7 +107,7 @@ struct ReaderNoteSheet: View {
                 Text(option.displayName).font(option == color ? VarqTypography.captionStrong : VarqTypography.captionMedium)
             }
             .padding(.horizontal, VarqSpacing.small)
-            .frame(height: VarqReaderLayout.swatchHeight)
+            .scaledFrame(height: VarqReaderLayout.swatchHeight)
             .background(option == color ? palette.selection : .clear, in: Capsule())
             .overlay { Capsule().strokeBorder(option == color ? palette.ink : palette.rule, lineWidth: option == color ? VarqStroke.weekTrack : VarqSpacing.hairline) }
             .contentShape(Capsule())
