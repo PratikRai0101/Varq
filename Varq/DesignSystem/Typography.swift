@@ -13,7 +13,7 @@ enum VarqSpacing {
     static let roomy: CGFloat = 20
     static let large: CGFloat = 24
     static let extraLarge: CGFloat = 32
-    /// The library's left and right inset, shared by the bar, the sky and the shelf.
+    /// Around a page that holds one thing, and on both sides of the library.
     static let pageInset: CGFloat = 48
 }
 
@@ -36,10 +36,14 @@ enum VarqStroke {
 }
 
 enum VarqControlSize {
-    static let sunLarge: CGFloat = 42
-    static let sunSmall: CGFloat = 32
-    static let bar: CGFloat = 30
-    static let segment: CGFloat = 24
+    /// Popovers hang below their button. The Mac names the button's edge, the iPad the popover's own.
+    static let popoverEdge: Edge = VarqDevice.pick(mac: .bottom, pad: .top)
+    static let sunLarge: CGFloat = VarqDevice.pick(mac: 42, pad: 48)
+    static let sunSmall: CGFloat = VarqDevice.pick(mac: 32, pad: 36)
+    static let bar: CGFloat = VarqDevice.pick(mac: 30, pad: 36)
+    /// How far a control answers beyond its edge, so a finger always has 44 points to hit.
+    static let touchOutset: CGFloat = VarqDevice.pick(mac: 0, pad: 4)
+    static let segment: CGFloat = VarqDevice.pick(mac: 24, pad: 34)
     static let keyCap: CGFloat = 20
     static let radio: CGFloat = 14
     static let radioDot: CGFloat = 6
@@ -77,6 +81,8 @@ enum VarqMotion {
     static let selectionSettleMilliseconds = 40
     /// How long a selection made by touch must rest before its bar appears.
     static let touchSelectionRestMilliseconds = 180
+    /// A finger that stays longer than this is holding text, not tapping.
+    static let longestTap: TimeInterval = 0.35
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 
@@ -128,6 +134,9 @@ enum VarqTypography {
     static let row = Font.system(size: 14)
     static let rowStrong = Font.system(size: 14, weight: .semibold)
     static let control = Font.system(size: 13)
+    static let railRow = VarqDevice.pick(mac: row, pad: Font.system(size: 16))
+    static let railRowStrong = VarqDevice.pick(mac: rowStrong, pad: Font.system(size: 16, weight: .semibold))
+    static let railCount = VarqDevice.pick(mac: control, pad: row)
     static let controlMedium = Font.system(size: 13, weight: .medium)
     static let controlStrong = Font.system(size: 13, weight: .semibold)
     static let caption = Font.system(size: 12)

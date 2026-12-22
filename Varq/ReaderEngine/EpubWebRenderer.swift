@@ -172,9 +172,12 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 lines.push(line);
             }
             const x = Math.min(...lines.map(line => line.left)), y = Math.min(...lines.map(line => line.top));
+            // Holding the gap between two paragraphs can pick a word on another page, which nobody meant.
+            const right = Math.max(...lines.map(line => line.right));
+            if (lines.length && (right <= 0 || x >= window.innerWidth)) return null;
             return JSON.stringify({
                 x, y,
-                width: Math.max(...lines.map(line => line.right)) - x,
+                width: right - x,
                 height: Math.max(...lines.map(line => line.bottom)) - y,
                 startOffset,
                 endOffset,

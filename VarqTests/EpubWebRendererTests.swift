@@ -192,6 +192,10 @@ struct EpubWebRendererTests {
         #expect(selected.quote.exact == "readable")
         #expect(selected.startOffset == offset + 5)
         #expect(selected.endOffset == offset + 13)
+        // Holding the gap between paragraphs can pick a word on a page that isn't showing.
+        _ = try await browserNumber("document.body.style.transform = 'translateX(-5000px)'; 0", in: webView)
+        #expect(try await renderer.currentSelection() == nil)
+        _ = try await browserNumber("document.body.style.transform = ''; 0", in: webView)
         let passage = ReadingNote(anchorData: try JSONEncoder().encode(ReadingNoteAnchor(textSelection: anchor)), body: "On a passage", colorTag: "saffron")
         let textLength = "document.body.textContent.length"
         let lengthBefore = try await browserNumber(textLength, in: webView)

@@ -438,6 +438,8 @@ final class ReaderViewModel {
             await clearSelection()
             return true
         }
+        // Holding a word selects it, and lifting the finger afterwards counts as a tap.
+        if await hasSelectedText() { return true }
         return await (renderer as? any TapTargetProviding)?.hasTapTarget(at: point) ?? false
     }
 

@@ -43,6 +43,7 @@ struct NativeRendererView: UIViewRepresentable {
         var touched: @MainActor (Touch) -> Void
         private var recognizers: [UIGestureRecognizer] = []
         private var pencilStart = CGPoint.zero
+        private var touchBegan: TimeInterval = 0
 
         init(touched: @escaping @MainActor (Touch) -> Void) { self.touched = touched }
 
@@ -72,7 +73,8 @@ struct NativeRendererView: UIViewRepresentable {
         }
 
         @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
-            guard let view = recognizer.view else { return }
+            // Lifting the finger after holding a word counts as a tap too, and would put the selection away again.
+            guard let view = recognizer.view, ProcessInfo.processInfo.systemUptime - touchBegan < VarqMotion.longestTap else { return }
             touched(.tap(recognizer.location(ofTouch: 0, in: view).inVisibleArea(of: view), in: view.bounds.size))
         }
 
@@ -99,6 +101,11 @@ struct NativeRendererView: UIViewRepresentable {
         private static func scrollsSideways(_ view: UIView) -> Bool {
             guard let scrollView = view as? UIScrollView else { return false }
             return scrollView.contentSize.width > scrollView.bounds.width + 1
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            touchBegan = touch.timestamp
+            return true
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
