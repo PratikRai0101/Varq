@@ -18,7 +18,7 @@ struct BookDetailsEditor: View {
             HStack(alignment: .top, spacing: VarqSpacing.roomy) {
                 VStack(spacing: VarqSpacing.small) {
                     CoverPreview(data: details.coverImageData, book: details.book)
-                    Button("Change…") { details.chooseCover() }.buttonStyle(VarqSheetButtonStyle())
+                    Button("Change…") { Task { await details.chooseCover() } }.buttonStyle(VarqSheetButtonStyle())
                 }
                 VStack(alignment: .leading, spacing: VarqSpacing.snug) {
                     label("Title")

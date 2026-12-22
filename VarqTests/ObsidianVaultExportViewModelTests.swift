@@ -40,23 +40,23 @@ struct ObsidianVaultExportViewModelTests {
         #expect(!model.preview.contains("Secret"))
     }
 
-    @Test func aVaultThatHasGoneAsksForAnother() {
+    @Test func aVaultThatHasGoneAsksForAnother() async {
         let destination = StubDestination()
         destination.isBroken = true
         let model = ObsidianVaultExportViewModel(book: nil, library: [book("A", highlights: 1)], destinationService: destination)
         #expect(model.errorMessage != nil)
         destination.picked = URL(fileURLWithPath: "/Users/someone/Notes/Reading")
-        model.chooseFolder()
+        await model.chooseFolder()
         #expect(model.errorMessage == nil)
         #expect(model.folderLabel == "~/Notes/Reading")
         #expect(model.canExport)
     }
 
-    @Test func cancellingThePanelKeepsTheFolder() {
+    @Test func cancellingThePanelKeepsTheFolder() async {
         let destination = StubDestination()
         destination.saved = URL(fileURLWithPath: "/Volumes/Notes")
         let model = ObsidianVaultExportViewModel(book: nil, library: [], destinationService: destination)
-        model.chooseFolder()
+        await model.chooseFolder()
         #expect(model.folderLabel == "/Volumes/Notes")
         #expect(!model.canExport, "Nothing is marked.")
     }

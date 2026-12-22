@@ -66,7 +66,7 @@ struct ExportSheet: View {
                 .frame(maxWidth: .infinity, minHeight: VarqSheetLayout.fieldHeight, alignment: .leading)
                 .background(palette.field, in: RoundedRectangle(cornerRadius: VarqRadius.small))
                 .overlay { RoundedRectangle(cornerRadius: VarqRadius.small).strokeBorder(palette.rule) }
-            Button("Choose…", action: model.chooseFolder).buttonStyle(VarqSheetButtonStyle())
+            Button("Choose…") { Task { await model.chooseFolder() } }.buttonStyle(VarqSheetButtonStyle())
         }
     }
 

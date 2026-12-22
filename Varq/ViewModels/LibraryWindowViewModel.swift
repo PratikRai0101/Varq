@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Observation
 import SwiftData
@@ -151,13 +150,17 @@ final class LibraryWindowViewModel {
     // MARK: Adding
 
     func addBooks() {
-        importAndReload(importer.chooseFiles()) { [importer, context] in await importer.importFiles($0, into: context) }
+        Task {
+            importAndReload(await importer.chooseFiles()) { [importer, context] in await importer.importFiles($0, into: context) }
+        }
     }
 
     func addFolder() {
-        importAndReload(importer.chooseFiles(allowDirectories: true)) { [importer, context] urls in
-            guard let folder = urls.first else { return }
-            await importer.importDirectory(folder, into: context)
+        Task {
+            importAndReload(await importer.chooseFiles(allowDirectories: true)) { [importer, context] urls in
+                guard let folder = urls.first else { return }
+                await importer.importDirectory(folder, into: context)
+            }
         }
     }
 
@@ -183,12 +186,12 @@ final class LibraryWindowViewModel {
     // MARK: Missing files
 
     func locateFile(for book: Book) {
-        let panel = NSOpenPanel()
-        panel.message = "Choose the original file of “\(book.title)”."
-        panel.prompt = "Restore"
-        panel.allowedContentTypes = ImportViewModel.supportedContentTypes
-        guard panel.runModal() == .OK, let source = panel.url else { return }
-        Task { await restoreFile(for: book, from: source) }
+        Task {
+            let picked = await SystemFilePicker.pick(.init(
+                types: ImportViewModel.supportedContentTypes, message: "Choose the original file of “\(book.title)”.", prompt: "Restore"
+            ))
+            if let source = picked.first { await restoreFile(for: book, from: source) }
+        }
     }
 
     func restoreFile(for book: Book, from source: URL) async {

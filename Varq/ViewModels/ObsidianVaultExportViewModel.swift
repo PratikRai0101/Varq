@@ -89,8 +89,8 @@ final class ObsidianVaultExportViewModel {
         return (["~"] + parts.dropFirst(3)).joined(separator: "/")
     }
 
-    func chooseFolder() {
-        guard let url = destinationService.selectFolder() else { return }
+    func chooseFolder() async {
+        guard let url = await destinationService.selectFolder() else { return }
         folder = url
         errorMessage = nil
     }

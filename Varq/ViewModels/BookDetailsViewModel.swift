@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Observation
 import UniformTypeIdentifiers
@@ -47,14 +46,11 @@ final class BookDetailsViewModel {
         coverImageData = fileDetails.coverImageData
     }
 
-    func chooseCover() {
-        let panel = NSOpenPanel()
-        panel.message = "Choose a cover image."
-        panel.allowedContentTypes = [.image]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+    func chooseCover() async {
+        guard let url = await SystemFilePicker.pick(.init(types: [.image], message: "Choose a cover image.")).first else { return }
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url), NSImage(data: data) != nil else { return }
+        guard let data = try? Data(contentsOf: url), PlatformImage.canRead(data) else { return }
         coverImageData = data
     }
 }

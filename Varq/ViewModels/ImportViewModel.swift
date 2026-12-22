@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import Observation
 import SwiftData
 import UniformTypeIdentifiers
@@ -138,13 +138,8 @@ final class ImportViewModel {
         return "This file is damaged, so Varq couldn't read it. Try downloading it again."
     }
 
-    func chooseFiles(allowDirectories: Bool = false) -> [URL] {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = !allowDirectories
-        panel.canChooseFiles = !allowDirectories
-        panel.canChooseDirectories = allowDirectories
-        panel.allowedContentTypes = allowDirectories ? [.folder] : Self.supportedContentTypes
-        return panel.runModal() == .OK ? panel.urls : []
+    func chooseFiles(allowDirectories: Bool = false) async -> [URL] {
+        await SystemFilePicker.pick(.init(types: allowDirectories ? [.folder] : Self.supportedContentTypes, allowsMany: !allowDirectories))
     }
 
     func importDirectory(_ directoryURL: URL, into context: ModelContext) async {
