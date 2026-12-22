@@ -70,9 +70,11 @@ enum VarqDevice {
     #if os(macOS)
     static let isTouch = false
     static let name = "Mac"
+    static let menuGesture = "Right-click"
     #else
     static let isTouch = true
     static let name = "iPad"
+    static let menuGesture = "Touch and hold"
     #endif
 
     /// A measurement or a word that differs between a pointer and a finger.

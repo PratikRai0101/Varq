@@ -98,13 +98,13 @@ enum PrivateBookKeyStoreError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .accessControlCreationFailed:
-            "Varq could not set up Touch ID protection on this Mac."
+            "Varq could not set up protection for private books on this \(VarqDevice.name)."
         case .authenticationCancelled:
-            "Touch ID was cancelled."
+            "Unlocking was canceled."
         case .keychainStatus(errSecItemNotFound):
-            "The key for this private book is not in this Mac’s keychain."
+            "The key for this private book is not in this \(VarqDevice.name)’s keychain."
         case .keychainStatus(errSecAuthFailed):
-            "Touch ID did not recognise you. Try again."
+            "Varq couldn’t confirm it’s you. Try again."
         case let .keychainStatus(status):
             "The keychain could not complete the request (\(status))."
         }

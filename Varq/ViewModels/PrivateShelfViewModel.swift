@@ -8,7 +8,7 @@ import Observation
 final class PrivateShelfViewModel {
     static let authenticationReason = "show your private books"
 
-    static let methodName = BiometricGateService.hasTouchID ? "Touch ID" : "your password"
+    static let methodName = BiometricGateService.methodName
     static let unlockTitle = "Show with \(methodName)"
 
     let keyCache: PrivateBookKeyCache
@@ -59,7 +59,7 @@ final class PrivateShelfViewModel {
     }
 
     func applicationDidResignActive(at date: Date = .now) {
-        // The Touch ID prompt itself takes focus from the app.
+        // The prompt itself takes focus from the app.
         guard isUnlocked, !isAuthenticating else { return }
         leftAt = date
         let delay = lockDelay()
@@ -74,7 +74,7 @@ final class PrivateShelfViewModel {
     func applicationDidBecomeActive(at date: Date = .now) {
         lockTask?.cancel()
         lockTask = nil
-        // Sleeping timers don't count while the Mac is asleep, so check the clock as well.
+        // Sleeping timers don't count while the device is asleep, so check the clock as well.
         if isUnlocked, let leftAt, date.timeIntervalSince(leftAt) >= lockDelay() { lock() }
         leftAt = nil
     }
