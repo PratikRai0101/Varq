@@ -4,6 +4,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.varqPalette) private var palette
     @Environment(\.varqDarkTheme) private var nightStyle
+    #if os(iOS)
+    @Environment(\.dismiss) private var dismiss
+    #endif
     @State private var model = SettingsViewModel()
     @State private var isRestoreConfirmed = false
 
@@ -31,6 +34,15 @@ struct SettingsView: View {
         // The band draws its own title over the rail colour.
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        #else
+        .presentationSizing(.fitted)
+        .presentationBackground {
+            // The sheet is a little taller than its content, so the bar's color carries on above it.
+            VStack(spacing: 0) {
+                palette.rail.frame(height: VarqControlSize.bar)
+                palette.land
+            }
+        }
         #endif
         .alert("Restore the default settings?", isPresented: $isRestoreConfirmed) {
             Button("Restore defaults", role: .destructive, action: model.restoreDefaults)
@@ -43,6 +55,12 @@ struct SettingsView: View {
     private var header: some View {
         VStack(spacing: VarqSpacing.small) {
             Text(model.selectedTab.title).font(VarqTypography.controlStrong).accessibilityHidden(true)
+                #if os(iOS)
+                .frame(maxWidth: .infinity, minHeight: VarqControlSize.bar)
+                .overlay(alignment: .trailing) {
+                    Button("Done") { dismiss() }.buttonStyle(VarqBarButtonStyle(isFilled: true)).keyboardShortcut(.cancelAction)
+                }
+                #endif
             HStack(spacing: VarqSpacing.tight) {
                 ForEach(SettingsViewModel.Tab.allCases) { tab in
                     Button { model.selectedTab = tab } label: {
@@ -66,7 +84,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var general: some View {
         SettingsGroup("Appearance") {
-            SettingsRow("Look", detail: "Blue hour, Black and Monochrome keep Varq dark whatever your Mac does.") {
+            SettingsRow("Look", detail: "Blue hour, Black and Monochrome keep Varq dark whatever your \(VarqDevice.name) does.") {
                 SettingsPopup("Look", selection: Binding(get: { model.settings.appearance }, set: model.setAppearance), options: AppAppearance.allCases.map { ($0, $0.displayName) })
             }
         }
@@ -189,7 +207,7 @@ struct SettingsView: View {
         }
         SettingsGroup("About") {
             SettingsRow("Formats", detail: "EPUB, PDF and CBZ.") { EmptyView() }
-            SettingsRow("Privacy", detail: "Your library, highlights and notes stay on this Mac.") { EmptyView() }
+            SettingsRow("Privacy", detail: "Your library, highlights and notes stay on this \(VarqDevice.name).") { EmptyView() }
         }
     }
 
@@ -201,7 +219,7 @@ struct SettingsView: View {
     }
 
     private func toggle(_ title: String, _ isOn: Binding<Bool>) -> some View {
-        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(VarqDevice.pick(mac: .small, pad: .regular))
     }
 
     private func reading<Value>(_ keyPath: WritableKeyPath<ReadingAppearance, Value>) -> Binding<Value> {

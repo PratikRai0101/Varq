@@ -9,10 +9,18 @@ struct LibraryRail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Varq")
-                .font(VarqTypography.wordmark)
-                .padding(.leading, VarqSpacing.small)
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("Varq")
+                    .font(VarqTypography.wordmark)
+                    .padding(.leading, VarqSpacing.small)
+                    .accessibilityAddTraits(.isHeader)
+                #if os(iOS)
+                Spacer()
+                Button("Settings", systemImage: "gearshape") { window.sheet = .settings }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(VarqBarButtonStyle())
+                #endif
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header("Shelves")
@@ -97,6 +105,7 @@ private struct RailRow: View {
         Button {
             window.library.searchText = ""
             window.library.shelf = shelf
+            window.isRailOpen = false
         } label: {
             HStack(spacing: VarqLibraryLayout.railRowSpacing) {
                 if let symbolName = shelf == .privateBooks && window.privateShelf.isUnlocked ? "lock.open" : shelf.symbolName {
@@ -108,10 +117,10 @@ private struct RailRow: View {
                 Text(window.library.title(for: shelf)).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(isTargeted ? "+1" : "\(window.library.count(for: shelf))")
-                    .font(isTargeted ? VarqTypography.controlStrong : VarqTypography.control)
+                    .font(isTargeted ? VarqTypography.controlStrong : VarqTypography.railCount)
                     .monospacedDigit()
             }
-            .font(isSelected ? VarqTypography.rowStrong : VarqTypography.row)
+            .font(isSelected ? VarqTypography.railRowStrong : VarqTypography.railRow)
             .foregroundStyle(isSelected || isTargeted ? palette.ink : palette.inkSecondary)
             .padding(.horizontal, VarqSpacing.small)
             .frame(height: VarqLibraryLayout.railRowHeight)

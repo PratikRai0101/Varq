@@ -58,7 +58,7 @@ struct VarqSunButtonStyle: ButtonStyle {
                     if palette.isIncreasedContrast { Capsule().strokeBorder(palette.ink) }
                 }
                 .varqFocusRing(isFocused, radius: VarqControlSize.sunLarge / 2)
-                .contentShape(Capsule())
+                .contentShape(Capsule().inset(by: -VarqControlSize.touchOutset))
                 .onHover { isHovered = $0 }
         }
     }
@@ -93,12 +93,17 @@ struct VarqGhostButtonStyle: ButtonStyle {
                     in: RoundedRectangle(cornerRadius: VarqRadius.control)
                 )
                 .varqFocusRing(isFocused)
-                .contentShape(Rectangle())
+                .contentShape(Rectangle().inset(by: -VarqControlSize.touchOutset))
                 .onHover { isHovered = $0 }
                 // The label lines up with the text around it; only the hover shape hangs outside.
                 .padding(.horizontal, -VarqSpacing.small)
         }
     }
+}
+
+extension EnvironmentValues {
+    /// The reader's tools are taller than the library's on iPad.
+    @Entry var varqBarButtonHeight = VarqControlSize.bar
 }
 
 /// Toolbar buttons in the library bar and the reader.
@@ -114,6 +119,7 @@ struct VarqBarButtonStyle: ButtonStyle {
         @Environment(\.varqPalette) private var palette
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.varqBarButtonHeight) private var height
         @State private var isHovered = false
         let configuration: Configuration
         let isOn: Bool
@@ -125,7 +131,7 @@ struct VarqBarButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .foregroundStyle(isEnabled ? palette.ink : palette.inkTertiary)
                 .padding(.horizontal, VarqSpacing.small)
-                .frame(minWidth: VarqControlSize.bar, minHeight: VarqControlSize.bar, maxHeight: VarqControlSize.bar)
+                .frame(minWidth: height, minHeight: height, maxHeight: height)
                 .background(
                     configuration.isPressed ? palette.pressed : isOn ? palette.selection : isHovered && isEnabled ? palette.hover : .clear,
                     in: RoundedRectangle(cornerRadius: VarqRadius.control)
@@ -137,7 +143,7 @@ struct VarqBarButtonStyle: ButtonStyle {
                     }
                 }
                 .varqFocusRing(isFocused)
-                .contentShape(Rectangle())
+                .contentShape(Rectangle().inset(by: -VarqControlSize.touchOutset))
                 .onHover { isHovered = $0 }
         }
     }
@@ -173,7 +179,7 @@ struct VarqOutlineButtonStyle: ButtonStyle {
                 .background(palette.land, in: RoundedRectangle(cornerRadius: VarqRadius.control))
                 .overlay { RoundedRectangle(cornerRadius: VarqRadius.control).strokeBorder(palette.rule) }
                 .varqFocusRing(isFocused)
-                .contentShape(Rectangle())
+                .contentShape(Rectangle().inset(by: -VarqControlSize.touchOutset))
                 .onHover { isHovered = $0 }
         }
     }
@@ -314,6 +320,9 @@ private struct VarqSheetModifier: ViewModifier {
             .frame(width: width)
             .background(palette.raised)
             .presentationBackground(palette.raised)
+            #if os(iOS)
+            .presentationSizing(.fitted)
+            #endif
     }
 }
 

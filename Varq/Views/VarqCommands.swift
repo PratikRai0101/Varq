@@ -25,12 +25,27 @@ extension FocusedValues {
 /// The menu bar. Each item acts on the front window and is dimmed when it has nothing to act on.
 struct VarqCommands: Commands {
     var body: some Commands {
+        #if os(iOS)
+        CommandGroup(replacing: .appSettings) { SettingsMenuItem() }
+        #endif
         CommandGroup(after: .newItem) { FileMenuItems() }
         CommandGroup(after: .textEditing) { FindMenuItem() }
         CommandGroup(before: .toolbar) { ViewMenuItems() }
         CommandMenu("Go") { GoMenuItems() }
     }
 }
+
+#if os(iOS)
+private struct SettingsMenuItem: View {
+    @FocusedValue(\.libraryWindow) private var library
+
+    var body: some View {
+        Button("Settings…") { library?.sheet = .settings }
+            .keyboardShortcut(",")
+            .disabled(library == nil || library?.sheet != nil)
+    }
+}
+#endif
 
 private struct FileMenuItems: View {
     @FocusedValue(\.libraryWindow) private var library

@@ -4,52 +4,56 @@ import SwiftUI
 enum VarqLibraryLayout {
     static let windowWidth: CGFloat = 1280
     static let windowHeight: CGFloat = 860
-    static let windowMinimumWidth: CGFloat = 900
-    static let windowMinimumHeight: CGFloat = 600
+    static let windowMinimumWidth: CGFloat? = VarqDevice.pick(mac: 900, pad: nil)
+    static let windowMinimumHeight: CGFloat? = VarqDevice.pick(mac: 600, pad: nil)
+    /// The library's left and right inset, shared by the bar, the sky and the shelf.
+    static let pageInset: CGFloat = VarqDevice.pick(mac: VarqSpacing.pageInset, pad: 40)
+
+    /// The edges the app draws to. On iPad the ground runs under the status bar, the home indicator and the keyboard,
+    /// so a page never reflows because someone is typing.
+    static let windowEdges: Edge.Set = VarqDevice.pick(mac: .top, pad: .all)
 
     // Rail
-    static let railWidth: CGFloat = 248
-    static let railPadding = EdgeInsets(top: 52, leading: 14, bottom: 20, trailing: 14)
+    static let railWidth: CGFloat = VarqDevice.pick(mac: 248, pad: 290)
+    /// An iPad window narrower than this puts the rail away.
+    static let railWindowMinimumWidth: CGFloat = 1000
+    static let railPadding = EdgeInsets(top: VarqDevice.pick(mac: 52, pad: 50), leading: 14, bottom: 20, trailing: 14)
     static let railHeaderPadding = EdgeInsets(top: 26, leading: 10, bottom: 6, trailing: 10)
-    static let railRowHeight: CGFloat = 32
+    static let railRowHeight: CGFloat = VarqDevice.pick(mac: 32, pad: 44)
     static let railRowSpacing: CGFloat = 9
-    static let railSymbolWidth: CGFloat = 16
-    static let railAddButton: CGFloat = 22
+    static let railSymbolWidth: CGFloat = VarqDevice.pick(mac: 16, pad: 20)
+    static let railAddButton: CGFloat = VarqDevice.pick(mac: 22, pad: 36)
     static let weekArcAspectRatio: CGFloat = 200.0 / 64.0
     static let weekArcLineWidth: CGFloat = 2.5
     static let weekArcMarker: CGFloat = 14
 
     // Bar
-    static let barHeight: CGFloat = 54
+    /// Room for the iPad's status bar.
+    static let barTopMargin: CGFloat = VarqDevice.pick(mac: 0, pad: 24)
+    static let barHeight: CGFloat = VarqDevice.pick(mac: 54, pad: 56)
     static let barTrailingPadding: CGFloat = 22
-    static let barControlHeight: CGFloat = 30
-    static let searchWidth: CGFloat = 270
+    static let barControlHeight: CGFloat = VarqDevice.pick(mac: 30, pad: 36)
+    static let searchWidth: CGFloat = VarqDevice.pick(mac: 270, pad: 230)
     static let searchMinimumWidth: CGFloat = 150
 
     // Sky
-    static let heroHeight: CGFloat = 386
-    static let heroTopPadding: CGFloat = 14
-    static let heroCopyWidth: CGFloat = 600
     static let heroCopyMinimumWidth: CGFloat = 260
-    static let heroLineWidth: CGFloat = 470
-    static let heroSun: CGFloat = 360
-    static let heroSunTrailing: CGFloat = 150
-    /// Where the sun's top edge starts, and how far it sinks over a whole book.
-    static let heroSunHighest: CGFloat = 46
-    static let heroSunTravel: CGFloat = 126
-    static let heroCoverWidth: CGFloat = 164
-    static let heroCoverTrailing: CGFloat = 248
-    static let heroArtReferenceWidth: CGFloat = 1032
     static let heroArtMinimumScale: CGFloat = 0.62
+    static let stateLineWidth: CGFloat = 470
+    static let emptyCopyWidth: CGFloat = 600
+    static let emptyCopyTopPadding: CGFloat = 14
     static let emptySkyHeight: CGFloat = 380
     static let emptySun: CGFloat = 300
-    static let emptySunTrailing: CGFloat = 220
+    static let emptySunTrailing: CGFloat = VarqDevice.pick(mac: 220, pad: 40)
+    /// Upright, the sun comes up under the text instead of beside it.
+    static let emptySkyHeightUpright: CGFloat = 500
+    static let emptySunTrailingUpright: CGFloat = 60
 
     // Shelf
-    static let coverMinimumWidth: CGFloat = 120
+    static let coverMinimumWidth: CGFloat = VarqDevice.pick(mac: 120, pad: 130)
     static let coverAspectRatio: CGFloat = 2.0 / 3.0
-    static let shelfColumnSpacing: CGFloat = 26
-    static let shelfRowSpacing: CGFloat = 28
+    static let shelfColumnSpacing: CGFloat = VarqDevice.pick(mac: 26, pad: 20)
+    static let shelfRowSpacing: CGFloat = VarqDevice.pick(mac: 28, pad: 26)
     static let shelfHeaderTop: CGFloat = 22
     static let progressHeight: CGFloat = 3
     static let coverBadge: CGFloat = 24
@@ -61,8 +65,8 @@ enum VarqLibraryLayout {
     /// Typeset covers are laid out at this width and scaled to the size shown.
     static let typesetReferenceWidth: CGFloat = 134
     static let typesetPadding = EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12)
-    static let letterIndexWidth: CGFloat = 22
-    static let letterMarker: CGFloat = 18
+    static let letterIndexWidth: CGFloat = VarqDevice.pick(mac: 22, pad: 32)
+    static let letterMarker: CGFloat = VarqDevice.pick(mac: 18, pad: 22)
     static let dragTilt: Double = 4
     static let dragCoverWidth: CGFloat = 72
 
@@ -90,8 +94,8 @@ enum VarqLibraryLayout {
 enum VarqSheetLayout {
     static let width: CGFloat = 460
     static let wideWidth: CGFloat = 540
-    static let fieldHeight: CGFloat = 28
-    static let buttonHeight: CGFloat = 28
+    static let fieldHeight: CGFloat = VarqDevice.pick(mac: 28, pad: 38)
+    static let buttonHeight: CGFloat = VarqDevice.pick(mac: 28, pad: 38)
     static let bookListHeight: CGFloat = 190
     static let bookListCoverWidth: CGFloat = 24
     static let detailsCoverWidth: CGFloat = 96

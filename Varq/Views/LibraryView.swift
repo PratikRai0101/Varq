@@ -16,13 +16,16 @@ struct LibraryView: View {
         _window = State(initialValue: makeWindow())
     }
 
+    private var arrangement: LibraryArrangement { LibraryArrangement(window: size) }
+
     var body: some View {
         ZStack {
             if window.protection.isRecoveryComplete {
                 HStack(spacing: 0) {
-                    LibraryRail()
+                    if !arrangement.isUpright { LibraryRail() }
                     LibraryMainView(isDropTargeted: isDropTargeted)
                 }
+                .overlay { if arrangement.isUpright { LibraryDrawer() } }
                 .opacity(1 - (1 - CoverZoomLayout.shelfOpacity) * zoom.lift)
                 .disabled(window.openBook != nil)
                 .accessibilityHidden(window.openBook != nil)
@@ -47,10 +50,12 @@ struct LibraryView: View {
                 zoom.cancel()
             }
         }
-        .ignoresSafeArea(edges: .top)
+        // The keyboard lies over the shelf, so scrolling puts it away.
+        .scrollDismissesKeyboard(.immediately)
+        .ignoresSafeArea(edges: VarqLibraryLayout.windowEdges)
         .frame(minWidth: VarqLibraryLayout.windowMinimumWidth, minHeight: VarqLibraryLayout.windowMinimumHeight)
         .background(palette.land)
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { window.addDropped($0) }
+        .onDrop(of: DroppedFiles.types, isTargeted: $isDropTargeted) { window.addDropped($0) }
         .task { window.start() }
         .onChange(of: window.privateShelf.isUnlocked) { window.privateShelfChanged() }
         .onReceive(NotificationCenter.default.publisher(for: SystemEvent.leftApp)) { _ in
@@ -63,6 +68,10 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in window.refreshWeek() }
         .modifier(LibrarySheets(window: window))
         .modifier(LibraryAlerts(window: window))
+        #if os(iOS)
+        .sensoryFeedback(.impact(weight: .light), trigger: window.openBook?.id) { _, opened in opened != nil }
+        #endif
+        .environment(\.libraryArrangement, arrangement)
         .environment(window)
         .environment(zoom)
         .focusedSceneValue(\.libraryWindow, window)
@@ -109,6 +118,7 @@ private struct LibraryMainView: View {
 
 private struct LibraryShelfScroller: View {
     @Environment(LibraryWindowViewModel.self) private var window
+    @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
@@ -140,7 +150,7 @@ private struct LibraryShelfScroller: View {
                         LetterIndex(letters: library.sections.map(\.letter), current: position.viewID(type: String.self) ?? library.sections.first?.letter) { go(to: $0) }
                     }
                 }
-                .background { keyCatcher(columns: ShelfColumns(width: geometry.size.width).count, proxy: proxy) }
+                .background { keyCatcher(columns: ShelfColumns(width: geometry.size.width, inset: arrangement.inset).count, proxy: proxy) }
             }
         }
         // A new shelf or order starts at the top.
@@ -213,6 +223,9 @@ struct LibrarySheets: ViewModifier {
                     BookDetailsEditor(book: book, fileURL: window.url(for: book)) { details in
                         window.saveDetails(of: book, title: details.title, author: details.author, coverImageData: details.coverImageData)
                     }
+                #if os(iOS)
+                case .settings: SettingsView()
+                #endif
                 case let .exportHighlights(book):
                     ExportSheet(book: book, library: window.library.allBooks)
                 }

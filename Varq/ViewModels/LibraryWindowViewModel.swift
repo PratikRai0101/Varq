@@ -11,6 +11,10 @@ final class LibraryWindowViewModel {
         case editCollection(BookCollection)
         case editDetails(Book)
         case exportHighlights(Book?)
+        /// Settings have a window of their own on the Mac.
+        #if os(iOS)
+        case settings
+        #endif
 
         var id: String {
             switch self {
@@ -18,6 +22,9 @@ final class LibraryWindowViewModel {
             case let .editCollection(collection): "collection-\(collection.id)"
             case let .editDetails(book): "details-\(book.id)"
             case .exportHighlights: "export"
+            #if os(iOS)
+            case .settings: "settings"
+            #endif
             }
         }
     }
@@ -47,6 +54,8 @@ final class LibraryWindowViewModel {
     var booksToDelete: [Book] = []
     var collectionToDelete: BookCollection?
     var isImportListPresented = false
+    /// The rail slides over the shelf when an iPad is held upright.
+    var isRailOpen = false
 
     func closeImportList() {
         if !importer.isImporting { importer.dismissImportErrors() }
@@ -166,7 +175,8 @@ final class LibraryWindowViewModel {
 
     func addDropped(_ providers: [NSItemProvider]) -> Bool {
         guard protection.isRecoveryComplete, !providers.isEmpty else { return false }
-        importAndReload(providers) { [importer, context] in await importer.importDroppedFiles($0, into: context) }
+        let dropped = DroppedFiles(providers)
+        importAndReload(providers) { [importer, context] _ in await importer.importDroppedFiles(dropped, into: context) }
         return true
     }
 
@@ -268,7 +278,7 @@ final class LibraryWindowViewModel {
     /// Names what goes with the book, so nobody loses notes by surprise.
     var deletionMessage: String {
         let isOne = booksToDelete.count == 1
-        let original = "The original file\(isOne ? "" : "s") on your Mac \(isOne ? "isn't" : "aren't") touched."
+        let original = "The original file\(isOne ? "" : "s") on your \(VarqDevice.name) \(isOne ? "isn't" : "aren't") touched."
         guard let marks = annotationSummary(for: booksToDelete) else { return original }
         return "\(isOne ? "Its" : "Their") \(marks.text) \(marks.isOne ? "is" : "are") deleted too. \(original)"
     }

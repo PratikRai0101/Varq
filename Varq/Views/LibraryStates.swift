@@ -4,7 +4,12 @@ import SwiftUI
 struct LibraryFirstRun: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
+    @Environment(\.libraryArrangement) private var arrangement
     let isDropTargeted: Bool
+
+    private var skyHeight: CGFloat {
+        arrangement.isUpright ? VarqLibraryLayout.emptySkyHeightUpright : VarqLibraryLayout.emptySkyHeight
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -12,12 +17,12 @@ struct LibraryFirstRun: View {
                 palette.sky
                 SunView(
                     diameter: VarqLibraryLayout.emptySun,
-                    top: VarqLibraryLayout.emptySkyHeight - VarqLibraryLayout.emptySun / 2
+                    top: skyHeight - VarqLibraryLayout.emptySun / 2
                 )
-                .padding(.trailing, VarqLibraryLayout.emptySunTrailing)
+                .padding(.trailing, arrangement.isUpright ? VarqLibraryLayout.emptySunTrailingUpright : VarqLibraryLayout.emptySunTrailing)
             }
             .overlay(alignment: .topLeading) { copy }
-            .frame(height: VarqLibraryLayout.emptySkyHeight)
+            .frame(height: skyHeight)
             .clipped()
             .overlay(alignment: .bottom) { HorizonLine() }
             dropZone
@@ -38,16 +43,16 @@ struct LibraryFirstRun: View {
                 .font(VarqTypography.lead)
                 .lineSpacing(VarqSpacing.snug)
                 .foregroundStyle(palette.inkSecondary)
-                .frame(maxWidth: VarqLibraryLayout.heroLineWidth, alignment: .leading)
+                .frame(maxWidth: VarqLibraryLayout.stateLineWidth, alignment: .leading)
             HStack(spacing: VarqSpacing.large) {
                 Button("Add books…") { window.addBooks() }.buttonStyle(VarqSunButtonStyle())
                 Button("Add a folder…") { window.addFolder() }.buttonStyle(VarqGhostButtonStyle())
             }
             .padding(.top, VarqSpacing.large)
         }
-        .frame(maxWidth: VarqLibraryLayout.heroCopyWidth, alignment: .leading)
-        .padding(.leading, VarqSpacing.pageInset)
-        .padding(.top, VarqLibraryLayout.heroTopPadding)
+        .frame(maxWidth: VarqLibraryLayout.emptyCopyWidth, alignment: .leading)
+        .padding(.leading, arrangement.inset)
+        .padding(.top, VarqLibraryLayout.emptyCopyTopPadding)
     }
 
     private var dropZone: some View {
@@ -60,7 +65,7 @@ struct LibraryFirstRun: View {
         }
         .frame(maxWidth: .infinity, minHeight: VarqLibraryLayout.dropZoneMinimumHeight, maxHeight: .infinity)
         .varqDropZone(isTargeted: isDropTargeted)
-        .padding(.horizontal, VarqSpacing.pageInset)
+        .padding(.horizontal, arrangement.inset)
         .padding(.vertical, VarqSpacing.large)
         .accessibilityElement(children: .combine)
     }
@@ -101,7 +106,7 @@ struct LibraryDropOverlay: View {
     }
 }
 
-/// Private, before Touch ID.
+/// Private, before it is opened.
 struct LibraryLockedView: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
@@ -125,7 +130,7 @@ struct LibraryLockedView: View {
                 .font(VarqTypography.lead)
                 .lineSpacing(VarqSpacing.snug)
                 .foregroundStyle(palette.inkSecondary)
-                .frame(maxWidth: VarqLibraryLayout.heroLineWidth)
+                .frame(maxWidth: VarqLibraryLayout.stateLineWidth)
             Button(PrivateShelfViewModel.unlockTitle) { window.unlockPrivateShelf() }
                 .buttonStyle(VarqSunButtonStyle())
                 .disabled(window.privateShelf.isAuthenticating)
@@ -139,7 +144,7 @@ struct LibraryLockedView: View {
 
     private func message(for count: Int) -> String {
         guard count > 0 else {
-            return "Nothing is in here yet. Right-click a book and choose Make private to keep it behind \(PrivateShelfViewModel.methodName)."
+            return "Nothing is in here yet. \(VarqDevice.menuGesture) a book and choose Make private to keep it behind \(PrivateShelfViewModel.methodName)."
         }
         return "\(LibraryWindowViewModel.count(count, "book")) \(count == 1 ? "is" : "are") in here. \(count == 1 ? "It's" : "They're") also hidden from All books, search, the sky and Recently read until you open \(count == 1 ? "it" : "them") with \(PrivateShelfViewModel.methodName)."
     }
@@ -157,7 +162,7 @@ struct LibraryEmptyShelf: View {
             Text(message)
                 .font(VarqTypography.lead)
                 .foregroundStyle(palette.inkSecondary)
-                .frame(maxWidth: VarqLibraryLayout.heroLineWidth)
+                .frame(maxWidth: VarqLibraryLayout.stateLineWidth)
         }
         .multilineTextAlignment(.center)
         .padding(VarqSpacing.pageInset)
@@ -181,8 +186,8 @@ struct LibraryEmptyShelf: View {
         case .reading: "Books you've started show up here until you finish them."
         case .notStarted: "Every book in your library has been opened."
         case .finished: "Books move here when you reach the last page."
-        case .privateBooks: "Right-click a book and choose Make private to keep it behind \(PrivateShelfViewModel.methodName)."
-        case .collection: "Drag books here from the shelf, or right-click one and choose Add to collection."
+        case .privateBooks: "\(VarqDevice.menuGesture) a book and choose Make private to keep it behind \(PrivateShelfViewModel.methodName)."
+        case .collection: "Drag books here from the shelf, or \(VarqDevice.menuGesture.lowercased()) one and choose Add to collection."
         }
     }
 }
@@ -199,7 +204,7 @@ struct LibraryRecoveryView: View {
             Text(window.protection.errorMessage ?? "Varq is finishing a change that was interrupted. Your books are safe.")
                 .font(VarqTypography.lead)
                 .foregroundStyle(palette.inkSecondary)
-                .frame(maxWidth: VarqLibraryLayout.heroLineWidth)
+                .frame(maxWidth: VarqLibraryLayout.stateLineWidth)
             Button("Try again") { window.start() }.buttonStyle(VarqSunButtonStyle())
         }
         .multilineTextAlignment(.center)

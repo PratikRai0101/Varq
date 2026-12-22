@@ -4,36 +4,30 @@ import SwiftUI
 struct LibraryHero: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
+    @Environment(\.libraryArrangement) private var arrangement
     let book: Book
     let width: CGFloat
 
     private var status: BookStatus { BookStatus(book: book) }
-    private var scale: CGFloat {
-        min(max(width / VarqLibraryLayout.heroArtReferenceWidth, VarqLibraryLayout.heroArtMinimumScale), 1)
-    }
-    private var coverWidth: CGFloat { VarqLibraryLayout.heroCoverWidth * scale }
-    private var copyWidth: CGFloat {
-        let artWidth = (VarqLibraryLayout.heroSun + VarqLibraryLayout.heroSunTrailing) * scale
-        let room = width - VarqSpacing.pageInset - artWidth - VarqSpacing.regular
-        return min(max(room, VarqLibraryLayout.heroCopyMinimumWidth), VarqLibraryLayout.heroCopyWidth)
-    }
+    private var layout: HeroLayout { arrangement.hero }
+    private var scale: CGFloat { layout.scale(in: width) }
+    private var copyWidth: CGFloat { layout.copyWidth(in: width, inset: arrangement.inset) }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             palette.sky
             SunView(
-                diameter: VarqLibraryLayout.heroSun * scale,
-                top: VarqLibraryLayout.heroHeight
-                    - (VarqLibraryLayout.heroHeight - VarqLibraryLayout.heroSunHighest - VarqLibraryLayout.heroSunTravel * status.progress) * scale
+                diameter: layout.sun * scale,
+                top: layout.sunTop(progress: status.progress, scale: scale)
             )
-            .padding(.trailing, VarqLibraryLayout.heroSunTrailing * scale)
-            BookCoverImage(book: book, width: coverWidth)
+            .padding(.trailing, layout.sunTrailing * scale)
+            BookCoverImage(book: book, width: layout.cover * scale)
                 .coverZoomSource(book)
-                .padding(.trailing, VarqLibraryLayout.heroCoverTrailing * scale)
+                .padding(.trailing, layout.coverTrailing * scale)
                 .onTapGesture { window.open(book) }
         }
         .overlay(alignment: .topLeading) { copy }
-        .frame(height: VarqLibraryLayout.heroHeight)
+        .frame(height: layout.height)
         .clipped()
         .overlay(alignment: .bottom) { HorizonLine() }
         .contextMenu { BookMenu(book: book) }
@@ -44,7 +38,7 @@ struct LibraryHero: View {
             Text(status.lastReadText)
                 .font(VarqTypography.row)
                 .foregroundStyle(palette.inkTertiary)
-            HeroTitle(title: book.title, width: copyWidth)
+            HeroTitle(title: book.title, width: copyWidth, steps: layout.titles)
                 .padding(.top, VarqSpacing.medium)
                 .padding(.bottom, VarqSpacing.cozy)
             if !book.hasUnknownAuthor {
@@ -57,7 +51,7 @@ struct LibraryHero: View {
                 .font(VarqTypography.lead)
                 .lineSpacing(VarqSpacing.snug)
                 .foregroundStyle(palette.inkSecondary)
-                .frame(maxWidth: VarqLibraryLayout.heroLineWidth, alignment: .leading)
+                .frame(maxWidth: layout.lineWidth, alignment: .leading)
                 .padding(.top, VarqSpacing.roomy)
             HStack(spacing: VarqSpacing.large) {
                 Button { window.open(book) } label: { Label(status.continueTitle, systemImage: "book") }
@@ -71,8 +65,8 @@ struct LibraryHero: View {
             .padding(.top, VarqSpacing.large)
         }
         .frame(width: copyWidth, alignment: .leading)
-        .padding(.leading, VarqSpacing.pageInset)
-        .padding(.top, VarqLibraryLayout.heroTopPadding)
+        .padding(.leading, arrangement.inset)
+        .padding(.top, layout.topPadding)
     }
 
     private var line: Text {
@@ -89,9 +83,10 @@ struct LibraryHero: View {
 struct HeroTitle: View {
     let title: String
     let width: CGFloat
+    let steps: [HeroTitleStyle]
 
     var body: some View {
-        let style = HeroTitleStyle.fitting(title, in: width)
+        let style = HeroTitleStyle.fitting(title, in: width, steps: steps)
         Text(verbatim: title)
             .font(style.font)
             .tracking(style.tracking)
@@ -133,6 +128,7 @@ struct HorizonLine: View {
 struct LibraryContinueStrip: View {
     @Environment(LibraryWindowViewModel.self) private var window
     @Environment(\.varqPalette) private var palette
+    @Environment(\.libraryArrangement) private var arrangement
     let book: Book
 
     var body: some View {
@@ -148,7 +144,7 @@ struct LibraryContinueStrip: View {
                 .buttonStyle(VarqSunButtonStyle(size: .small))
         }
         .lineLimit(1)
-        .padding(.leading, VarqSpacing.pageInset)
+        .padding(.leading, arrangement.inset)
         .padding(.trailing, VarqLibraryLayout.barTrailingPadding)
         .frame(height: VarqLibraryLayout.stripHeight)
         .background(palette.sky)

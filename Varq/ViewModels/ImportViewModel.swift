@@ -159,13 +159,12 @@ final class ImportViewModel {
         }
     }
 
-    func importDroppedFiles(_ providers: [NSItemProvider], into context: ModelContext) async {
+    func importDroppedFiles(_ dropped: DroppedFiles, into context: ModelContext) async {
         guard await beginBatch(using: context) else { return }
         defer { isImporting = false }
-        var urls: [URL] = []
-        for provider in providers {
-            if let url = await provider.fileURL() { urls.append(url) }
-        }
+        defer { dropped.removeCopies() }
+        let urls = await dropped.urls()
+        if urls.count < dropped.count { reportBatch("Varq couldn't read something you dropped. Try adding it with Add › Books.") }
         let folders = urls.filter { $0.hasDirectoryPath }
         await runImportFiles(urls.filter { !$0.hasDirectoryPath }, into: context)
         for folder in folders { await runImportFolder(folder, into: context) }
@@ -263,17 +262,6 @@ final class ImportViewModel {
         case BookFormat.pdf.rawValue: try await importer.importPDF(at: url)
         case BookFormat.cbz.rawValue: try await importer.importCBZ(at: url)
         default: throw ImportServiceError.unsupportedFormat
-        }
-    }
-}
-
-private extension NSItemProvider {
-    func fileURL() async -> URL? {
-        await withCheckedContinuation { continuation in
-            loadObject(ofClass: NSURL.self) { object, _ in
-                let url = (object as? NSURL).map { $0 as URL }
-                continuation.resume(returning: url)
-            }
         }
     }
 }

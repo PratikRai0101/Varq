@@ -3,6 +3,7 @@ import SwiftUI
 /// Search results: titles first, then authors, with the match marked.
 struct LibrarySearchView: View {
     @Environment(LibraryWindowViewModel.self) private var window
+    @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
 
     private var library: LibraryViewModel { window.library }
@@ -20,7 +21,7 @@ struct LibrarySearchView: View {
                     group("Authors", books: results.authors)
                     hiddenMatches.padding(.top, VarqSpacing.large)
                 }
-                .padding(.horizontal, VarqSpacing.pageInset - VarqSpacing.medium)
+                .padding(.horizontal, arrangement.inset - VarqSpacing.medium)
                 .padding(.vertical, VarqSpacing.large)
             }
             .onChange(of: window.cursor) { _, cursor in
@@ -74,7 +75,7 @@ struct LibrarySearchView: View {
                 .font(VarqTypography.lead)
                 .foregroundStyle(palette.inkSecondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: VarqLibraryLayout.heroLineWidth)
+                .frame(maxWidth: VarqLibraryLayout.stateLineWidth)
             hiddenMatches
             HStack(spacing: VarqSpacing.large) {
                 Button("Clear search") { library.searchText = "" }.buttonStyle(VarqSunButtonStyle())

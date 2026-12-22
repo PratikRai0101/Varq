@@ -7,6 +7,7 @@ import AppKit
 /// The rows of covers under the sky, with letters down the side when the order has them.
 struct LibraryShelfView: View {
     @Environment(LibraryWindowViewModel.self) private var window
+    @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
     let width: CGFloat
 
@@ -26,7 +27,7 @@ struct LibraryShelfView: View {
                 }
             }
         }
-        .padding(.horizontal, VarqSpacing.pageInset)
+        .padding(.horizontal, arrangement.inset)
         .padding(.bottom, VarqSpacing.pageInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.land)
@@ -44,7 +45,7 @@ struct LibraryShelfView: View {
     }
 
     private func grid(_ books: [Book]) -> some View {
-        let layout = ShelfColumns(width: width)
+        let layout = ShelfColumns(width: width, inset: arrangement.inset)
         return LazyVGrid(
             columns: Array(repeating: GridItem(.fixed(layout.cardWidth), spacing: VarqLibraryLayout.shelfColumnSpacing, alignment: .top), count: layout.count),
             alignment: .leading,
@@ -60,8 +61,8 @@ struct ShelfColumns: Equatable {
     let count: Int
     let cardWidth: CGFloat
 
-    init(width: CGFloat) {
-        let available = max(width - VarqSpacing.pageInset * 2, VarqLibraryLayout.coverMinimumWidth)
+    init(width: CGFloat, inset: CGFloat) {
+        let available = max(width - inset * 2, VarqLibraryLayout.coverMinimumWidth)
         let spacing = VarqLibraryLayout.shelfColumnSpacing
         count = max(Int((available + spacing) / (VarqLibraryLayout.coverMinimumWidth + spacing)), 1)
         cardWidth = ((available - spacing * CGFloat(count - 1)) / CGFloat(count)).rounded(.down)
@@ -83,14 +84,8 @@ private struct ShelfCard: View {
             hasCursor: window.cursor == book.id,
             addDetails: { window.sheet = .editDetails(book) }
         )
-        .onTapGesture {
-            if picksForSelection {
-                window.toggleSelection(of: book)
-            } else {
-                window.open(book)
-            }
-        }
-        .accessibilityAction { window.open(book) }
+        .onTapGesture(perform: choose)
+        .accessibilityAction { choose() }
         .draggable(BookDragItem(bookIDs: window.targets(for: book).map(\.id))) {
             DragPreview(book: book, width: width, count: window.targets(for: book).count, isTilted: !reduceMotion)
         }
@@ -99,6 +94,14 @@ private struct ShelfCard: View {
 }
 
 private extension ShelfCard {
+    func choose() {
+        if picksForSelection {
+            window.toggleSelection(of: book)
+        } else {
+            window.open(book)
+        }
+    }
+
     /// ⌘-click on the Mac. On iPad, choosing Select in a book's menu makes the next taps pick more books.
     var picksForSelection: Bool {
         #if os(macOS)

@@ -54,7 +54,7 @@ struct BookWindow: View {
                     .id(open.id)
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: VarqLibraryLayout.windowEdges)
         .frame(minWidth: VarqLibraryLayout.windowMinimumWidth, minHeight: VarqLibraryLayout.windowMinimumHeight)
         .navigationTitle(window.openBook?.book.title ?? "Varq")
         .task {

@@ -18,6 +18,9 @@ struct BookMenu: View {
                 Button("Open") { window.open(book) }
                 Button("Open in new window") { openWindow(id: VarqWindowID.book, value: book.id) }
             }
+            #if os(iOS)
+            if !window.selection.contains(book.id) { Button("Select") { window.toggleSelection(of: book) } }
+            #endif
             Divider()
         }
         Menu("Add to collection") {

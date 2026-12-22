@@ -15,6 +15,8 @@ extension Color {
     static let varqOnCoverBadge = VarqColor(0xF6F1E7).color
     static let varqSelectionBar = VarqColor(0x2E2717).color
     static let varqOnSelectionBar = VarqColor(0xF8F1E3).color
+    /// Dims the shelf behind the iPad's rail.
+    static let varqScrim = VarqColor(0x1C2348, opacity: 0.32).color
     static let varqCardShadow = VarqColor(0x1C2348, opacity: 0.45).color
     /// Backgrounds for covers set in type when a book has no cover art.
     static let varqTypesetCovers = [VarqColor(0x3C4A63).color, VarqColor(0x5A4A3C).color, VarqColor(0x2F4A48).color]

@@ -3,13 +3,19 @@ import SwiftUI
 /// The band across the top: where you are, search, order and Add.
 struct LibraryBar: View {
     @Environment(LibraryWindowViewModel.self) private var window
+    @Environment(\.libraryArrangement) private var arrangement
     @Environment(\.varqPalette) private var palette
 
     private var library: LibraryViewModel { window.library }
 
     var body: some View {
         HStack(spacing: VarqSpacing.small) {
-            crumb
+            if arrangement.isUpright {
+                Button("Shelves", systemImage: "sidebar.left") { window.isRailOpen = true }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(VarqBarButtonStyle())
+            }
+            if VarqDevice.isTouch, !window.selection.isEmpty { selection } else { crumb }
             Spacer(minLength: VarqSpacing.small)
             if !library.isPrivateShelfLocked, !library.allBooks.isEmpty {
                 LibrarySearchField()
@@ -17,11 +23,20 @@ struct LibraryBar: View {
             }
             addMenu
         }
-        .padding(.leading, VarqSpacing.pageInset)
+        .padding(.leading, arrangement.barLeadingPadding)
         .padding(.trailing, VarqLibraryLayout.barTrailingPadding)
         .frame(height: VarqLibraryLayout.barHeight)
+        .padding(.top, VarqLibraryLayout.barTopMargin)
         .background(palette.sky)
         .contentShape(Rectangle())
+    }
+
+    /// Esc ends a selection on the Mac. A finger needs something to tap.
+    private var selection: some View {
+        HStack(spacing: VarqSpacing.compact) {
+            Text("\(window.selection.count) selected").font(VarqTypography.rowStrong).lineLimit(1).fixedSize()
+            Button("Done", action: window.clearSelection).buttonStyle(VarqBarButtonStyle(isFilled: true))
+        }
     }
 
     private var crumb: some View {
@@ -71,7 +86,7 @@ struct LibraryBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(VarqBarButtonStyle(isFilled: true))
         .fixedSize()
-        .popover(isPresented: Bindable(window).isImportListPresented, arrowEdge: .bottom) {
+        .popover(isPresented: Bindable(window).isImportListPresented, arrowEdge: VarqControlSize.popoverEdge) {
             ImportListView(importer: window.importer) { window.closeImportList() }
                 .varqPalette()
         }

@@ -8,16 +8,24 @@ struct HeroTitleStyle: Equatable {
     /// Narrower than this, two lines at this size would push the text under them out of the sky.
     var minimumWidth: CGFloat = 0
 
-    static let steps = [
+    static let desk = [
         HeroTitleStyle(size: 92, tracking: -2.6, lineLimit: 1),
         HeroTitleStyle(size: 76, tracking: -2, lineLimit: 2, minimumWidth: 400),
         HeroTitleStyle(size: 56, tracking: -1.2, lineLimit: 2),
         HeroTitleStyle(size: 44, tracking: -0.8, lineLimit: 3),
     ]
 
+    static func pad(first size: CGFloat) -> [HeroTitleStyle] {
+        [
+            HeroTitleStyle(size: size, tracking: -1.8, lineLimit: 1),
+            HeroTitleStyle(size: 52, tracking: -1.2, lineLimit: 2),
+            HeroTitleStyle(size: 42, tracking: -0.8, lineLimit: 3),
+        ]
+    }
+
     var font: Font { .system(size: size, design: .serif) }
 
-    static func fitting(_ title: String, in width: CGFloat) -> HeroTitleStyle {
+    static func fitting(_ title: String, in width: CGFloat, steps: [HeroTitleStyle] = desk) -> HeroTitleStyle {
         steps.first { width >= $0.minimumWidth && $0.fits(title, in: width) } ?? steps[steps.count - 1]
     }
 
