@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varq v2 — Blue hour, motion prototype</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="blue-hour.css">
+<style>
+.mhead { max-width: 1440px; margin: 0 auto 22px; }
+.mhead h1 { font: 700 34px/1.1 var(--sf); letter-spacing: -0.6px; }
+.mhead p { font: 400 15px/1.5 var(--sf); color: #3d3a35; max-width: 860px; margin-top: 10px; }
+.mhead .links { display: flex; gap: 16px; margin-bottom: 18px; font: 600 13px/1 var(--sf); }
+.mhead .links a { color: #1d1b18; }
+.controls { max-width: 1440px; margin: 0 auto 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 500 13px/1 var(--sf); color: #2f2c28; }
+.controls button { font: 600 13px/1 var(--sf); height: 34px; padding: 0 16px; border-radius: 17px; border: 0; background: #1C2348; color: #F6F1E7; cursor: pointer; }
+.controls button.sec { background: rgba(0,0,0,.08); color: #1d1b18; }
+.controls button:focus-visible { outline: 2px solid #1C2348; outline-offset: 2px; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; cursor: pointer; }
+.controls select { font: 500 13px/1 var(--sf); height: 30px; border-radius: 8px; padding: 0 8px; border: 1px solid rgba(0,0,0,.2); background: #F4EFE4; }
+.stagewrap { max-width: 1440px; margin: 0 auto; position: relative; }
+.stagebox { width: 1440px; height: 900px; transform-origin: 0 0; }
+#stage { position: relative; }
+.layer { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+.layer.rd { background: var(--page); color: var(--p-ink); }
+#lib { z-index: 1; }
+#next { z-index: 2; opacity: 0; }
+#cur { z-index: 3; opacity: 0; }
+#cur { background: transparent; }
+#cur .rbody, #cur .rtop { background: var(--page); }
+#clone { position: absolute; z-index: 6; opacity: 0; overflow: hidden; border-radius: 3px; }
+#clone img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#clone .fill { position: absolute; inset: 0; background: #F0E6D2; opacity: 0; }
+#edge { position: absolute; z-index: 5; top: 52px; bottom: 0; width: 90px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(110,60,30,.30), rgba(181,80,42,.16) 30%, rgba(181,80,42,0)); }
+.steps { max-width: 1440px; margin: 16px auto 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; list-style: none; }
+.steps li { padding: 12px 14px; border-radius: 10px; background: rgba(0,0,0,.05); font: 400 13px/1.45 var(--sf); color: #3d3a35; transition: background .2s, color .2s; }
+.steps li b { display: block; font-weight: 600; color: #1d1b18; margin-bottom: 4px; }
+.steps li.on { background: #1C2348; color: #D3D7EA; }
+.steps li.on b { color: #F4BE4F; }
+.spec { max-width: 1440px; margin: 22px auto 0; font: 400 13px/1.55 var(--sf); color: #3d3a35; }
+.spec code { font: 500 12px/1 var(--sf-mono); background: rgba(0,0,0,.07); padding: 2px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header class="mhead">
+  <div class="links"><a href="mockup.html">← Part 1</a><a href="part2-board.html">Part 2</a></div>
+  <h1>Motion · from the shelf to the page</h1>
+  <p>This is a working animation of the signature moment from part 1. Press <b>Play</b>: the cover lifts out of the sun, grows into the page, the running head and page number arrive last, then one page turns with a narrow warm shadow on the turning edge. Slow it to 0.25× to see each step, or switch on <b>Reduce Motion</b> to see the cross-fade versions.</p>
+</header>
+
+<div class="controls">
+  <button id="play">▶ Play</button>
+  <button id="reset" class="sec">Reset</button>
+  <label>Speed <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select></label>
+  <label><input type="checkbox" id="reduce"> Reduce Motion</label>
+</div>
+
+<div class="stagewrap" id="wrap"><div class="stagebox" id="box">
+  <section class="screen win day" id="stage" data-chrome="none">
+    <div class="layer" id="lib" style="background:var(--sky)"></div>
+    <div class="layer rd reader tone-sepia" id="next"></div>
+    <div class="layer rd reader tone-sepia" id="cur"></div>
+    <div id="clone"><img src="covers/salt-road.svg" alt=""><div class="fill"></div></div>
+    <div id="edge"></div>
+  </section>
+</div></div>
+
+<ol class="steps" id="steps">
+  <li data-s="rest"><b>1 · Rest</b>The library. The sun's height shows how far into the book you are.</li>
+  <li data-s="lift"><b>2 · Lift · 140 ms</b>Click, Space or ⏎. The cover rises 4° with a warm shadow; the rest of the shelf dims.</li>
+  <li data-s="open"><b>3 · Open · spring</b>The cover grows into the page and turns into the sepia tone. One interruptible spring.</li>
+  <li data-s="settle"><b>4 · Settle · 120 ms</b>The running head and page number fade in last, so the text is the first thing you see.</li>
+  <li data-s="turn"><b>5 · Turn · 420 ms</b>Space or →. Only a narrow terracotta-to-umber shadow travels with the edge.</li>
+</ol>
+
+<p class="spec">SwiftUI: <code>.navigationTransition(.zoom(sourceID: book.id, in: ns))</code> with <code>.spring(response: 0.42, dampingFraction: 0.86)</code>; page turns run on the renderer with the same curve. With <code>accessibilityReduceMotion</code> on, the open is a 180 ms opacity cross-fade and a page turn is a 120 ms cross-fade with no shadow. The easing here is that spring, sampled into CSS <code>linear()</code>.</p>
+
+<script src="blue-hour.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const lib = $("#lib"), cur = $("#cur"), next = $("#next"), clone = $("#clone"), edge = $("#edge"), stage = $("#stage");
+
+/* build layers from the shared screen builders */
+lib.innerHTML = library();
+cur.innerHTML = reader({ tone: "sepia" });
+next.innerHTML = reader({ tone: "sepia" });
+next.querySelector(".cols").innerHTML = TEXT_B.replace(/<span class="palette[\s\S]*?<\/span><\/span>/, "</span>") + `<p>Behind the house the quay ran out into the water on black stones, and the boats came in one after another, lowering their sails as they reached it, so that for a moment each of them looked like a hand closing.</p>`;
+next.querySelector(".rfoot span").textContent = "Page 215 of 346";
+next.querySelector(".rfoot .track b").style.width = "62.4%";
+next.querySelector(".rfoot .track i").style.left = "62.4%";
+for (const l of [cur, next]) l.querySelectorAll(".traffic").forEach((t) => t.setAttribute("data-system", ""));
+
+/* scale the 1440×900 stage to the page width */
+const box = $("#box"), wrap = $("#wrap");
+let scale = 1;
+const fit = () => { scale = Math.min(1, wrap.clientWidth / 1440); box.style.transform = `scale(${scale})`; wrap.style.height = 900 * scale + "px"; };
+addEventListener("resize", fit); fit();
+
+/* spring(response .42, damping .86) sampled into linear() */
+function springEasing(response = 0.42, zeta = 0.86) {
+  const w = (2 * Math.PI) / response, wd = w * Math.sqrt(1 - zeta * zeta);
+  const T = -Math.log(0.001) / (zeta * w);
+  const pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * T;
+    const x = 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + (zeta * w / wd) * Math.sin(wd * t));
+    pts.push(x.toFixed(4));
+  }
+  return { easing: `linear(${pts.join(", ")})`, ms: Math.round(T * 1000) };
+}
+const SPRING = springEasing();
+
+const steps = [...document.querySelectorAll("#steps li")];
+const mark = (st) => steps.forEach((li) => li.classList.toggle("on", li.dataset.s === st));
+let timers = [];
+const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+
+function reset() {
+  timers.forEach(clearTimeout); timers = [];
+  document.getAnimations().forEach((a) => { if (stage.contains(a.effect && a.effect.target)) a.cancel(); });
+  mark("rest");
+}
+
+/* The whole sequence is scheduled up front as Web Animations with delays: one timeline, nothing waits on JS timers. */
+function play() {
+  reset();
+  const k = 1 / parseFloat($("#speed").value);
+  const reduce = $("#reduce").checked;
+  const A = (el, kf, delay, duration, extra = {}) => el.animate(kf, { delay: delay * k, duration: Math.max(1, duration * k), fill: "both", ...extra });
+  const F = (el, kf, delay, duration, extra = {}) => el.animate(kf, { delay: delay * k, duration: Math.max(1, duration * k), fill: "forwards", ...extra });
+  const cover = lib.querySelector(".sky .now");
+  const late = [cur.querySelector(".rhead"), cur.querySelector(".rfoot"), cur.querySelector(".rtop")];
+  const t0 = 700;
+
+  if (reduce) {
+    const t1 = t0, t2 = t1 + 180, t3 = t2 + 1300;
+    A(cur, [{ opacity: 0 }, { opacity: 1 }], t1, 180, { easing: "linear" });
+    A(next, [{ opacity: 0 }, { opacity: 1 }], t3, 1);
+    F(cur, [{ opacity: 1 }, { opacity: 0 }], t3, 120, { easing: "linear" });
+    at(t1 * k, () => mark("open")); at(t2 * k, () => mark("settle")); at(t3 * k, () => mark("turn"));
+    return;
+  }
+
+  /* 2 · lift */
+  const LIFT = "translate(-8px,-16px) rotate(-4deg) scale(1.06)";
+  A(cover, [{ transform: "none", boxShadow: "0 0 0 rgba(0,0,0,0)" }, { transform: LIFT, boxShadow: "24px 34px 40px -18px rgba(20,24,52,.5)" }], t0, 140, { easing: "cubic-bezier(.2,.8,.2,1)" });
+  for (const d of [lib.querySelector(".sky .copy"), lib.querySelector(".landpart"), lib.querySelector(".rail")]) A(d, [{ opacity: 1 }, { opacity: .35 }], t0, 140);
+
+  /* 3 · open: a clone grows from the cover's rect to the window, on the spring */
+  const t1 = t0 + 160;
+  const sr = stage.getBoundingClientRect(), cr = cover.getBoundingClientRect();
+  const from = { left: (cr.left - sr.left) / scale, top: (cr.top - sr.top) / scale, width: cr.width / scale, height: cr.height / scale };
+  const px = (o) => ({ left: o.left + "px", top: o.top + "px", width: o.width + "px", height: o.height + "px" });
+  A(cover, [{ opacity: 1 }, { opacity: 0 }], t1, 1);
+  A(clone, [{ opacity: 0 }, { opacity: 1 }], t1, 1);
+  A(clone, [{ ...px(from), borderRadius: "3px", transform: LIFT }, { left: "0px", top: "0px", width: "1440px", height: "900px", borderRadius: "12px", transform: "none" }], t1, SPRING.ms, { easing: SPRING.easing, composite: "replace" });
+  A(clone.querySelector(".fill"), [{ opacity: 0 }, { opacity: 0, offset: .25 }, { opacity: 1, offset: .7 }, { opacity: 1 }], t1, SPRING.ms);
+  A(cur, [{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], t1, SPRING.ms);
+  const t2 = t1 + SPRING.ms;
+  F(clone, [{ opacity: 1 }, { opacity: 0 }], t2, 1);
+
+  /* 4 · settle: running head, page number and toolbar arrive last */
+  for (const h of late) A(h, [{ opacity: 0 }, { opacity: 1 }], t2, 120);
+
+  /* 5 · turn: the page is wiped away from the right with a warm edge travelling with it */
+  const t3 = t2 + 120 + 1100, T = 420, e = "cubic-bezier(.45,.05,.25,1)";
+  A(next, [{ opacity: 0 }, { opacity: 1 }], t3, 1);
+  A(cur.querySelector(".rbody"), [{ clipPath: "inset(0 0 0 0)" }, { clipPath: "inset(0 100% 0 0)" }], t3, T, { easing: e });
+  A(edge, [{ left: "1440px", opacity: 1 }, { left: "-90px", opacity: .7 }], t3, T, { easing: e });
+  F(edge, [{ opacity: .7 }, { opacity: 0 }], t3 + T, 100);
+
+  at(t0 * k, () => mark("lift")); at(t1 * k, () => mark("open")); at(t2 * k, () => mark("settle")); at(t3 * k, () => mark("turn"));
+}
+
+$("#play").addEventListener("click", play);
+$("#reset").addEventListener("click", reset);
+$("#reduce").checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+reset();
+</script>
+</body>
+</html>

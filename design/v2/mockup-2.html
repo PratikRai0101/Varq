@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Varq — Blue hour</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="stage" class="stage">
+    <div id="device-caption"></div>
+    <div id="device">
+      <div id="app" class="app-root day"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div id="dock" hidden>
+    <span class="dock-label">Preview</span>
+    <button data-preview="mac">Mac</button>
+    <button data-preview="ipad">iPad</button>
+    <button data-preview="ipad-p">Portrait</button>
+    <span class="sep"></span>
+    <button data-theme="day">Day</button>
+    <button data-theme="night">Night</button>
+  </div>
+
+  <noscript><p style="padding:24px;color:#fff">Varq needs JavaScript for the interactive preview.</p></noscript>
+  <script src="app.js"></script>
+</body>
+</html>

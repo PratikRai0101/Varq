@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#3C4A63"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#EDEBE2" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 360) scale(.7) translate(-200 -300)"><line x1="130" y1="150" x2="130" y2="460" stroke="#EDEBE2" stroke-width="12"/><line x1="270" y1="150" x2="270" y2="460" stroke="#EDEBE2" stroke-width="12"/><line x1="130" y1="165" x2="270" y2="165" stroke="#3C4A63" stroke-width="9" opacity=".7"/><line x1="130" y1="212" x2="270" y2="212" stroke="#3C4A63" stroke-width="9" opacity=".7"/><line x1="130" y1="259" x2="270" y2="259" stroke="#3C4A63" stroke-width="9" opacity=".7"/><line x1="130" y1="306" x2="270" y2="306" stroke="#3C4A63" stroke-width="9" opacity=".7"/><line x1="130" y1="353" x2="270" y2="353" stroke="#3C4A63" stroke-width="9" opacity=".7"/><line x1="130" y1="400" x2="270" y2="400" stroke="#3C4A63" stroke-width="9" opacity=".7"/><line x1="130" y1="447" x2="270" y2="447" stroke="#3C4A63" stroke-width="9" opacity=".7"/></g>
+  
+    <rect x="0" y="0" width="400" height="178" fill="#3C4A63" opacity=".9"/>
+    <text x="40" y="60" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#EDEBE2" letter-spacing="-0.6"><tspan x="40" dy="0">Field Notes from</tspan><tspan x="40" dy="40">a Cold Coast</tspan></text>
+    <text x="40" y="166" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#EDEBE2" opacity=".72" letter-spacing="0.4">Ewan MacLeod</text>
+</svg>

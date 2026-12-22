@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#E7DFCD"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#33291D" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 360) scale(.7) translate(-200 -300)">
+    <path d="M200 130 228 258 356 286 228 314 200 442 172 314 44 286 172 258Z" fill="#33291D"/>
+    <path d="M200 200 214 272 286 286 214 300 200 372 186 300 114 286 186 272Z" fill="#E7DFCD"/></g>
+  
+    <rect x="0" y="0" width="400" height="178" fill="#E7DFCD" opacity=".9"/>
+    <text x="40" y="60" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#33291D" letter-spacing="-0.6"><tspan x="40" dy="0">The Compass and</tspan><tspan x="40" dy="40">the Cartographer</tspan></text>
+    <text x="40" y="166" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#33291D" opacity=".72" letter-spacing="0.4">Tomás Ferreira</text>
+</svg>

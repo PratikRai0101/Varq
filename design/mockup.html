@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varq — The Lending Room</title>
+<link rel="stylesheet" href="file:///Users/pratikrai/.pi/agent/skills/app-designer/assets/device.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* =========================================================
+     THE LENDING ROOM — final tokens
+     Dark ("Lamp") is the direction's ground; Light ("Daylight")
+     is the second designed mode.
+     ========================================================= */
+  .room {
+    --ground:#14111F; --bar:#1A1530; --raised:#241E3C; --raised-2:#2C2548;
+    --ink:#F2EAD9; --ink-2:#BCB3CE; --ink-3:#9A92AD;
+    --rule:#332B4E; --accent:#E6AA5A; --accent-2:#E6AA5A; --accent-ink:#E6AA5A; --on-accent:#241F3D;
+    --wash:rgba(230,170,90,.14);
+    --sig-frame:#0E0B18; --shelf-bg:#17122A; --cap-bg:rgba(10,8,18,.86); --cap-ink:#F2EAD9;
+    --cover-radius:8px; --win-edge:rgba(255,255,255,.05);
+  }
+  .day {
+    --ground:#F3ECDD; --bar:#EDE4D0; --raised:#FBF6EA; --raised-2:#F6EFDF;
+    --ink:#241F3D; --ink-2:#544B63; --ink-3:#5F5769;
+    --rule:#DED2BC; --accent:#B5502A; --accent-2:#C9993F; --accent-ink:#9A3E1E; --on-accent:#FBF6EC;
+    --wash:rgba(181,80,42,.12);
+    --sig-frame:#F1EADB; --shelf-bg:#E4D8C2; --cap-bg:rgba(251,246,234,.92); --cap-ink:#241F3D;
+    --cover-radius:8px; --win-edge:rgba(0,0,0,.14);
+  }
+  /* A book's own cover colour washing its detail chrome (from direction C). */
+  .tinted {
+    --ground:#101F1B; --bar:#152724; --raised:#1B322B;
+    --ink:#EAF0E7; --ink-2:#A9C0B4; --ink-3:#95B0A3;
+    --rule:#28453C; --accent:#E6AA5A; --accent-ink:#E6AA5A; --on-accent:#12211D;
+  }
+  /* The light key of the cover-tinted detail chrome. */
+  .tinted-day {
+    --ground:#E7EEE9; --bar:#DCE7DF; --raised:#F4F8F4;
+    --ink:#16332A; --ink-2:#42604F; --ink-3:#3F5C4D;
+    --rule:#C7D9CE; --accent:#B5502A; --accent-ink:#9A3E1E; --on-accent:#FBF6EC;
+  }
+
+  .lamp { position:absolute; inset:-70px 0 auto -50px; height:560px; width:900px; pointer-events:none;
+    background:radial-gradient(58% 68% at 30% 26%, rgba(230,170,90,.20), rgba(230,170,90,.05) 46%, rgba(20,17,31,0) 72%); }
+  .day .lamp { background:radial-gradient(58% 68% at 30% 26%, rgba(181,80,42,.10), rgba(181,80,42,.03) 48%, rgba(243,236,221,0) 74%); }
+  .reader-lamp { position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(38% 46% at 50% 44%, rgba(230,170,90,.12), rgba(20,17,31,0) 72%); }
+  .day .reader-lamp { background:radial-gradient(38% 46% at 50% 44%, rgba(181,80,42,.08), rgba(243,236,221,0) 74%); }
+  .firstlamp { position:absolute; left:50%; transform:translateX(-50%); top:-120px; width:1100px; height:700px; pointer-events:none;
+    background:radial-gradient(50% 60% at 50% 40%, rgba(230,170,90,.16), rgba(20,17,31,0) 70%); }
+  .day .firstlamp { background:radial-gradient(50% 60% at 50% 40%, rgba(181,80,42,.10), rgba(243,236,221,0) 74%); }
+  .arch { position:absolute; left:24px; top:60px; width:238px; height:308px; pointer-events:none; }
+
+  /* ---------- library hero ---------- */
+  .desk { display:flex; gap:30px; align-items:flex-start; position:relative; }
+  .desk-cover { width:198px; flex:none; position:relative; }
+  .desk-cover .cover { box-shadow:0 28px 64px rgba(0,0,0,.55); }
+  .day .desk-cover .cover { box-shadow:0 22px 44px rgba(36,31,61,.24); }
+  .spine { position:absolute; left:0; top:0; bottom:0; width:9px; border-radius:8px 0 0 8px;
+    background:rgba(0,0,0,.34); box-shadow:inset -1px 0 0 rgba(255,255,255,.08); }
+  .ribbon { position:absolute; top:-7px; right:26px; width:14px; height:48px; background:var(--accent);
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
+  .passage { flex:1; min-width:0; background:#F0E6D2; color:#2E2717; border-radius:10px;
+    padding:24px 28px 26px; box-shadow:0 22px 50px rgba(0,0,0,.45); position:relative; }
+  .day .passage { box-shadow:0 18px 40px rgba(36,31,61,.18); }
+  .passage .ch { font-size:11px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:#705727; }
+  .passage h3 { font-family:var(--ny); font-size:28px; line-height:1.1; margin:9px 0 2px; letter-spacing:-.4px; }
+  .passage .who { font-size:13px; color:#6E5A3C; }
+  .passage p { font-family:var(--ny); font-size:16.5px; line-height:1.5; margin:15px 0 0; }
+  .passage mark { background:rgba(230,170,90,.42); color:inherit; padding:1px 2px; border-radius:2px; }
+  .day .passage mark { background:rgba(181,80,42,.20); }
+
+  .shelf-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:24px 20px; }
+  .shelf-card .cover { box-shadow:0 12px 26px rgba(0,0,0,.4); }
+  .day .shelf-card .cover { box-shadow:0 10px 20px rgba(36,31,61,.16); }
+  .shelf-card .t { font-family:var(--ny); font-size:15px; line-height:1.2; margin-top:11px; letter-spacing:-.15px; }
+  .shelf-card .a { font-size:12px; color:var(--ink-2); margin-top:3px; }
+  .shelf-card .p { margin-top:9px; display:flex; align-items:center; gap:8px; }
+  .shelf-card .pct { font-size:11px; color:var(--ink-3); }
+  .lockbadge { position:absolute; top:8px; right:8px; width:22px; height:22px; border-radius:50%;
+    background:rgba(20,17,31,.72); display:flex; align-items:center; justify-content:center; }
+
+  /* ---------- book detail (tinted) ---------- */
+  .detail-grid { display:grid; grid-template-columns:210px 1fr; gap:38px; }
+  .detail-cover { position:relative; }
+  .detail-cover .cover { box-shadow:0 30px 66px rgba(0,0,0,.6); }
+  .day .detail-cover .cover, .tinted-day .detail-cover .cover { box-shadow:0 24px 46px rgba(36,31,61,.22); }
+  .tabrow { display:flex; gap:26px; border-bottom:1px solid var(--rule); }
+  .tab { padding:0 0 12px; font-size:13px; color:var(--ink-2); font-weight:600; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab.on { color:var(--ink); border-bottom-color:var(--accent); }
+  .chap { display:flex; align-items:center; gap:14px; padding:11px 0; border-bottom:1px solid var(--rule); font-size:13px; }
+  .chap .n { width:26px; color:var(--ink-3); font-size:12px; font-variant-numeric:tabular-nums; }
+  .chap.on { color:var(--accent); }
+  .quote { background:var(--raised); border-radius:10px; padding:16px 18px; border-left:3px solid var(--accent); }
+  .quote p { font-family:var(--ny); font-size:15px; line-height:1.45; margin:0; }
+  .quote .ref { font-size:12px; color:var(--ink-3); margin-top:9px; }
+
+  /* ---------- reader ---------- */
+  .reader-page { background:#F0E6D2; color:#2E2717; border-radius:3px; box-shadow:0 26px 70px rgba(0,0,0,.6);
+    padding:56px 64px 40px; width:660px; position:relative; }
+  .day .reader-page { box-shadow:0 24px 54px rgba(36,31,61,.22); }
+  .reader-page .runhead { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#705727; display:flex; justify-content:space-between; }
+  .reader-page h2 { font-family:var(--ny); font-size:28px; letter-spacing:-.3px; margin:34px 0 4px; }
+  .reader-page p { font-family:var(--ny); font-size:16.5px; line-height:1.62; margin:16px 0 0; }
+  .reader-page .drop::first-letter { font-family:var(--ny); font-size:52px; line-height:.8; float:left; padding:6px 10px 0 0; font-weight:600; }
+  .reader-page mark { background:rgba(230,170,90,.5); padding:1px 3px; border-radius:2px; }
+  .reader-page .folio { position:absolute; bottom:20px; left:0; right:0; text-align:center; font-size:11px; color:#705727; font-variant-numeric:tabular-nums; }
+  .pagemark { position:absolute; top:0; left:50%; transform:translateX(-50%); width:44px; height:12px; background:var(--accent); border-radius:0 0 4px 4px; }
+
+  /* ---------- highlights ---------- */
+  .hl { display:flex; gap:14px; padding:18px 0; border-bottom:1px solid var(--rule); }
+  .hl .bar { width:3px; border-radius:2px; flex:none; }
+  .hl .body { flex:1; min-width:0; }
+  .hl .q { font-family:var(--ny); font-size:15px; line-height:1.45; }
+  .hl .meta { font-size:12px; color:var(--ink-3); margin-top:8px; display:flex; gap:12px; }
+  .hl .note { margin-top:11px; background:var(--raised); border-radius:8px; padding:10px 12px; font-size:13px; color:var(--ink-2); }
+  .dot { width:9px; height:9px; border-radius:50%; flex:none; }
+
+  /* ---------- first run ---------- */
+  .firstrun { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; text-align:center; position:relative; }
+  .firstrun h1 { font-family:var(--ny); font-size:34px; letter-spacing:-.6px; line-height:1.1; margin:26px 0 14px; }
+  .ghost-shelf { display:flex; gap:14px; margin-top:40px; opacity:.5; }
+  .ghost-shelf i { display:block; width:70px; height:105px; border-radius:6px; border:1px dashed var(--rule); }
+
+  /* ---------- storyboard ---------- */
+  .screen.story { width:1440px; height:900px; border-radius:12px; background:var(--ground); color:var(--ink); overflow:hidden; }
+  .sig-row { display:flex; gap:34px; padding:0 44px; }
+  .sig { flex:1; }
+  .sig-frame { position:relative; height:560px; border-radius:12px; background:var(--sig-frame); overflow:hidden;
+    border:1px solid var(--rule); }
+  .sig-frame .cap { position:absolute; bottom:14px; left:14px; right:14px; font-size:12px; line-height:1.35; color:var(--cap-ink); background:var(--cap-bg); padding:10px 12px; border-radius:8px; }
+  .sig-frame .step { position:absolute; top:16px; left:18px; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent-ink); font-weight:700; }
+  .sig .label { margin-top:16px; font-size:13px; color:var(--ink-2); }
+  .sig .t { font-family:var(--ny); font-size:15px; margin-top:3px; }
+
+  /* storyboard shelf scene */
+  .mini-shelf { position:absolute; left:0; right:0; bottom:0; height:340px; background:var(--shelf-bg);
+    border-top:1px solid var(--rule); }
+  .mini-shelf .srow { display:flex; gap:16px; align-items:flex-end; padding:26px 24px; }
+  .mini-shelf .sbook { width:78px; border-radius:5px; overflow:hidden; box-shadow:0 10px 22px rgba(0,0,0,.5); }
+  .mini-shelf .sbook img { display:block; width:100%; height:auto; }
+  .mini-shelf .gap { width:78px; border-radius:5px; border:1px dashed var(--rule); }
+  .lift { position:absolute; width:150px; border-radius:6px; overflow:hidden; box-shadow:0 30px 60px rgba(0,0,0,.65); }
+  .lift img { display:block; width:100%; }
+  .pulse { position:absolute; width:220px; height:220px; border-radius:50%;
+    background:radial-gradient(circle, rgba(230,170,90,.30), rgba(230,170,90,0) 66%); }
+
+  /* app icon */
+  .app-icon.win-icon { background:#241F3D; }
+  .icon-stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+
+<!-- =========================================================================
+     1. LIBRARY — LAMP (dark, the direction's core screen)
+     ========================================================================= -->
+<section class="screen win room" data-name="library-lamp" data-chrome="none" data-theme="dark">
+  <div class="win-bar" data-system>
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="win-title"><span class="wordmark">Varq</span><span class="crumb">Library</span></div>
+    <div class="win-tools">
+      <span class="tool" style="width:238px;justify-content:flex-start;background:var(--raised);border-color:var(--rule)">
+        <svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search library</span>
+      <span class="tool"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>Recently read</span>
+      <span class="tool strong"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add books</span>
+      <span class="tool"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg></span>
+    </div>
+  </div>
+
+  <div class="win-body">
+    <aside class="rail">
+      <div class="rail-label">Shelves</div>
+      <div class="rail-item on"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M9 5v14"/></svg>All books<span class="count num">14</span></div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M9 8h7"/></svg>Reading now<span class="count num">5</span></div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12.5 9.5 18 20 6"/></svg>Finished<span class="count num">2</span></div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg>Not started<span class="count num">4</span></div>
+      <div class="rail-label">Collections</div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14l-1 13H6z"/><path d="M4 6h16"/></svg>Monsoon reading<span class="count num">3</span></div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="7" height="14" rx="1"/><rect x="13" y="5" width="7" height="14" rx="1"/></svg>Comics<span class="count num">2</span></div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5"/></svg>Research<span class="count num">4</span></div>
+      <div class="rail-item"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>Private<span class="count num">2</span></div>
+      <div class="sep"></div>
+      <div class="rail-label" style="padding-bottom:10px">Reading this week</div>
+      <div style="padding:0 10px 6px">
+        <div style="font-family:var(--ny);font-size:28px;letter-spacing:-.4px">4h 12m</div>
+        <div class="meta">Across 5 books · 96 pages</div>
+      </div>
+      <div class="foilrule" style="margin:14px 10px 0"></div>
+    </aside>
+
+    <main class="main" style="position:relative">
+      <div class="lamp"></div>
+      <svg class="arch" viewBox="0 0 238 308" fill="none" aria-hidden="true">
+        <path d="M22 308V122a97 97 0 0 1 194 0v186" style="stroke:rgba(230,170,90,.28);stroke-width:2"/>
+        <path d="M56 308V132a63 63 0 0 1 126 0v176" style="stroke:rgba(230,170,90,.16);stroke-width:1.5"/>
+      </svg>
+      <div class="pad-wide" style="position:relative">
+        <div class="eyebrow" style="color:var(--accent-ink);margin-bottom:14px">On the desk</div>
+        <div class="desk">
+          <div class="desk-cover">
+            <div class="ribbon"></div>
+            <div class="cover" style="position:relative"><span class="spine"></span><img src="covers/salt-road.svg" alt="The Salt Road cover"></div>
+          </div>
+          <div class="passage">
+            <div class="ch">Chapter 11 · The harbour road</div>
+            <h3>The Salt Road</h3>
+            <div class="who">Nadia Farouk · translated by Leila Haddad</div>
+            <p>“The road out of the harbour was white with salt, and it <mark>held the light long after the sun had given up on it</mark> — so that a traveller walking it at dusk seemed to be carrying a lamp he had not lit.”</p>
+            <div style="display:flex;align-items:center;gap:16px;margin-top:20px">
+              <span class="btn primary">Resume page 214</span>
+              <span class="meta" style="color:#6E5A3C">62% · about 3h 40m left</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pad-wide" style="padding-top:4px;padding-bottom:0">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:18px">
+          <div class="eyebrow">The shelves</div><div class="meta">14 books · sorted by recently read</div>
+        </div>
+      </div>
+      <div class="pad-wide scrollpad" style="padding-top:0">
+        <div class="shelf-grid" data-scrolls>
+          <div class="shelf-card"><div class="cover" style="position:relative"><img src="covers/monsoon.svg" alt=""><span class="lockbadge"><svg class="sym" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="#E6AA5A" stroke-width="2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></span></div><div class="t">Notes on a Monsoon</div><div class="a">Ila Deshmukh · EPUB</div><div class="p"><div class="progress grow"><i style="width:24%"></i></div><span class="pct num">24%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/paper-lanterns.svg" alt=""></div><div class="t">Paper Lanterns</div><div class="a">Kenji Watanabe · CBZ</div><div class="p"><div class="progress grow"><i style="width:41%"></i></div><span class="pct num">41%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/long-afternoon.svg" alt=""></div><div class="t">The Long Afternoon</div><div class="a">Sofia Marchetti · EPUB</div><div class="p"><div class="progress grow"><i style="width:73%"></i></div><span class="pct num">73%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/cartographer.svg" alt=""></div><div class="t">The Compass and the Cartographer</div><div class="a">Tomás Ferreira · PDF</div><div class="p"><div class="progress grow"><i style="width:88%"></i></div><span class="pct num">88%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/ninth-gate.svg" alt=""></div><div class="t">The Ninth Gate of the Garden</div><div class="a">Reza Mirza · EPUB</div><div class="p"><div class="progress grow"><i style="width:33%"></i></div><span class="pct num">33%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/jali.svg" alt=""></div><div class="t">Jali</div><div class="a">Priya Raghunathan · EPUB</div><div class="p"><div class="progress grow"><i style="width:0%"></i></div><span class="pct num">New</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/weight-of-water.svg" alt=""></div><div class="t">The Weight of Water</div><div class="a">Amara Okonkwo · EPUB</div><div class="p"><div class="progress grow"><i style="width:100%"></i></div><span class="pct num">Read</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/nightjar.svg" alt=""></div><div class="t">Nightjar</div><div class="a">D. K. Bhatt · CBZ</div><div class="p"><div class="progress grow"><i style="width:55%"></i></div><span class="pct num">55%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/cold-coast.svg" alt=""></div><div class="t">Field Notes from a Cold Coast</div><div class="a">Ewan MacLeod · PDF</div><div class="p"><div class="progress grow"><i style="width:12%"></i></div><span class="pct num">12%</span></div></div>
+          <div class="shelf-card"><div class="cover"><img src="covers/small-machines.svg" alt=""></div><div class="t">A Grammar of Small Machines</div><div class="a">O. V. Lindqvist · EPUB</div><div class="p"><div class="progress grow"><i style="width:0%"></i></div><span class="pct num">New</span></div></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- =========================================================================
+     3. BOOK DETAIL — chrome tinted by the book's own cover (from direction C)
+     ========================================================================= -->
+<section class="screen win tinted" data-name="book-detail" data-chrome="none" data-theme="dark">
+  <div class="win-bar" data-system>
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="win-title">
+      <span class="tool" style="padding:0 4px"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg></span>
+      <span class="crumb">Library</span><span style="color:var(--ink-3)">/</span><span class="crumb">The Weight of Water</span>
+    </div>
+    <div class="win-tools">
+      <span class="tool"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>Private</span>
+      <span class="tool"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12v7h7M20 12v7h-7"/><path d="M4 19 10 13M20 19l-6-6"/></svg>Share</span>
+      <span class="tool raised"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
+    </div>
+  </div>
+  <div class="win-body plain" style="position:relative">
+    <div class="lamp" style="background:radial-gradient(50% 60% at 20% 18%, rgba(230,170,90,.16), rgba(16,31,27,0) 70%)"></div>
+    <div style="position:relative;padding:40px 60px 0">
+      <div class="detail-grid">
+        <div>
+          <div class="detail-cover"><div class="cover"><span class="spine"></span><img src="covers/weight-of-water.svg" alt=""></div></div>
+          <div style="margin-top:20px;display:flex;align-items:center;gap:8px">
+            <span class="dot" style="background:var(--accent)"></span><span class="meta">Finished 12 September</span>
+          </div>
+        </div>
+        <div>
+          <div class="eyebrow" style="color:var(--accent-ink)">Finished · EPUB</div>
+          <h1 style="font-family:var(--ny);font-size:46px;line-height:1.05;letter-spacing:-.8px;margin:10px 0 8px">The Weight of Water</h1>
+          <div style="font-size:15px;color:var(--ink-2)">Amara Okonkwo · 312 pages · published 2019</div>
+          <p style="font-family:var(--ny);font-size:16.5px;line-height:1.55;color:var(--ink);margin:20px 0 0;max-width:640px">
+            A fortnight on an island where the tide decides what is remembered and what is carried out to sea. Three siblings return to settle a house and find the ledger their mother kept of every storm.</p>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:26px">
+            <span class="btn primary">Read again</span>
+            <span class="btn">Add a note</span>
+            <span class="btn ghost">Open contents</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:44px" class="tabrow">
+        <div class="tab">Chapters</div>
+        <div class="tab on">Highlights · 9</div>
+        <div class="tab">Notes · 3</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:26px" data-scrolls>
+        <div class="quote">
+          <p>“The island kept two records of everything — the one in the ledger, and the one the water took.”</p>
+          <div class="ref">Chapter 3 · page 61 · highlighted 4 September</div>
+        </div>
+        <div class="quote" style="border-left-color:#8FBFA6">
+          <p>“She wrote the tide times in the same hand she used for birthdays, as if both were a kind of weather you could plan around.”</p>
+          <div class="ref">Chapter 7 · page 148 · highlighted 8 September</div>
+        </div>
+        <div class="quote" style="border-left-color:#D98E6A">
+          <p>“A house by the sea is a promise you make to the water, and the water is patient about collecting.”</p>
+          <div class="ref">Chapter 11 · page 233 · highlighted 11 September</div>
+        </div>
+        <div class="quote" style="border-left-color:#E6AA5A">
+          <p>“He had learned the names of all the winds the way other men learned the names of horses.”</p>
+          <div class="ref">Chapter 12 · page 256 · highlighted 11 September</div>
+        </div>
+      </div>
+
+        <div style="display:flex;align-items:flex-end;gap:44px;margin-top:34px;padding-top:22px;border-top:1px solid var(--rule)">
+          <div><div class="eyebrow" style="color:var(--accent-ink)">Started</div><div style="font-family:var(--ny);font-size:15px;margin-top:5px">2 September</div></div>
+          <div><div class="eyebrow">Finished</div><div style="font-family:var(--ny);font-size:15px;margin-top:5px">12 September</div></div>
+          <div><div class="eyebrow">Sessions</div><div class="num" style="font-family:var(--ny);font-size:15px;margin-top:5px">6</div></div>
+          <div><div class="eyebrow">Time in book</div><div class="num" style="font-family:var(--ny);font-size:15px;margin-top:5px">4h 51m</div></div>
+          <div class="sep"></div>
+          <span class="btn">Export highlights to Obsidian</span>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================================
+     4. READER — sepia page on lamp-dark chrome
+     ========================================================================= -->
+<section class="screen win room" data-name="reader" data-chrome="none" data-theme="dark">
+  <div class="win-bar" data-system>
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="win-title">
+      <span class="tool" style="padding:0 4px"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg></span>
+      <span class="wordmark">The Salt Road</span><span class="crumb">Chapter 11</span>
+    </div>
+    <div class="win-tools">
+      <span class="tool"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Contents</span>
+      <span class="tool"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Highlights</span>
+      <span class="tool raised"><span style="font-family:var(--ny);font-size:15px;font-weight:600">Aa</span></span>
+    </div>
+  </div>
+  <div class="win-body plain" style="position:relative;display:flex;align-items:center;justify-content:center">
+    <div class="reader-lamp"></div>
+    <div class="reader-page">
+      <div class="pagemark"></div>
+      <div class="runhead"><span>The Salt Road</span><span>Nadia Farouk</span></div>
+      <h2>11 · The harbour road</h2>
+      <p class="drop">The road out of the harbour was white with salt, and it <mark>held the light long after the sun had given up on it</mark> — so that a traveller walking it at dusk seemed to be carrying a lamp he had not lit.</p>
+      <p>Yusuf walked it with his collar up, counting the lamp-posts as if they were the chapters of a book he had already read twice. The first was leaning; the second had a gull’s nest in its crown; the third was the one where, years ago, his brother had stopped and refused to go on.</p>
+      <p>He had learned the names of all the winds the way other men learned the names of horses, and he trusted them no further than he trusted the sea.</p>
+      <div class="folio num">214</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================================
+     5. HIGHLIGHTS & NOTES
+     ========================================================================= -->
+<section class="screen win room" data-name="highlights" data-chrome="none" data-theme="dark">
+  <div class="win-bar" data-system>
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="win-title">
+      <span class="tool" style="padding:0 4px"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg></span>
+      <span class="wordmark">The Salt Road</span><span class="crumb">Highlights &amp; notes</span>
+    </div>
+    <div class="win-tools">
+      <span class="tool" style="width:180px;justify-content:flex-start;background:var(--raised);border-color:var(--rule)">
+        <svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search notes</span>
+      <span class="tool strong"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v10M8 10l4 4 4-4M5 19h14"/></svg>Export to Obsidian</span>
+    </div>
+  </div>
+  <div class="win-body">
+    <aside class="rail" style="background:var(--bar)">
+      <div class="rail-label">Chapters</div>
+      <div class="rail-item"><span style="font-family:var(--ny)">1 · The inland sea</span><span class="count num">2</span></div>
+      <div class="rail-item"><span style="font-family:var(--ny)">3 · Ledger of storms</span><span class="count num">1</span></div>
+      <div class="rail-item on"><span style="font-family:var(--ny)">7 · The long afternoon</span><span class="count num">4</span></div>
+      <div class="rail-item"><span style="font-family:var(--ny)">11 · The harbour road</span><span class="count num">3</span></div>
+      <div class="rail-item"><span style="font-family:var(--ny)">12 · Names of the winds</span><span class="count num">1</span></div>
+      <div class="sep"></div>
+      <div class="rail-label">Filter by colour</div>
+      <div style="display:flex;gap:8px;padding:0 10px 8px">
+        <span class="dot" style="background:#E6AA5A"></span><span class="dot" style="background:#8FBFA6"></span>
+        <span class="dot" style="background:#D98E6A"></span><span class="dot" style="background:#C7B8E8"></span>
+      </div>
+    </aside>
+    <main class="main" style="position:relative">
+      <div class="pad-wide" style="padding-bottom:0">
+        <div style="display:flex;align-items:flex-end;justify-content:space-between">
+          <h1 style="font-family:var(--ny);font-size:28px;letter-spacing:-.5px;margin:0">Highlights &amp; notes</h1>
+          <div class="meta">18 highlights · 4 notes across 5 chapters</div>
+        </div>
+        <div style="margin-top:22px" class="rule"></div>
+      </div>
+      <div class="pad-wide scrollpad" style="padding-top:0">
+        <div class="eyebrow" style="margin:22px 0 6px;color:var(--accent-ink)">Chapter 7 · The long afternoon</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 40px" data-scrolls>
+          <div class="hl"><span class="bar" style="background:#E6AA5A"></span><div class="body">
+            <div class="q">“She wrote the tide times in the same hand she used for birthdays, as if both were a kind of weather you could plan around.”</div>
+            <div class="meta"><span>page 148</span><span>4 September</span><span>· note</span></div>
+            <div class="note">The ledger is how she keeps the family in one place. Compare with the brother’s refusal on the road.</div>
+          </div></div>
+          <div class="hl"><span class="bar" style="background:#8FBFA6"></span><div class="body">
+            <div class="q">“A house by the sea is a promise you make to the water, and the water is patient about collecting.”</div>
+            <div class="meta"><span>page 152</span><span>5 September</span></div>
+          </div></div>
+          <div class="hl"><span class="bar" style="background:#D98E6A"></span><div class="body">
+            <div class="q">“He counted the lamp-posts the way other men counted blessings — carefully, and only when nobody was watching.”</div>
+            <div class="meta"><span>page 160</span><span>5 September</span></div>
+          </div></div>
+          <div class="hl"><span class="bar" style="background:#C7B8E8"></span><div class="body">
+            <div class="q">“The afternoon did not end so much as lose its argument with the evening.”</div>
+            <div class="meta"><span>page 171</span><span>6 September</span><span>· note</span></div>
+            <div class="note">Best line in the book. Title comes from here.</div>
+          </div></div>
+        </div>
+
+        <div class="eyebrow" style="margin:30px 0 6px;color:var(--accent-ink)">Chapter 11 · The harbour road</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 40px">
+          <div class="hl"><span class="bar" style="background:#E6AA5A"></span><div class="body">
+            <div class="q">“He had learned the names of all the winds the way other men learned the names of horses.”</div>
+            <div class="meta"><span>page 256</span><span>11 September</span></div>
+          </div></div>
+          <div class="hl"><span class="bar" style="background:#8FBFA6"></span><div class="body">
+            <div class="q">“A traveller walking it at dusk seemed to be carrying a lamp he had not lit.”</div>
+            <div class="meta"><span>page 214</span><span>11 September</span><span>· note</span></div>
+            <div class="note">The title image. Also the line the empty library leans on.</div>
+          </div></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- =========================================================================
+     6. FIRST RUN — empty library
+     ========================================================================= -->
+<section class="screen win room" data-name="first-run" data-chrome="none" data-theme="dark">
+  <div class="win-bar" data-system>
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="win-title"><span class="wordmark">Varq</span><span class="crumb">Library</span></div>
+    <div class="win-tools">
+      <span class="tool strong"><svg class="sym sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add books</span>
+    </div>
+  </div>
+  <div class="win-body plain" style="position:relative">
+    <div class="firstlamp"></div>
+    <div class="firstrun">
+      <svg width="150" height="150" viewBox="0 0 238 308" fill="none" aria-hidden="true">
+        <path d="M22 308V122a97 97 0 0 1 194 0v186" style="stroke:var(--accent);stroke-opacity:.34;stroke-width:2"/>
+        <path d="M56 308V132a63 63 0 0 1 126 0v176" style="stroke:var(--accent);stroke-opacity:.18;stroke-width:1.5"/>
+        <path d="M119 250 141 190 163 250Z" fill="var(--accent)" opacity=".9"/>
+        <circle cx="119" cy="160" r="9" fill="var(--on-accent)"/>
+      </svg>
+      <h1>Your library starts<br>with one book</h1>
+      <p style="font-size:15px;color:var(--ink-2);max-width:420px;line-height:1.5;margin:0">
+        Varq reads the EPUB, PDF and CBZ files you already own. Books are copied into Varq, so the originals are never touched.</p>
+      <div style="display:flex;gap:12px;margin-top:30px">
+        <span class="btn primary" style="height:40px;padding:0 22px;font-size:13px">Import books</span>
+        <span class="btn" style="height:40px;padding:0 22px;font-size:13px">Import a folder</span>
+      </div>
+      <div class="ghost-shelf"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="meta" style="margin-top:22px">Drag a file anywhere in this window, or press ⌘O.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================================
+     7. SIGNATURE — "The shelf pull"
+     ========================================================================= -->
+<section class="screen story room" data-name="signature" data-chrome="none" data-theme="dark">
+  <div class="pad-wide" style="padding-bottom:0">
+    <div class="eyebrow" style="color:var(--accent-ink)">Signature</div>
+    <h1 style="font-family:var(--ny);font-size:34px;letter-spacing:-.6px;margin:8px 0 6px">The shelf pull</h1>
+    <p style="font-size:13px;color:var(--ink-2);max-width:720px;margin:0">
+      Opening a book is the one moment the app is allowed to be physical. The cover lifts off the shelf toward you, tilts, and the reader slides out from under it. Trigger: click or Space on a focused cover. 420ms spring · .light impact haptic · reduced motion cross-fades the page in.</p>
+  </div>
+  <div class="sig-row" style="margin-top:34px">
+    <div class="sig">
+      <div class="sig-frame">
+        <div class="step">01 · At rest</div>
+        <div class="mini-shelf"><div class="srow">
+          <div class="sbook"><img src="covers/monsoon.svg" alt=""></div>
+          <div class="sbook" style="outline:1px solid rgba(230,170,90,.55);outline-offset:3px"><img src="covers/salt-road.svg" alt=""></div>
+          <div class="sbook"><img src="covers/jali.svg" alt=""></div>
+          <div class="sbook"><img src="covers/nightjar.svg" alt=""></div>
+        </div></div>
+        <div class="cap">Hovering lifts the cover 2px and warms its edge. Nothing else moves on the screen.</div>
+      </div>
+      <div class="label">Trigger</div><div class="t">Click a cover</div>
+    </div>
+
+    <div class="sig">
+      <div class="sig-frame">
+        <div class="step">02 · Pull · 90ms</div>
+        <div class="mini-shelf"><div class="srow">
+          <div class="sbook" style="opacity:.45"><img src="covers/monsoon.svg" alt=""></div>
+          <div class="gap"></div>
+          <div class="sbook" style="opacity:.45"><img src="covers/jali.svg" alt=""></div>
+          <div class="sbook" style="opacity:.45"><img src="covers/nightjar.svg" alt=""></div>
+        </div></div>
+        <div class="lift" style="left:96px;bottom:150px;transform:rotate(-5deg) scale(1.15)"><img src="covers/salt-road.svg" alt=""></div>
+        <div class="cap">The cover leaves its gap in the shelf and scales toward the viewer.</div>
+      </div>
+      <div class="label">Lift</div><div class="t">Cover leaves the shelf</div>
+    </div>
+
+    <div class="sig">
+      <div class="sig-frame">
+        <div class="step">03 · Turn · 210ms</div>
+        <div class="mini-shelf" style="opacity:.5"><div class="srow">
+          <div class="gap"></div><div class="gap"></div><div class="gap"></div><div class="gap"></div>
+        </div></div>
+        <div class="pulse" style="left:92px;top:92px"></div>
+        <div class="lift" style="left:116px;top:118px;width:168px;transform:rotate(7deg)"><img src="covers/salt-road.svg" alt=""></div>
+        <div class="cap">It turns like a held book, its warm shadow falling across the shelf it left.</div>
+      </div>
+      <div class="label">Turn</div><div class="t">The cover becomes the page</div>
+    </div>
+
+    <div class="sig">
+      <div class="sig-frame">
+        <div class="step">04 · Open · 420ms</div>
+        <div class="lift" style="left:16px;top:158px;width:148px;transform:none;border-radius:3px"><img src="covers/salt-road.svg" alt=""></div>
+        <div style="position:absolute;left:146px;top:158px;width:150px;height:250px;background:#F0E6D2;border-radius:0 4px 4px 0;box-shadow:0 24px 50px rgba(0,0,0,.6);padding:18px 14px">
+          <div style="font-family:var(--ny);font-size:15px;color:#2E2717;line-height:1.2">11 · The harbour road</div>
+          <div style="margin-top:12px;height:5px;background:rgba(46,39,23,.25);border-radius:2px"></div>
+          <div style="margin-top:8px;height:5px;background:rgba(46,39,23,.18);border-radius:2px;width:92%"></div>
+          <div style="margin-top:8px;height:5px;background:rgba(46,39,23,.18);border-radius:2px;width:80%"></div>
+          <div style="margin-top:8px;height:5px;background:rgba(46,39,23,.18);border-radius:2px;width:88%"></div>
+          <div style="margin-top:8px;height:5px;background:rgba(230,170,90,.6);border-radius:2px;width:64%"></div>
+        </div>
+        <div class="cap">The sepia page slides out from under the cover. The shelf is one click back.</div>
+      </div>
+      <div class="label">Settled</div><div class="t">Reader, page 214</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================================
+     8. APP ICON
+     ========================================================================= -->
+<section class="app-icon win-icon" data-name="icon">
+  <div class="icon-stage">
+    <svg width="344" height="344" viewBox="0 0 344 344" fill="none" aria-hidden="true">
+      <rect width="344" height="344" fill="#241F3D"/>
+      <rect x="1" y="1" width="342" height="342" fill="none" stroke="#E6AA5A" stroke-opacity=".16"/>
+      <circle cx="172" cy="172" r="120" fill="none" stroke="#E6AA5A" stroke-width="3" stroke-opacity=".24"/>
+      <path d="M172 44 188 156 300 172 188 188 172 300 156 188 44 172 156 156Z" fill="#E6AA5A"/>
+      <path d="M172 74 183 161 270 172 183 183 172 270 161 183 74 172 161 161Z" fill="#E6AA5A" transform="rotate(45 172 172)"/>
+      <circle cx="172" cy="172" r="36" fill="#241F3D"/>
+      <circle cx="172" cy="172" r="36" fill="none" stroke="#E6AA5A" stroke-width="7"/>
+      <circle cx="172" cy="172" r="14" fill="#B5502A"/>
+    </svg>
+  </div>
+</section>
+
+<script>
+/* Light-mode variants stay in sync with the dark ones: clone each dark
+   screen, swap its ground class, and rename it. Keeps one source of truth. */
+(() => {
+  const maps = [
+    { sel: ".screen.win.room, .screen.story.room", from: "room", to: "day" },
+    { sel: ".screen.win.tinted", from: "tinted", to: "tinted-day" },
+  ];
+  for (const { sel, from, to } of maps) {
+    for (const src of document.querySelectorAll(sel)) {
+      const c = src.cloneNode(true);
+      c.classList.remove(from);
+      c.classList.add(to);
+      c.setAttribute("data-name", (src.dataset.name || "screen") + "-daylight");
+      c.removeAttribute("data-theme");
+      src.after(c);
+    }
+  }
+})();
+</script>
+
+</body>
+</html>

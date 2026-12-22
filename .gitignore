@@ -3,3 +3,7 @@ DerivedData/
 *.xcuserstate
 *.xcuserdatad/
 xcuserdata/
+
+# Local symlink to macOS system fonts for design mockups (never commit Apple fonts)
+design/v2/.fonts
+.DS_Store

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varq v2 — Blue hour, hi-fi screens with audit fixes</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="blue-hour.css">
+</head>
+<body>
+
+
+<header class="sheet-head">
+  <h1>Varq v2 · Blue hour</h1>
+  <p>The redesign, with every fix from <code>AUDIT.md</code> drawn in place. Light mode is <b>Day</b> (a pale sky over a parchment shelf). Dark mode is <b>Blue hour</b>. Both follow the system setting. Red pins mark audit fixes; the list under each screen says what each pin is. The sun has one job: the book you're reading and the main action.</p>
+</header>
+<nav class="toc-nav">
+  <a href="#cmp">Before → after</a><a href="#lib-day">Library · Day</a><a href="#lib-night">Library · Blue hour</a><a href="#first">First run</a>
+  <a href="#rd-aa">Reader · Aa</a><a href="#rd-hl">Reader · Highlights</a><a href="#rd-as">Reader · Assistant</a><a href="#note">Note</a><a href="#settings">Settings &amp; menus</a>
+  <a href="#ipad">iPad</a><a href="#sig">Signature</a><a href="#icon">Icon</a><a href="part2-board.html" style="margin-left:auto;font-weight:600">Part 2: the rest of the app →</a><a href="motion.html" style="font-weight:600">Motion →</a>
+</nav>
+
+<!-- ================= BEFORE / AFTER ================= -->
+<section class="dir" id="cmp">
+  <div class="dir-head"><div class="letter">↔</div><h2>Before → after</h2><p>The left column is the current build, from the earlier reconstruction. Note the indigo slab around the light-mode page, saffron text, and the identical grid. The right column is the same content in v2.</p></div>
+  <div class="compare">
+    <figure><figcaption>before · library</figcaption><img src="../shots/before/01-before-library.png" alt="Current library"></figure>
+    <figure><figcaption>after · library · Day</figcaption><div class="mframe2" data-mini="lib-day"></div></figure>
+    <figure><figcaption>before · reader (light mode)</figcaption><img src="../shots/before/02-before-reader.png" alt="Current reader"></figure>
+    <figure><figcaption>after · reader · sepia page, full bleed</figcaption><div class="mframe2" data-mini="reader-plain"></div></figure>
+  </div>
+</section>
+
+<!-- ================= SCREENS (filled by script) ================= -->
+<div id="screens"></div>
+
+<script src="blue-hour.js"></script>
+<script>
+
+frame({
+  id: "lib-day", title: "Library · Day (light mode)", sub: "Mac · 1440 × 900",
+  cls: "win day", html: library({ hover: 1 }),
+  pins: [[16, 12, 1], [44, 38.5, 2], [72, 4, 3], [41, 4, 4], [93, 84.5, 5], [51.6, 91.5, 6], [42.2, 64, 7], [71, 79, 8], [59, 17, 9]],
+  fixes: [
+    ["p1", "P1-1", "A bespoke rail. <b>Shelves</b> (built-in, read-only) are split from <b>Collections</b> (yours, editable), with counts. It's still a real selection list underneath, so arrow keys and VoiceOver work."],
+    ["p1", "P1-2", "A <b>continue reading</b> hero. The book you're in owns the first screen; one click or ⏎ resumes it."],
+    ["p1", "P1-3", "The toolbar shrinks to Sort plus one <b>Add ▾</b> menu (Books… ⌘O / Folder… ⇧⌘O). Obsidian export and Settings move to the menu bar."],
+    ["new", "P1-6", "<b>Search</b> over titles and authors. This needs your scope OK, since it isn't in PRD §7.1."],
+    ["p0", "P0-5", "Saffron is a <b>fill only</b> (sun, progress bars). Percentages are ink: 9.8:1 instead of 1.79:1."],
+    ["p0", "P0-6", "Authors in tinted ink, 5.3:1 (was terracotta at 4.43:1)."],
+    ["p1", "P1-7/8", "<b>Hover and focus state</b> on a card: lift plus ink focus ring. Title, author and cover share one left edge."],
+    ["p2", "P2", "A <b>typeset cover</b> for files with no cover art, so PDFs look intentional."],
+    ["p2", "P2", "Book titles in <b>New York</b>; a 92 pt display moment against 12–15 pt metadata. One accent, one role."],
+  ],
+});
+
+frame({
+  id: "lib-night", title: "Library · Blue hour (dark mode), with a book's context menu", sub: "Mac · 1440 × 900",
+  cls: "win night", html: library({
+    extra: `<div class="menu" data-system style="left:440px; top:596px">
+      <div class="mi">Open</div><div class="mi">Open in new window</div><div class="sep"></div>
+      <div class="mi hi">Add to collection <span class="chev">${ico("right","sm")}</span></div>
+      <div class="mi">${ico("lock","sm")}Make private…</div>
+      <div class="mi">Refresh title and cover</div><div class="mi">Edit title and author…</div>
+      <div class="sep"></div><div class="mi red">Delete book…</div></div>
+      <div class="menu" data-system style="left:678px; top:650px; min-width:200px">
+      <div class="mi">${ico("check","sm")}Monsoon reading</div><div class="mi">Comics</div><div class="mi">Research</div><div class="sep"></div><div class="mi">New collection…</div></div>` }),
+  pins: [[22, 31, 1], [36.5, 66, 2], [20, 59, 3]],
+  fixes: [
+    ["p0", "P0-7", "Built-in shelves (All, Reading, Not started, Finished) have <b>no rename or delete</b>, so the name-based filter bug can't happen. Only Collections are editable."],
+    ["p1", "P1-11", "<b>Sentence case</b> everywhere: “Add to collection”, “Make private…”, “Edit title and author…”. Menus follow macOS ordering, with Delete last and in red."],
+    ["p1", "P1-22", "“Open in new window” lets several books be open at once. Reading always takes the whole window."],
+  ],
+});
+
+frame({
+  id: "first", title: "First run · Day, while dragging 3 files in", sub: "Mac · 1440 × 900",
+  cls: "win day", html: `<div class="app">${rail({ empty: true })}
+  <main class="lib">
+    <div class="bar"><span class="crumb">All books<span>0</span></span><span class="tb solid" style="margin-left:auto">${ico("plus","sm")}Add${ico("chev","sm")}</span></div>
+    <section class="sky dawn" style="height:410px">
+      <div class="sun"></div>
+      <div class="copy">
+        <div class="when">An empty library</div>
+        <h1 style="font-size:76px">Start with one book.</h1>
+        <p class="line" style="font-size:16px">Add EPUB, PDF or CBZ files. Varq copies them into its own library, so the originals stay exactly where they are.</p>
+        <div class="acts"><span class="cta">${ico("plus","sm")}Add books… <kbd>⌘O</kbd></span><span class="ghost">Add a folder… <span style="color:var(--ink-3)">⇧⌘O</span></span></div>
+      </div>
+    </section>
+    <div class="horizon"></div>
+    <div class="landpart">
+      <div class="drop on">
+        <div class="big">Drop to add 3 books</div>
+        <div>Salt and Stone.epub · Field Atlas.pdf · Nightjar 01.cbz</div>
+        <div class="ghosts"><div class="f" style="--r:-8deg">EPUB</div><div class="f" style="--r:3deg">PDF</div><div class="f" style="--r:10deg">CBZ</div><span class="count">3</span></div>
+      </div>
+    </div>
+  </main></div>`,
+  pins: [[40, 30, 1], [40, 46.5, 2], [60, 72, 3]],
+  fixes: [
+    ["p0", "P0-3", "The empty state uses the <b>app's own theme</b>: Day here, Blue hour in dark mode. No hard-coded indigo slab in light mode."],
+    ["p1", "P1-4", "Says what will happen (“the originals stay where they are”) and offers <b>both</b> imports with their shortcuts."],
+    ["p1", "P1-5", "<b>Drop feedback</b>: a solid outline, a warm fill and “Drop to add 3 books” with the file names while dragging."],
+  ],
+});
+
+frame({
+  id: "rd-aa", title: "Reader · Day, sepia page, Aa popover open", sub: "Mac · 1440 × 900",
+  cls: "win reader day tone-sepia", html: reader({ tone: "sepia", on: "aa", extra: AA_POP }),
+  pins: [[3, 16, 1], [91.6, 3, 2], [84.5, 30, 3], [30, 96, 4], [11, 3, 5], [27.6, 57, 6]],
+  fixes: [
+    ["p0", "P0-1", "The page tone runs <b>edge to edge</b>. No indigo frame and no 16 pt inset in light mode."],
+    ["p1", "P1-12", "<b>Four tools</b> instead of 15: Contents (⌘T), Aa, Annotate, Assistant. The toolbar fades away while you read."],
+    ["p0", "P0-8", "Typography in a <b>popover</b> with real sliders (size, margins) that apply live. No dead steppers in a menu."],
+    ["p1", "P1-13", "<b>Where you are</b>: running head (book · chapter), page, percentage, time left, and a thin progress line with the sun marker."],
+    ["p0", "P0-9", "One <b>‹ Library</b> control. The duplicate Home and Close buttons are gone."],
+    ["p2", "P2", "Saved highlight with a <b>note marker</b> ①. Click it to open the note."],
+  ],
+});
+
+frame({
+  id: "rd-hl", title: "Reader · Blue hour, night page, highlights sidebar", sub: "Mac · 1440 × 900",
+  cls: "win reader night tone-night", html: reader({ tone: "night", on: "contents", left: HL_SIDE }),
+  pins: [[23.6, 8.3, 1], [20, 12.5, 2], [12.5, 30.5, 3], [16.5, 96.5, 4], [62, 30, 5]],
+  fixes: [
+    ["p1", "P1-15", "Highlights and “Review annotations” merge into <b>one sidebar</b> with Contents, Highlights and Notes. Review is a mode at the bottom, not a second modal."],
+    ["p1", "P1-16", "Colour plus a <b>label and count</b> (not just an 8 pt dot), and a filter."],
+    ["p1", "P1-15", "Grouped <b>by chapter</b>, with page and date. Quotes are clamped to 3 lines and notes appear inline."],
+    ["p0", "P0-2", "Every annotation surface follows the theme. No parchment panel with white text in dark mode."],
+    ["p1", "P1-21", "Night page tone <b>follows the app theme</b> (Blue hour here; Black and Monochrome get their own)."],
+  ],
+});
+
+frame({
+  id: "rd-as", title: "Reader · Day, contents + assistant open, single column", sub: "Mac · 1440 × 900",
+  cls: "win reader day tone-paper", html: reader({ tone: "paper", on: "assist", left: TOC_SIDE, right: ASSIST_SIDE, one: true, fit: true,
+    banner: `<div class="banner">${ico("warn","sm")}<span><b>2 images in this chapter couldn't be shown.</b> The text is complete.</span><span class="pbtn">Try again</span><span class="x">${ico("x","sm")}</span></div>` }),
+  pins: [[14, 36.5, 1], [76.5, 9.5, 2], [72, 9, 3], [83.5, 61.6, 4]],
+  fixes: [
+    ["p1", "P1-20", "<b>Nested contents</b> with page numbers, with the current chapter and section marked."],
+    ["p1", "P1-18", "<b>Assistant</b>: no sparkles, and named actions in one panel (Explain, Simplify, Summarize, Questions, Explain this page, Recap). It replaces three toolbar items."],
+    ["p1", "P1-19", "The reader's <b>error banner</b> has an icon, plain language, Try again and Dismiss."],
+    ["p2", "P2", "A privacy line under every result: “Made with Apple Intelligence on this Mac.”"],
+  ],
+});
+
+frame({
+  id: "note", title: "Note editor · over the reader (Day, sepia)", sub: "Mac · 1440 × 900",
+  cls: "win reader day tone-sepia", html: reader({ tone: "sepia", on: "annotate", extra: `<div class="scrim" data-float></div>
+  <div class="sheet" data-float>
+    <h3>Note on page 214 <small>Chapter 11 · The harbour road</small></h3>
+    <div class="quote">the boats were coming in on the evening tide, their sails the colour of weak tea.</div>
+    <div class="swatches" data-system>
+      <span class="sw on"><i data-system class="dot y"></i>Yellow</span><span class="sw"><i data-system class="dot s"></i>Saffron</span><span class="sw"><i data-system class="dot g"></i>Green</span><span class="sw"><i data-system class="dot p"></i>Pink</span>
+    </div>
+    <div class="ta">Tea-coloured sails again, the same image as the prologue. Is the sea the thing being described all along?<span class="caret" data-system></span></div>
+    <div class="btns"><span class="pbtn danger">Delete note</span><span class="grow"></span><span class="pbtn">Cancel</span><span class="pbtn pri">Save <kbd style="font:400 12px var(--sf);opacity:.7">⏎</kbd></span></div>
+  </div>` }),
+  pins: [[56.5, 24.2, 1], [40.5, 45.6, 2], [69.6, 45.6, 3]],
+  fixes: [
+    ["p0", "P0-4", "Colour shown as a <b>swatch with an ink label</b>. No yellow text on parchment (was 1.2:1)."],
+    ["p1", "P1-23", "<b>Delete</b> sits alone on the left, Cancel and Save on the right. Save is the default (⏎) and is disabled while the note is empty."],
+    ["p2", "P2", "The sheet says where the note is (page, chapter) and quotes the selection in the book's typeface."],
+    ["new", "Proposal", "<b>4 highlight colours instead of 7.</b> Maroon, terracotta and red are hard to tell apart, and maroon hides the text under it. Existing highlights in those colours would map to the nearest of the four. Needs your OK."],
+  ],
+});
+
+frame({
+  id: "settings", dense: true, title: "Menu bar + Settings window (⌘,)", sub: "Mac desktop · 1440 × 900",
+  cls: "win desk", html: `<div class="menubar" data-system><b>Varq</b><span class="open">File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span><span class="right tnum"><span>Mon 21 Dec 21:47</span></span></div>
+  <div class="menu light" data-system style="left:60px; top:30px; min-width:290px">
+    <div class="mi">New collection… <kbd>⌥⌘N</kbd></div><div class="sep"></div>
+    <div class="mi hi">Add books… <kbd>⌘O</kbd></div><div class="mi">Add a folder… <kbd>⇧⌘O</kbd></div><div class="sep"></div>
+    <div class="mi">Open in new window <kbd>⌥⏎</kbd></div><div class="mi">Export highlights to Obsidian… <kbd>⇧⌘E</kbd></div><div class="sep"></div>
+    <div class="mi">Close window <kbd>⌘W</kbd></div>
+  </div>
+  <div class="swin day" data-system style="left:520px; top:120px">
+    <div class="stabs">
+      <div class="tl">${traffic}<b>Reading</b></div>
+      <div class="tabs">
+        <span class="tab">${ico("gear")}General</span><span class="tab on">${ico("book")}Reading</span><span class="tab">${ico("grid")}Library</span><span class="tab">${ico("slider")}Advanced</span>
+      </div>
+    </div>
+    <div class="sbody">
+      <div class="sgroup"><h5>Default page for new books</h5><div class="sbox">
+        <div class="srow"><span class="k">Page tone<small>Night follows your dark style.</small></span><span class="mini-tones"><i style="background:#F5EFE3"></i><i class="on" style="background:#F0E6D2"></i><i style="background:#1B2246"></i></span></div>
+        <div class="srow"><span class="k">Typeface</span><span class="popup">New York ${ico("chev","sm")}</span></div>
+        <div class="srow"><span class="k">Text size</span><span class="sslider">A<span class="tr"><b style="width:45%"></b><i style="left:45%"></i></span><span style="font-size:17px">A</span></span></div>
+        <div class="srow"><span class="k">Line spacing</span><span class="sseg"><span>Compact</span><span class="on">Comfortable</span><span>Airy</span></span></div>
+        <div class="srow"><span class="k">Margins</span><span class="sslider" style="font-family:var(--sf)">Narrow<span class="tr"><b style="width:55%"></b><i style="left:55%"></i></span>Wide</span></div>
+      </div></div>
+      <div class="sgroup"><h5>Comics</h5><div class="sbox">
+        <div class="srow"><span class="k">Reading direction</span><span class="sseg"><span class="on">Left to right</span><span>Right to left</span></span></div>
+        <div class="srow"><span class="k">Pages</span><span class="sseg"><span>Single</span><span class="on">Two-page spread</span></span></div>
+        <div class="srow"><span class="k">Fit</span><span class="popup">Fit height ${ico("chev","sm")}</span></div>
+      </div></div>
+    </div>
+  </div>`,
+  pins: [[3.5, 2.7, 1], [64.5, 14.6, 2], [70, 32, 3]],
+  fixes: [
+    ["p1", "P1-9", "Real <b>menu-bar commands</b> with shortcuts (File, View, Go). Export lives here instead of the library toolbar."],
+    ["p1", "P1-9", "Settings is a proper <b>Settings window</b> (⌘,) with native centred icon tabs, not a sheet over the library."],
+    ["p1", "P1-10", "Native grouped rows with sliders and segmented controls. Cards inside cards are gone (P2)."],
+  ],
+});
+
+/* ---- iPad ---- */
+frame({
+  id: "ipad", title: "iPad · library, landscape, Day", sub: "iPad Pro 11″ · 1210 × 834",
+  cls: "pad day", html: library({ pad: false }), status: false,
+  pins: [[12, 13, 1]],
+  fixes: [["new", "iPad", "The same rail and hero at touch size: 44 pt rows and five shelf columns. Rows are full-height tap targets."]],
+});
+frame({
+  id: "ipad-p", title: "iPad · library, portrait, Blue hour (rail collapsed)", sub: "iPad Pro 11″ · 834 × 1210",
+  cls: "pad portrait night", html: library({ pad: true }), status: true,
+  pins: [[5, 6.5, 1]],
+  fixes: [["new", "iPad", "In portrait the rail tucks behind the sidebar button, and the hero stacks with the sun below the title."]],
+});
+frame({
+  id: "ipad-r", title: "iPad · reader, portrait, Pencil highlight", sub: "iPad Pro 11″ · 834 × 1210",
+  cls: "pad portrait reader day tone-sepia", html: reader({ tone: "sepia", one: true, pad: true, extra: `` }),
+  status: true,
+  pins: [[50, 60, 1], [95.5, 9.5, 2]],
+  fixes: [
+    ["new", "iPad", "Select with a finger, or <b>draw along a line with Pencil</b> to highlight it. A floating palette offers colour, Note, Explain and Copy."],
+    ["new", "iPad", "Toolbar items are 44 pt; the page is a single column in portrait and a two-page spread in landscape."],
+  ],
+});
+
+/* ---- signature storyboard ---- */
+frame({
+  id: "sig", title: "Signature · the sun sets as you read, and the page turn", sub: "Storyboard · 1440 × 900",
+  cls: "win board", html: `<h2>From the shelf to the page<small>One spring, <code>.spring(response: 0.42, dampingFraction: 0.86)</code>, interruptible. The cover lifts out of the sun and zooms into the page (<code>.navigationTransition(.zoom)</code>). Page turns carry only a narrow warm shadow on the turning edge. With Reduce Motion it's a 180 ms cross-fade.</small></h2>
+    <div class="cell"><div class="mframe" data-mini="lib-day-crop"></div><div class="cap"><b>1 · Rest.</b> The sun's height tracks your progress: high for a new book, set below the horizon when you finish. At 62% it has started to dip.</div></div>
+    <div class="cell"><div class="mframe" data-mini="lib-lift"></div><div class="cap"><b>2 · Lift, 0–140 ms.</b> Click, Space or ⏎. The cover rises, tilts 4° and casts a warm shadow. Light haptic on iPad and trackpad.</div></div>
+    <div class="cell"><div class="mframe" data-mini="reader-crop"></div><div class="cap"><b>3 · Open, 140–420 ms.</b> The cover grows into the page and the sepia tone fills the window. The running head and page number fade in last.</div></div>
+    <div class="cell"><div class="mframe" data-mini="reader-turn"></div><div class="cap"><b>4 · Turn (fix P1-14).</b> Only a narrow terracotta-to-umber shadow travels with the turning edge. The old full-page orange wash is gone.</div></div>`,
+  pins: [[75, 84, 1]],
+  fixes: [["p1", "P1-14", "The page turn is a <b>warm edge shadow</b>, not a tinted wipe over the whole page. The zoom from cover to page answers the PRD's “Apple Books animation quality”."]],
+});
+
+renderFrames(document.getElementById("screens"));
+const iconSec = document.createElement("section");
+iconSec.className = "dir"; iconSec.id = "icon";
+iconSec.innerHTML = `<div class="frame-label">App icon · sun over an open book, Blue hour field</div>
+  <div style="display:flex;gap:40px;align-items:flex-end">
+    <section class="app-icon" data-name="icon"><div class="s"></div><div class="land"></div><div class="pg l"></div><div class="pg r"></div><div class="gut"></div></section>
+    <div style="display:flex;gap:26px;align-items:flex-end">${[128, 64, 32].map((s) => `<div style="width:${s}px;height:${s}px;border-radius:${s * .225}px;overflow:hidden;position:relative"><div style="transform:scale(${s / 512});transform-origin:0 0;position:absolute"><div class="icon-art" style="box-shadow:none"><div class="s"></div><div class="land"></div><div class="pg l"></div><div class="pg r"></div><div class="gut"></div></div></div></div>`).join("")}</div>
+  </div>
+  <ul class="fixes"><li><b class="n">·</b><span>Replaces the 16-point compass mark. The sun and horizon are Varq's signature; the open book in parchment says “reader” at 32 px. It needs your sign-off before the Icon Composer layered build.</span></li></ul>`;
+document.getElementById("screens").append(iconSec);
+
+/* minis: clones for before/after + storyboard */
+const minis = {
+  "lib-day": `<div class="mini day" style="background:var(--sky)">${library({ hover: -1 })}</div>`,
+  "reader-plain": `<div class="mini reader day tone-sepia" style="background:var(--page);color:var(--p-ink)">${reader({ tone: "sepia" })}</div>`,
+  "lib-day-crop": `<div class="mini day" style="background:var(--sky)">${library()}</div>`,
+  "lib-lift": `<div class="mini day lift" style="background:var(--sky)">${library()}</div>`,
+  "reader-crop": `<div class="mini reader day tone-sepia" style="background:var(--page);color:var(--p-ink)">${reader({ tone: "sepia" })}</div>`,
+  "reader-turn": `<div class="mini reader day tone-sepia turning" style="background:var(--page);color:var(--p-ink)">${reader({ tone: "sepia" })}<div class="edge"></div><div class="fold"></div></div>`,
+};
+fillMinis(minis);
+finishPage();
+</script>
+</body>
+</html>

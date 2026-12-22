@@ -1,0 +1,118 @@
+/*
+ * Varq v2 mockup kit — macOS window + iPad frames.
+ *
+ * Self-contained (works over file:// for shoot.mjs and over http in Gui).
+ * Fonts load from .fonts/, a gitignored symlink to /System/Library/Fonts,
+ * so no Apple font files are ever copied into the repo.
+ *
+ * .screen.win  — macOS window, 1440 x 900 (App Store Mac canvas at 2x)
+ * .screen.pad  — iPad Pro 11" landscape, 1210 x 834 points
+ * .screen.pad.portrait — 834 x 1210
+ *
+ * Every screen is data-chrome="none" and draws its own chrome. Chrome
+ * carries [data-system] so traffic-light colours are not counted as hues.
+ */
+
+@font-face { font-family: "SF Pro"; src: url(".fonts/SFNS.ttf"); font-weight: 1 1000; font-stretch: 30% 150%; }
+@font-face { font-family: "SF Pro"; src: url(".fonts/SFNSItalic.ttf"); font-style: italic; font-weight: 1 1000; font-stretch: 30% 150%; }
+@font-face { font-family: "New York"; src: url(".fonts/NewYork.ttf"); font-weight: 1 1000; }
+@font-face { font-family: "New York"; src: url(".fonts/NewYorkItalic.ttf"); font-style: italic; font-weight: 1 1000; }
+@font-face { font-family: "SF Pro Rounded"; src: url(".fonts/SFNSRounded.ttf"); font-weight: 1 1000; }
+@font-face { font-family: "SF Mono"; src: url(".fonts/SFNSMono.ttf"); font-weight: 1 1000; }
+
+:root {
+  --screen-w: 402px; /* keeps shoot.mjs out of its small-phone mode */
+  --sf: "SF Pro", -apple-system, system-ui, sans-serif;
+  --ny: "New York", ui-serif, Georgia, serif;
+  --sf-rounded: "SF Pro Rounded", ui-rounded, "SF Pro", system-ui, sans-serif;
+  --sf-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --gill: "Gill Sans", "Gill Sans MT", "SF Pro", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { background: #CFCBC4; }
+body {
+  font-family: var(--sf);
+  color: #1d1b18;
+  padding: 56px 48px 120px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------- gallery page (outside the screens) ---------------- */
+
+.sheet-head { max-width: 1440px; margin: 0 auto 40px; }
+.sheet-head h1 { font: 700 34px/1.1 var(--sf); letter-spacing: -0.6px; }
+.sheet-head p { font: 400 15px/1.5 var(--sf); color: #3d3a35; max-width: 760px; margin-top: 10px; }
+
+.dir { max-width: 1440px; margin: 0 auto 96px; }
+.dir-head { display: grid; grid-template-columns: 56px 1fr; gap: 4px 16px; margin-bottom: 22px; }
+.dir-head .letter { grid-row: span 2; font: 700 44px/1 var(--sf); letter-spacing: -1px; }
+.dir-head h2 { font: 650 22px/1.2 var(--sf); letter-spacing: -0.3px; }
+.dir-head p { font: 400 14px/1.5 var(--sf); color: #3d3a35; max-width: 900px; }
+.dir-head .tags { font: 500 12px/1.4 var(--sf-mono); color: #57524a; margin-top: 6px; }
+
+.frames { display: flex; flex-direction: column; gap: 40px; align-items: flex-start; }
+.frame-label { font: 500 12px/1 var(--sf-mono); color: #57524a; margin: 0 0 10px 2px; }
+
+/* ---------------- screens ---------------- */
+
+.screen {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  color: var(--ink);
+  container-type: size;
+  flex: none;
+}
+
+.screen.win {
+  width: 1440px; height: 900px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.22), 0 30px 60px -20px rgba(40,30,20,.45);
+}
+
+.screen.pad {
+  width: 1210px; height: 834px;
+  border-radius: 22px;
+  outline: 14px solid #1b1a19;
+  margin: 14px;
+  box-shadow: 0 40px 70px -24px rgba(40,30,20,.5);
+}
+.screen.pad.portrait { width: 834px; height: 1210px; }
+
+/* macOS traffic lights */
+.traffic { display: flex; gap: 8px; align-items: center; flex: none; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); }
+.traffic i:nth-child(1) { background: #ff5f57; }
+.traffic i:nth-child(2) { background: #febc2e; }
+.traffic i:nth-child(3) { background: #28c840; }
+
+/* iPad status bar */
+.statusbar {
+  height: 32px; flex: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 26px 0 30px;
+  font: 600 15px/1 var(--sf);
+  letter-spacing: -0.2px;
+  position: relative; z-index: 40;
+}
+.statusbar .sb-right { display: flex; gap: 7px; align-items: center; }
+.statusbar svg { display: block; }
+.home-bar {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  width: 320px; height: 5px; border-radius: 3px;
+  background: currentColor; opacity: .55; z-index: 50;
+}
+
+/* icons: SF-symbol-like strokes */
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ico.sm { width: 14px; height: 14px; stroke-width: 1.8; }
+.ico.lg { width: 22px; height: 22px; }
+
+/* covers */
+.cover { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
+
+.tnum { font-variant-numeric: tabular-nums; }

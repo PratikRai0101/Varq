@@ -1,0 +1,395 @@
+[
+  {
+    "name": "lib-day",
+    "fails": [],
+    "warns": [
+      "11 distinct text sizes. A type scale has 5 to 7 steps: 92, 30, 26, 24, 20, 17, 15, 14, 13, 12, 11"
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 13,
+        "SF Pro": 46
+      },
+      "sizes": [
+        92,
+        30,
+        26,
+        24,
+        20,
+        17,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        240,
+        48
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "lib-night",
+    "fails": [],
+    "warns": [
+      "11 distinct text sizes. A type scale has 5 to 7 steps: 92, 30, 26, 24, 20, 17, 15, 14, 13, 12, 11",
+      "Three saturated hue families (240°, 48°, 216°). Is each one earning its place?"
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 13,
+        "SF Pro": 46
+      },
+      "sizes": [
+        92,
+        30,
+        26,
+        24,
+        20,
+        17,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        240,
+        48,
+        216
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "first",
+    "fails": [],
+    "warns": [
+      "9 distinct text sizes. A type scale has 5 to 7 steps: 76, 30, 26, 16, 15, 14, 13, 12, 11",
+      "Three saturated hue families (240°, 48°, 0°). Is each one earning its place?"
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 3,
+        "SF Pro": 25
+      },
+      "sizes": [
+        76,
+        30,
+        26,
+        16,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        240,
+        48,
+        0
+      ],
+      "cards": 2
+    }
+  },
+  {
+    "name": "rd-aa",
+    "fails": [],
+    "warns": [
+      "10 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 28,
+        "New York": 17,
+        "Georgia": 1
+      },
+      "sizes": [
+        30,
+        20,
+        19,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        48,
+        240
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "rd-hl",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {
+        "SF Pro": 25,
+        "New York": 15
+      },
+      "sizes": [
+        30,
+        19,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600",
+        "700"
+      ],
+      "leftEdges": 5,
+      "accentHues": [
+        240,
+        48
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "rd-as",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {
+        "SF Pro": 53,
+        "New York": 7
+      },
+      "sizes": [
+        30,
+        19,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600",
+        "700"
+      ],
+      "leftEdges": 3,
+      "accentHues": [
+        0,
+        48
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "note",
+    "fails": [],
+    "warns": [
+      "Three saturated hue families (48°, 0°, 240°). Is each one earning its place?"
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 16,
+        "New York": 12
+      },
+      "sizes": [
+        30,
+        19,
+        16,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        48,
+        0,
+        240
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "settings",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {},
+      "sizes": [],
+      "weights": [],
+      "leftEdges": 0,
+      "accentHues": [],
+      "cards": 0
+    }
+  },
+  {
+    "name": "ipad",
+    "fails": [],
+    "warns": [
+      "12 distinct text sizes. A type scale has 5 to 7 steps: 68, 30, 26, 24, 20, 17, 16, 15, 14, 13, 12, 11"
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 11,
+        "SF Pro": 35
+      },
+      "sizes": [
+        68,
+        30,
+        26,
+        24,
+        20,
+        17,
+        16,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        240,
+        48
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "ipad-p",
+    "fails": [],
+    "warns": [
+      "9 distinct text sizes. A type scale has 5 to 7 steps: 64, 24, 20, 17, 15, 14, 13, 12, 11",
+      "Three saturated hue families (216°, 48°, 240°). Is each one earning its place?"
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 23,
+        "New York": 9
+      },
+      "sizes": [
+        64,
+        24,
+        20,
+        17,
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        216,
+        48,
+        240
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "ipad-r",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {
+        "SF Pro": 9,
+        "New York": 11
+      },
+      "sizes": [
+        30,
+        19,
+        16,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "500",
+        "700"
+      ],
+      "leftEdges": 3,
+      "accentHues": [
+        48
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "sig",
+    "fails": [],
+    "warns": [
+      "Only 3 text sizes across 12 text elements. Hierarchy is flat."
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 1,
+        "SF Pro": 9,
+        "monospace": 2
+      },
+      "sizes": [
+        34,
+        15,
+        14
+      ],
+      "weights": [
+        "400",
+        "600"
+      ],
+      "leftEdges": 3,
+      "accentHues": [],
+      "cards": 0
+    }
+  }
+]
