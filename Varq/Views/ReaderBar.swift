@@ -20,6 +20,8 @@ struct ReaderBar<Tools: View>: View {
         }
         .padding(VarqReaderLayout.barPadding)
         .frame(height: VarqReaderLayout.barHeight)
+        .padding(.top, VarqReaderLayout.barTopMargin)
+        .environment(\.varqBarButtonHeight, VarqReaderLayout.toolHeight)
         .contentShape(Rectangle())
     }
 }
@@ -106,7 +108,7 @@ struct ReaderAssistantButton: View {
         }
         .buttonStyle(VarqBarButtonStyle(isOn: screen.isAssistantShown))
         .accessibilityAddTraits(screen.isAssistantShown ? .isSelected : [])
-        .help("Explain, simplify and summarize on this Mac")
+        .help("Explain, simplify and summarize on this \(VarqDevice.name)")
     }
 }
 
@@ -140,7 +142,7 @@ struct ReaderAppearanceButton: View {
         .buttonStyle(VarqBarButtonStyle(isOn: screen.isAppearanceShown))
         .accessibilityLabel("Page and text")
         .help("Page and text")
-        .popover(isPresented: $screen.isAppearanceShown, arrowEdge: .bottom) {
+        .popover(isPresented: $screen.isAppearanceShown, arrowEdge: VarqControlSize.popoverEdge) {
             ReaderAppearancePopover(model: model).readerPalette(for: model)
         }
     }

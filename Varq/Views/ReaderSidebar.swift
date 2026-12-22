@@ -108,7 +108,7 @@ private struct ReaderContentsRow: View {
                     Text("\(page)").font(VarqTypography.caption).monospacedDigit().foregroundStyle(palette.inkSecondary)
                 }
             }
-            .padding(.vertical, VarqSpacing.compact)
+            .padding(.vertical, VarqReaderLayout.rowPadding)
             .padding(.trailing, VarqSpacing.regular)
             .padding(.leading, VarqSpacing.regular + CGFloat(entry.depth) * VarqReaderLayout.contentsIndent)
             .background(isCurrent ? palette.selection : isHovered ? palette.hover : .clear)

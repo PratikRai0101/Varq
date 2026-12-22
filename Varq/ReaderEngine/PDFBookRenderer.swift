@@ -79,10 +79,9 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     init() {
         let pdfView = ReaderPDFView()
         pdfView.displayMode = .singlePage
-        pdfView.pageBreakMargins = PlatformEdgeInsets(
-            top: VarqReaderLayout.pageMargin, left: VarqReaderLayout.pageMargin,
-            bottom: VarqReaderLayout.pageMargin, right: VarqReaderLayout.pageMargin
-        )
+        // The iPad's PDF view centers the page first and then adds these margins, which pushes it off center.
+        let margin = VarqReaderLayout.pageBreakMargin
+        pdfView.pageBreakMargins = PlatformEdgeInsets(top: margin, left: margin, bottom: margin, right: margin)
         pdfView.minScaleFactor = PageZoom.range.lowerBound
         pdfView.maxScaleFactor = PageZoom.range.upperBound
         pdfView.displayDirection = .horizontal

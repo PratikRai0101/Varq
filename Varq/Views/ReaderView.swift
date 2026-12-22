@@ -65,9 +65,13 @@ struct ReaderView: View {
             Button("Not now", role: .cancel, action: model.cancelPrivateBookIntelligenceConsent)
             Button("Continue") { Task { await model.grantPrivateBookIntelligenceConsent() } }
         } message: {
-            Text("Varq will read the selected text or this page on your Mac. Nothing leaves the device, and this applies to this book only.")
+            Text("Varq will read the selected text or this page on your \(VarqDevice.name). Nothing leaves the device, and this applies to this book only.")
         }
         .readerPalette(for: model)
+        #if os(iOS)
+        // The status bar keeps the system's colour, which can't be read on every page tone.
+        .statusBarHidden(!screen.isBarShown || isGroundDark != (colorScheme == .dark))
+        #endif
         .focusedSceneValue(\.openReader, OpenReader(model: model, screen: screen, close: close))
         .task {
             model.configurePersistence(using: modelContext)
@@ -89,6 +93,10 @@ struct ReaderView: View {
         }
         .onDisappear { Task { await model.close() } }
     }
+
+    #if os(iOS)
+    private var isGroundDark: Bool { model.supportsComicControls || model.readingAppearance.palette.isDark }
+    #endif
 
     private func followAppearance() {
         Task { await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme) }

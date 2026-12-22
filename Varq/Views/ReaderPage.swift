@@ -77,6 +77,12 @@ struct ReaderSelectionBar: View {
                     Circle()
                         .fill(color.varqColor)
                         .frame(width: VarqReaderLayout.paletteDot, height: VarqReaderLayout.paletteDot)
+                        .overlay {
+                            // The Pencil draws in this one.
+                            if VarqDevice.isTouch, color == model.lastHighlightColor {
+                                Circle().strokeBorder(Color.varqOnSelectionBar, lineWidth: VarqStroke.focus).padding(-VarqSpacing.tight)
+                            }
+                        }
                         .frame(width: VarqReaderLayout.paletteCell, height: VarqReaderLayout.paletteCell)
                         .contentShape(Rectangle())
                 }
@@ -88,14 +94,15 @@ struct ReaderSelectionBar: View {
                 .frame(width: VarqSpacing.hairline, height: VarqReaderLayout.paletteDividerHeight)
                 .padding(.horizontal, VarqSpacing.snug)
             action("Note", "note.text") { Task { await model.beginNote() } }
+            if VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
             action("Copy", "doc.on.doc", perform: model.copySelectedText)
-            action("Explain", "text.bubble", perform: explain)
+            if !VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
         }
-        .padding(.horizontal, VarqSpacing.tight)
+        .padding(.horizontal, VarqDevice.pick(mac: VarqSpacing.tight, pad: VarqSpacing.compact))
         .frame(height: VarqReaderLayout.paletteHeight)
         .foregroundStyle(Color.varqOnSelectionBar)
-        .background(Color.varqSelectionBar, in: RoundedRectangle(cornerRadius: VarqRadius.search))
-        .overlay { RoundedRectangle(cornerRadius: VarqRadius.search).strokeBorder(Color.varqOnSelectionBar.opacity(VarqOpacity.selectionBarEdge)) }
+        .background(Color.varqSelectionBar, in: RoundedRectangle(cornerRadius: VarqReaderLayout.paletteRadius))
+        .overlay { RoundedRectangle(cornerRadius: VarqReaderLayout.paletteRadius).strokeBorder(Color.varqOnSelectionBar.opacity(VarqOpacity.selectionBarEdge)) }
         .shadow(color: .varqCardShadow, radius: VarqSpacing.compact, y: VarqSpacing.tight)
         .fixedSize()
         .accessibilityElement(children: .contain)
@@ -144,10 +151,11 @@ struct ReaderSelectionBarPlacement<Bar: View>: View {
 
     var body: some View {
         let half = VarqReaderLayout.paletteHeight / 2
+        let margin = VarqReaderLayout.paletteMargin
         let above = selection.minY - VarqReaderLayout.paletteGap - half
         let below = selection.maxY + VarqReaderLayout.paletteGap + half
         let y = above >= half ? above : min(below, size.height - half)
-        let x = min(max(selection.midX, width / 2), max(size.width - width / 2, width / 2))
+        let x = min(max(selection.midX, width / 2 + margin), max(size.width - width / 2 - margin, width / 2 + margin))
         bar
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .position(x: x, y: y)

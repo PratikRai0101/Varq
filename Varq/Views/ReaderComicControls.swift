@@ -9,7 +9,7 @@ struct ReaderComicTools: View {
 
     var body: some View {
         ReaderToolButton(title: "All pages", symbol: "square.grid.2x2", isOn: screen.isPageGridShown) { screen.isPageGridShown.toggle() }
-            .popover(isPresented: $screen.isPageGridShown, arrowEdge: .bottom) {
+            .popover(isPresented: $screen.isPageGridShown, arrowEdge: VarqControlSize.popoverEdge) {
                 ComicPageGrid(model: model) { screen.isPageGridShown = false }.readerPalette(for: model)
             }
         Button { screen.isComicLayoutShown.toggle() } label: {
@@ -17,7 +17,7 @@ struct ReaderComicTools: View {
         }
         .buttonStyle(VarqBarButtonStyle(isOn: screen.isComicLayoutShown))
         .help("Pages and reading direction")
-        .popover(isPresented: $screen.isComicLayoutShown, arrowEdge: .bottom) {
+        .popover(isPresented: $screen.isComicLayoutShown, arrowEdge: VarqControlSize.popoverEdge) {
             ComicLayoutPopover(model: model).readerPalette(for: model)
         }
         ReaderToolSeparator()
@@ -148,7 +148,7 @@ struct ReaderComicStrip: View {
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
         .padding(.horizontal, VarqSpacing.large)
-        .padding(.bottom, VarqSpacing.regular)
+        .padding(.bottom, VarqReaderLayout.comicStripBottom)
     }
 
     private var strip: some View {

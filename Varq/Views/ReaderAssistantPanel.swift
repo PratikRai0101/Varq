@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Help with the text, made on this Mac.
+/// Help with the text, made on this device.
 struct ReaderAssistantPanel: View {
     @Environment(\.varqPalette) private var palette
     let model: ReaderViewModel
@@ -10,7 +10,7 @@ struct ReaderAssistantPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Assistant").font(VarqTypography.rowStrong)
-                    + Text(" · on this Mac").font(VarqTypography.row).foregroundStyle(palette.inkSecondary)
+                    + Text(" · on this \(VarqDevice.name)").font(VarqTypography.row).foregroundStyle(palette.inkSecondary)
                 Spacer()
                 Button { screen.toggleAssistant() } label: { Image(systemName: "xmark").font(VarqTypography.microStrong) }
                     .buttonStyle(VarqBarButtonStyle())
@@ -34,7 +34,7 @@ struct ReaderAssistantPanel: View {
             ScrollView { result.frame(maxWidth: .infinity, alignment: .leading).padding(VarqSpacing.regular) }
                 .scrollBounceBehavior(.basedOnSize)
 
-            Text("Made with Apple Intelligence on this Mac. Nothing left the device.")
+            Text("Made with Apple Intelligence on this \(VarqDevice.name). Nothing left the device.")
                 .font(VarqTypography.caption)
                 .lineSpacing(VarqTypography.quoteLineSpacing)
                 .foregroundStyle(palette.inkSecondary)
