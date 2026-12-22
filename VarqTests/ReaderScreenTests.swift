@@ -24,6 +24,14 @@ struct ReaderScreenTests {
         #expect(pdf.isBarShown)
     }
 
+    @Test func aTapInTheMiddleShowsAndHidesTheBar() {
+        let screen = ReaderScreen(format: .epub)
+        screen.toggleBar()
+        #expect(!screen.isBarShown)
+        screen.toggleBar()
+        #expect(screen.isBarShown)
+    }
+
     @Test func escapeClosesAPopoverFirst() {
         let screen = ReaderScreen(format: .cbz)
         #expect(!screen.closePopover())

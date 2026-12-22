@@ -67,6 +67,9 @@ final class ReaderViewModel {
     private var dismissedImagesSpineIndex: Int?
     /// How far in from the edge the text starts, so page furniture lines up with it.
     private(set) var pageInset: CGFloat = 0
+    private var isDrawingHighlight = false
+    /// The Pencil keeps using the color picked last.
+    private(set) var lastHighlightColor = HighlightColorTag.highlightYellow
     /// Goes up each time the Go to page command wants the page field.
     private(set) var pageFieldRequests = 0
     private(set) var zoom = 1.0
@@ -180,7 +183,14 @@ final class ReaderViewModel {
                 self?.openNote(id: noteID)
             }
         }
-        (renderer as? any TextSelectionProviding)?.setSelectionHandler { [weak self] in self?.selection = $0 }
+        (renderer as? any TextSelectionProviding)?.setSelectionHandler { [weak self] selection in
+            guard let self, !isDrawingHighlight else { return }
+            self.selection = selection
+        }
+        (renderer as? any PageZoomProviding)?.setZoomHandler { [weak self] zoom in
+            self?.zoom = zoom
+            self?.isZoomedByHand = true
+        }
     }
 
     /// Saving the place moves the book to the front of the shelf. That waits while the cover is still
@@ -404,6 +414,7 @@ final class ReaderViewModel {
         do {
             guard let anchor = try await selectedAnchor() else { return nil }
             let highlight = await createHighlight(anchor: anchor, color: color)
+            lastHighlightColor = color
             await clearSelection()
             return highlight
         } catch {
@@ -417,6 +428,34 @@ final class ReaderViewModel {
         guard let anchor = try? await selectedAnchor() else { return beginPageNote() }
         await clearSelection()
         beginNote(on: anchor)
+    }
+
+    // MARK: Touch
+
+    /// True when the tap landed on something of the page's own, or only put a selection away.
+    func handlesTap(at point: CGPoint) async -> Bool {
+        if selection != nil {
+            await clearSelection()
+            return true
+        }
+        return await (renderer as? any TapTargetProviding)?.hasTapTarget(at: point) ?? false
+    }
+
+    /// A finger dragging the end of a selection moves sideways too, and must not turn the page.
+    func hasSelectedText() async -> Bool {
+        if selection != nil { return true }
+        return (try? await (renderer as? any TextSelectionProviding)?.currentSelection()) != nil
+    }
+
+    /// Follows the Pencil along a line, and highlights what it passed over once it's lifted.
+    func drawHighlight(from start: CGPoint, to end: CGPoint, isFinished: Bool) async {
+        guard let renderer = renderer as? any TextStrokeSelecting else { return }
+        isDrawingHighlight = true
+        selection = nil
+        await renderer.selectText(from: start, to: end)
+        guard isFinished else { return }
+        _ = await createHighlight(color: lastHighlightColor)
+        isDrawingHighlight = false
     }
 
     func copySelectedText() {

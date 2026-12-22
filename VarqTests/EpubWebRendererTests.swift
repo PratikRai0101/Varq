@@ -275,6 +275,33 @@ struct EpubWebRendererTests {
         await renderer.close()
     }
 
+    @Test func aStrokeInEitherDirectionSelectsWholeWords() async throws {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: 700, height: 500), configuration: config)
+        let renderer = EpubWebRenderer(
+            webView: webView,
+            publicationService: EpubPublicationService(),
+            sessionRootDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        )
+        try await renderer.open(bookURL: paginationFixtureURL)
+        let line = "document.querySelector('p').getClientRects()[0]"
+        let start = CGPoint(x: try await browserNumber("\(line).left + 60", in: webView), y: try await browserNumber("\(line).top + 8", in: webView))
+        let end = CGPoint(x: start.x + 150, y: start.y)
+        let words = try #require(try await renderer.currentChapterText()).split(whereSeparator: \.isWhitespace).map(String.init)
+
+        await renderer.selectText(from: start, to: end)
+        let forward = try #require(try await renderer.selectedTextHighlightAnchor())
+        await renderer.selectText(from: end, to: start)
+        let backward = try #require(try await renderer.selectedTextHighlightAnchor())
+        await renderer.close()
+
+        #expect(forward == backward)
+        #expect(forward.quote.exact.count > 5)
+        #expect(!forward.quote.exact.hasPrefix(" ") && !forward.quote.exact.hasSuffix(" "))
+        #expect(forward.quote.exact.split(whereSeparator: \.isWhitespace).allSatisfy { words.contains(String($0)) })
+    }
+
     private var epubFixtureURL: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

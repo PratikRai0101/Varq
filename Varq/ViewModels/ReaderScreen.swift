@@ -67,6 +67,7 @@ final class ReaderScreen {
         if height < VarqReaderLayout.barRevealHeight { isBarRevealed = true }
     }
     func revealBar() { isBarRevealed = true }
+    func toggleBar() { isBarRevealed.toggle() }
 
     // MARK: Turning
 

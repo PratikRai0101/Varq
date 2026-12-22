@@ -670,6 +670,39 @@ struct ReaderViewModelTests {
         #expect(book.highlights.count == 1)
     }
 
+    @Test func aTapPutsTheSelectionAwayBeforeItDoesAnythingElse() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, _) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+
+        #expect(await viewModel.handlesTap(at: .zero))
+        #expect(viewModel.selection == nil)
+        #expect(await !viewModel.handlesTap(at: .zero))
+
+        renderer.tapTarget = CGPoint(x: 5, y: 5)
+        #expect(await viewModel.handlesTap(at: CGPoint(x: 5, y: 5)))
+    }
+
+    @Test func thePencilHighlightsInTheLastColorOnceItIsLifted() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        _ = await viewModel.createHighlight(color: .highlightPink)
+        renderer.strokeAnchor = try TextHighlightAnchor(locator: locator, startOffset: 20, endOffset: 25, quote: TextQuoteSelector(exact: "drawn"))
+        let end = CGPoint(x: 90, y: 10)
+
+        await viewModel.drawHighlight(from: .zero, to: end, isFinished: false)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        #expect(viewModel.selection == nil)
+        #expect(book.highlights.count == 1)
+
+        await viewModel.drawHighlight(from: .zero, to: end, isFinished: true)
+        #expect(renderer.strokes.count == 2)
+        #expect(viewModel.annotations.highlights.map(\.color) == [.highlightPink, .highlightPink])
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        #expect(viewModel.selection != nil)
+    }
+
     @Test func aNoteOnAPassageMarksIt() async throws {
         let locator = try epubLocator(progression: 0)
         let (viewModel, renderer, book) = try await openReader(at: locator)
@@ -973,13 +1006,13 @@ private final class ReaderTestConsentStore: LocalIntelligenceConsentStoring {
 }
 
 @MainActor
-private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding {
+private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapTargetProviding, TextStrokeSelecting, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding {
     let view = NSView()
     let supportedFormat: BookFormat = .epub
     private let initialLocator: BookLocator
     private let reportedProgressFraction: Double?
     private let advancedLocator: BookLocator?
-    private let selectedAnchor: TextHighlightAnchor?
+    private var selectedAnchor: TextHighlightAnchor?
     private let chapterText: String?
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
@@ -1037,6 +1070,15 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
     var selectionAfterLayout: ReaderSelection?
     func currentSelection() async throws -> ReaderSelection? { selectionAfterLayout }
     func clearSelection() async { clearedSelectionCount += 1 }
+
+    var tapTarget: CGPoint?
+    func hasTapTarget(at point: CGPoint) async -> Bool { point == tapTarget }
+    private(set) var strokes: [(start: CGPoint, end: CGPoint)] = []
+    func selectText(from start: CGPoint, to end: CGPoint) async {
+        strokes.append((start, end))
+        selectedAnchor = strokeAnchor
+    }
+    var strokeAnchor: TextHighlightAnchor?
 
     func currentChapterText() async throws -> String? {
         chapterText

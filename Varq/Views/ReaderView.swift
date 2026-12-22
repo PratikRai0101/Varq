@@ -44,7 +44,13 @@ struct ReaderView: View {
                 }
             }
         }
-        .background { ReaderKeys(allowsSwipes: !screen.isReviewing && model.canSwipePages, perform: perform) }
+        .background {
+            #if os(macOS)
+            ReaderKeys(allowsSwipes: !screen.isReviewing && model.canSwipePages, perform: perform)
+            #else
+            if model.noteEditorState == nil { ReaderKeys(isReviewing: screen.isReviewing, perform: perform) }
+            #endif
+        }
         .onContinuousHover { phase in
             if case let .active(point) = phase { screen.pointerMoved(to: point.y) }
         }
@@ -223,7 +229,11 @@ private struct ReaderCanvas: View {
 
     var body: some View {
         ZStack {
+            #if os(macOS)
             NativeRendererView(rendererView: model.rendererView)
+            #else
+            NativeRendererView(rendererView: model.rendererView, touched: touched)
+            #endif
             if let outgoingPage {
                 if reduceMotion {
                     Image(platformImage: outgoingPage)
@@ -276,6 +286,26 @@ private struct ReaderCanvas: View {
             )
         }
     }
+
+    #if os(iOS)
+    private func touched(_ touch: NativeRendererView.Touch) {
+        Task {
+            switch touch {
+            case let .tap(point, size):
+                guard await !model.handlesTap(at: point) else { return }
+                switch PageTap(x: point.x, width: size.width) {
+                case let .turn(direction): if model.canSwipePages { screen.turn(direction) }
+                case .toggleBar: screen.toggleBar()
+                }
+            case let .swipe(direction):
+                guard model.canSwipePages, await !model.hasSelectedText() else { return }
+                screen.turn(direction)
+            case let .pencil(start, end, isFinished):
+                await model.drawHighlight(from: start, to: end, isFinished: isFinished)
+            }
+        }
+    }
+    #endif
 
     private func perform(_ direction: PageTurnDirection) {
         screen.pageTurned()

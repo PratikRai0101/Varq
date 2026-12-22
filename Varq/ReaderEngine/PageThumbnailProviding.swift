@@ -12,6 +12,8 @@ protocol PageZoomProviding: AnyObject {
     /// One is the page's own size.
     var zoom: Double { get }
     func setZoom(_ zoom: Double)
+    /// Called when the reader pinches the page to another size.
+    func setZoomHandler(_ handler: @escaping (Double) -> Void)
     /// Sizes the page to the window again and keeps it that way as the window changes.
     func setPageFit(_ pageFit: PDFPageFit)
 }

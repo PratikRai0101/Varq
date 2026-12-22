@@ -283,6 +283,39 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         """) as? String
     }
 
+    #if os(iOS)
+    func hasTapTarget(at point: CGPoint) async -> Bool {
+        let result = try? await evaluate(script: "document.elementFromPoint(\(point.x), \(point.y))?.closest('a[href^=\"varq-note:\"]') != null;")
+        return (result as? NSNumber)?.boolValue ?? false
+    }
+    #endif
+
+    func selectText(from start: CGPoint, to end: CGPoint) async {
+        _ = try? await evaluate(script: """
+        (() => {
+            const first = document.caretRangeFromPoint(\(start.x), \(start.y));
+            const last = document.caretRangeFromPoint(\(end.x), \(end.y));
+            if (!first || !last) return false;
+            const runsBack = first.compareBoundaryPoints(Range.START_TO_START, last) > 0;
+            const range = document.createRange();
+            const from = runsBack ? last : first, to = runsBack ? first : last;
+            range.setStart(from.startContainer, from.startOffset);
+            range.setEnd(to.startContainer, to.startOffset);
+            const text = node => node.nodeType === Node.TEXT_NODE ? node.data : '';
+            const opening = text(range.startContainer), closing = text(range.endContainer);
+            let begin = range.startOffset, finish = range.endOffset;
+            while (begin > 0 && /\\S/.test(opening.charAt(begin - 1))) begin--;
+            while (finish < closing.length && /\\S/.test(closing.charAt(finish))) finish++;
+            if (opening) range.setStart(range.startContainer, begin);
+            if (closing) range.setEnd(range.endContainer, finish);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            return true;
+        })();
+        """)
+    }
+
     #if os(macOS)
     private func configureContextMenu() {
         guard let webView = webView as? ReaderWebView else {
@@ -831,13 +864,28 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         }
     }
 
+    /// Without this an iPad lays a page out as wide as a desktop window and then shrinks it.
+    private var viewportScript: String {
+        guard VarqDevice.isTouch else { return "" }
+        return """
+        document.querySelectorAll('meta[name=viewport]').forEach(meta => meta.remove());
+        const viewport = document.createElement('meta');
+        viewport.name = 'viewport';
+        viewport.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no';
+        document.head.appendChild(viewport);
+        """
+    }
+
     private func applyPaginationStyle() async throws {
         let palette = appearance.palette
-        let prefersSpread = appearance.epubPageLayout == .twoPageSpread
+        // On iPad the way it is held decides: one page upright, two on its side.
+        let hasRoomForSpread = !VarqDevice.isTouch || webView.bounds.width > webView.bounds.height
+        let prefersSpread = appearance.epubPageLayout == .twoPageSpread && hasRoomForSpread
         let js = """
         (() => {
-            const width = Math.max(window.innerWidth, 1);
-            const height = Math.max(window.innerHeight, 1);
+            \(viewportScript)
+            const width = Math.max(\(VarqDevice.isTouch ? "\(webView.bounds.width)" : "window.innerWidth"), 1);
+            const height = Math.max(\(VarqDevice.isTouch ? "\(webView.bounds.height)" : "window.innerHeight"), 1);
             const fontSize = \(appearance.fontSize);
             // Narrow windows give up margin before they give up text.
             const minimumMargin = Math.min(\(appearance.horizontalMargin), Math.floor(width * 0.14));
@@ -892,6 +940,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                     line-height: \(appearance.lineHeight) !important;
                     text-align: left !important;
                     -webkit-hyphens: auto !important;
+                    -webkit-text-size-adjust: 100% !important;
                     orphans: 2 !important;
                     widows: 2 !important;
                 }
@@ -1012,6 +1061,11 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         pendingNavigation = nil
     }
 }
+
+extension EpubWebRenderer: TextStrokeSelecting { }
+#if os(iOS)
+extension EpubWebRenderer: TapTargetProviding { }
+#endif
 
 private struct WebTextSelection: Decodable {
     let x: Double?

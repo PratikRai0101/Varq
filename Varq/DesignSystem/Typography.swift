@@ -47,6 +47,10 @@ enum VarqControlSize {
 
 enum VarqLayout {
     static let pageTurnSwipeDistance: CGFloat = 48
+    /// Taps this close to a side of the page turn it.
+    static let tapZoneFraction: CGFloat = 0.18
+    static let tapZoneMaximum: CGFloat = 150
+    static let comicMaximumZoom: CGFloat = 4
     static let pageTurnEdgeWidth: CGFloat = 90
     static let noteEditorMinimumWidth: CGFloat = 360
 }
@@ -71,6 +75,8 @@ enum VarqMotion {
     /// Books that open faster than this never show the opening screen.
     static let openingDelayMilliseconds = 350
     static let selectionSettleMilliseconds = 40
+    /// How long a selection made by touch must rest before its bar appears.
+    static let touchSelectionRestMilliseconds = 180
     static let readerViewportReflowDebounceMilliseconds = 100
 }
 

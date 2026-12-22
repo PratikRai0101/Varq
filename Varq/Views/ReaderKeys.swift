@@ -1,5 +1,8 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#endif
 
 /// What a key does while a book is open.
 enum ReaderKey {
@@ -9,6 +12,7 @@ enum ReaderKey {
     case first, last
     case escape, enter, delete, editNote
 
+    #if os(macOS)
     init?(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
         let modifiers = modifiers.intersection([.command, .option, .control, .shift])
         switch (keyCode, modifiers) {
@@ -25,8 +29,10 @@ enum ReaderKey {
         default: return nil
         }
     }
+    #endif
 }
 
+#if os(macOS)
 /// How far two fingers moved during one swipe.
 struct ReaderSwipe {
     var x: CGFloat = 0
@@ -100,3 +106,30 @@ final class ReaderKeyView: NSView {
         return false
     }
 }
+#else
+/// Listens for a keyboard attached to the iPad. Text fields get their keys first.
+struct ReaderKeys: View {
+    let isReviewing: Bool
+    let perform: @MainActor (ReaderKey) -> Bool
+
+    private static let page: [(KeyEquivalent, EventModifiers, ReaderKey)] = [
+        (.leftArrow, [], .left), (.rightArrow, [], .right), (.space, [], .next), (.space, .shift, .previous),
+        (.pageDown, [], .next), (.pageUp, [], .previous), (.home, [], .first), (.end, [], .last), (.escape, [], .escape),
+    ]
+    private static let review: [(KeyEquivalent, EventModifiers, ReaderKey)] = [
+        (.return, [], .enter), (.delete, [], .delete), ("e", [], .editNote),
+    ]
+
+    var body: some View {
+        let keys = Self.page + (isReviewing ? Self.review : [])
+        ZStack {
+            ForEach(keys.indices, id: \.self) { index in
+                Button("") { _ = perform(keys[index].2) }.keyboardShortcut(keys[index].0, modifiers: keys[index].1)
+            }
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PDFKit
 import WebKit
@@ -104,3 +105,4 @@ final class ReaderPDFView: PDFView {
         }
     }
 }
+#endif

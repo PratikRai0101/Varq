@@ -58,6 +58,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     private(set) var currentLocator: BookLocator?
     /// Nil once the reader picks a size of their own.
     private var pageFit: PDFPageFit? = .fitPage
+    private var isFittingPage = false
 
     var view: PlatformView { navigationView.renderedView }
     let supportedFormat: BookFormat = .pdf
@@ -155,6 +156,25 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
             self?.noteActivationHandler?(noteID)
         }
     }
+
+    #if os(iOS)
+    func hasTapTarget(at point: CGPoint) async -> Bool {
+        guard let note = (navigationView.renderedView as? ReaderPDFView)?.note(at: point) else { return false }
+        noteActivationHandler?(note)
+        return true
+    }
+
+    func selectText(from start: CGPoint, to end: CGPoint) async {
+        guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
+              let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return }
+        let first = pdfView.convert(start, to: page), last = pdfView.convert(end, to: page)
+        guard let selection = page.selection(from: first, to: last) else { return }
+        for point in [first, last] {
+            if let word = page.selectionForWord(at: point) { selection.add(word) }
+        }
+        pdfView.setCurrentSelection(selection, animate: false)
+    }
+    #endif
 
     #if os(macOS)
     private func annotationContextMenuItems() -> [NSMenuItem] {
@@ -310,6 +330,17 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 
     var zoom: Double { (navigationView.renderedView as? PDFView).map { Double($0.scaleFactor) } ?? 1 }
 
+    func setZoomHandler(_ handler: @escaping (Double) -> Void) {
+        #if os(iOS)
+        guard let pdfView = navigationView.renderedView as? ReaderPDFView else { return }
+        pdfView.scaleDidChange = { [weak self] in
+            guard let self, !isFittingPage else { return }
+            pageFit = nil
+            handler(zoom)
+        }
+        #endif
+    }
+
     func setZoom(_ zoom: Double) {
         pageFit = nil
         (navigationView.renderedView as? PDFView)?.scaleFactor = CGFloat(zoom)
@@ -322,7 +353,9 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
         guard let scale = PageZoom.fitting(pageFit, page: size, in: pdfView.bounds.size, margin: VarqReaderLayout.pageMargin),
               abs(CGFloat(scale) - pdfView.scaleFactor) > 0.001 else { return }
+        isFittingPage = true
         pdfView.scaleFactor = CGFloat(scale)
+        isFittingPage = false
     }
 
     func thumbnail(ofPage index: Int, fitting size: CGSize) async -> PlatformImage? {
@@ -571,6 +604,10 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         applyPageFit()
     }
 }
+
+#if os(iOS)
+extension PDFBookRenderer: TapTargetProviding, TextStrokeSelecting { }
+#endif
 
 /// An ink circle with the note's number, drawn on the page itself.
 final class NoteMarkerAnnotation: PDFAnnotation {
