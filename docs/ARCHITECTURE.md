@@ -9,6 +9,10 @@ Supplementary to `PRD.md`. This covers implementation-level decisions an agent n
 - **Services** (`Services/`): Stateless (or minimally-stateful) classes/actors that do the actual work — parsing EPUBs, importing files, encrypting private-shelf content, exporting highlights. Services should be independently testable without any SwiftUI dependency.
 - **Views** (`Views/`): SwiftUI only. Read from ViewModels via `@State`/`@Bindable`. No direct SwiftData queries in Views beyond simple `@Query` for straightforward list display — anything requiring filtering/sorting logic beyond trivial cases goes through a ViewModel.
 
+## Mac and iPad
+
+One app target builds both apps; see `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`. `Platform/` names AppKit and UIKit types once, `VarqDevice.pick(mac:pad:)` holds measurements that differ, and `#if os(...)` is kept to windows, input and page views. `LibraryArrangement` decides from the window's size whether the rail stands beside the shelf or slides over it. On iPad, dropped files are copied during the drop, because the system takes them back afterwards.
+
 ## Core models (initial shape — refine during implementation)
 
 ```swift
@@ -64,7 +68,7 @@ Book file handling must account for App Sandbox constraints — `ImportService` 
 
 ## Reader engine boundary
 
-- Keep each supported format behind a native macOS reader-engine component: PDFKit for PDFs, WebKit plus EPUB parsing for EPUBs, and archive image decoding for CBZ comics.
+- Keep each supported format behind a native reader-engine component: PDFKit for PDFs, WebKit plus EPUB parsing for EPUBs, and archive image decoding for CBZ comics.
 - Follow `docs/adr/0003-use-css-columns-for-epub-pagination.md` for the `BookRenderer` interface and the versioned `BookLocator` schema. `ReaderViewModel` coordinates that interface; it must not expose WebKit or PDFKit types to SwiftData models or Views.
 - `BookLocator` is the canonical serialized representation of "where in the book" for `ReadingProgress`. `Highlight` stores the separate, versioned `TextHighlightAnchor` contract from `docs/adr/0004-store-text-highlights-as-versioned-range-anchors.md`; EPUB anchors are exact and PDFs persist normalized selection geometry per `docs/adr/0007-store-normalized-pdf-selection-geometry.md`. `ReadingNote` stores the separate, versioned `ReadingNoteAnchor` contract from `docs/adr/0008-model-reading-notes-separately-from-highlights.md`.
 - Validate EPUB and CBZ navigation with small permissively licensed fixtures before building a custom `ReaderView`. CBR is deferred to v1.1+ under the decision recorded in `docs/PRD.md` section 8.

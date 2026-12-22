@@ -5,7 +5,7 @@
 
   <p><strong>Your books, beautifully read.</strong></p>
   <p>
-    A warm, native, open-source e-reader for macOS.<br />
+    A warm, native, open-source e-reader for macOS and iPad.<br />
     Read DRM-free EPUB, PDF, and CBZ files without Electron, accounts, ads, or tracking.
   </p>
 
@@ -137,7 +137,7 @@ Coming soon. Watch this repository or follow the [release roadmap](docs/BACKLOG.
 
 #### Requirements
 
-- macOS 15 (Sequoia) or later
+- macOS 15 (Sequoia) or later, or iPadOS 18 or later
 - Xcode 26 or later
 - Git
 

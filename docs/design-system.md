@@ -61,6 +61,18 @@ Measurements live in `VarqSpacing`, `VarqRadius`, `VarqStroke`, `VarqControlSize
 - `VarqRadioButton` — a choice where each option needs a line of explanation, as in the export sheet.
 - Popovers, sheets and menus from a book look the same in the library and in a book's own window; both use `LibrarySheets`.
 
+### iPad
+
+The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad:)` in the layout files.
+
+- **On its side** (at least 1000 pt wide): the rail stands beside the shelf, as on the Mac.
+- **Upright or narrow:** the rail becomes a drawer opened from the bar, and the sun stands under the text instead of beside it.
+- Bar controls are 36 pt in the library and 40 pt in the reader, and answer to a finger at 44 pt. Drawer rows are 44 pt.
+- The selection pill keeps 16 pt from the screen's edges.
+- The ground runs under the status bar, the home indicator and the keyboard, so a page never reflows while someone types.
+- The status bar hides with the reader's bar, and wherever its color can't be read on the page tone.
+- Say "Touch and hold" instead of "Right-click", and name the way in the device has: Face ID, Touch ID or passcode.
+
 ## Iconography and motifs
 
 - App mark: a minimal geometric compass/star shape (see mockup reference) in terracotta `#B5502A` or saffron `#E6AA5A` on indigo `#241F3D` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.
