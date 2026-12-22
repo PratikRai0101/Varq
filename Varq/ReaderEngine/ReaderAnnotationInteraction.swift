@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 @MainActor
@@ -16,6 +15,9 @@ protocol ReaderAnnotationInteractionProviding: AnyObject {
     func setAnnotationActionHandler(_ handler: @escaping (ReaderAnnotationAction) -> Void)
     func setNoteActivationHandler(_ handler: @escaping (UUID) -> Void)
 }
+
+#if os(macOS)
+import AppKit
 
 @MainActor
 enum ReaderAnnotationContextMenu {
@@ -75,3 +77,4 @@ enum ReaderAnnotationContextMenu {
         ]
     }
 }
+#endif

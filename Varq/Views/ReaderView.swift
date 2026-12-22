@@ -218,7 +218,7 @@ private struct ReaderCanvas: View {
     let screen: ReaderScreen
     @State private var direction = PageTurnDirection.forward
     @State private var progress: CGFloat = 0
-    @State private var outgoingPage: NSImage?
+    @State private var outgoingPage: PlatformImage?
     @State private var isTurning = false
 
     var body: some View {
@@ -226,7 +226,7 @@ private struct ReaderCanvas: View {
             NativeRendererView(rendererView: model.rendererView)
             if let outgoingPage {
                 if reduceMotion {
-                    Image(nsImage: outgoingPage)
+                    Image(platformImage: outgoingPage)
                         .resizable()
                         .opacity(1 - progress)
                         .allowsHitTesting(false)

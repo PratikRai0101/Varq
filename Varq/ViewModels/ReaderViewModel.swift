@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Observation
 import SwiftData
@@ -39,7 +38,6 @@ final class ReaderViewModel {
     private let readingSessionService = ReadingSessionService()
     private let readingGoalService = ReadingGoalService()
     private let intelligenceConsentService: ReadingIntelligenceConsentService
-    private let pasteboard = NSPasteboard.general
     private var pendingReadingAidKind: ReadingAidKind?
     private var modelContext: ModelContext?
     private var pace = ReadingPace()
@@ -74,7 +72,7 @@ final class ReaderViewModel {
     private(set) var zoom = 1.0
     /// The reader picked a size, so the page no longer follows the window.
     private(set) var isZoomedByHand = false
-    var rendererView: NSView { renderer.view }
+    var rendererView: PlatformView { renderer.view }
     var supportsComicControls: Bool { renderer.supportedFormat == .cbz }
     var supportsEpubLayoutControls: Bool { renderer.supportedFormat == .epub }
     var readsRightToLeft: Bool { supportsComicControls && readingAppearance.comicReadingDirection == .rightToLeft }
@@ -280,7 +278,7 @@ final class ReaderViewModel {
         await navigate { try await renderer.goBackward() }
     }
 
-    func pageSnapshot() async -> NSImage? {
+    func pageSnapshot() async -> PlatformImage? {
         await PageSnapshot.capture(renderer.view)
     }
 
@@ -345,7 +343,7 @@ final class ReaderViewModel {
         isZoomedByHand = true
     }
 
-    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> NSImage? {
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> PlatformImage? {
         await (renderer as? any PageThumbnailProviding)?.thumbnail(ofPage: index, fitting: size)
     }
 
@@ -427,8 +425,7 @@ final class ReaderViewModel {
     }
 
     func copy(_ text: String) {
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        SystemPasteboard.copy(text)
     }
 
     func clearSelection() async {

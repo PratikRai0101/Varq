@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Title sizes for the sky, biggest first. A title takes the first one that fits its width and line count.
@@ -23,8 +22,8 @@ struct HeroTitleStyle: Equatable {
     }
 
     private func fits(_ title: String, in width: CGFloat) -> Bool {
-        let base = NSFont.systemFont(ofSize: size)
-        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        let base = PlatformFont.systemFont(ofSize: size)
+        let font = base.fontDescriptor.withDesign(.serif).flatMap { PlatformFont(descriptor: $0, size: size) } ?? base
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .kern: tracking]
         // A word wider than the column would be broken in the middle.
         let widestWord = title.split(separator: " ").map { NSAttributedString(string: String($0), attributes: attributes).size().width }.max() ?? 0

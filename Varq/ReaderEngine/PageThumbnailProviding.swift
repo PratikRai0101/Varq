@@ -1,9 +1,9 @@
-import AppKit
+import CoreGraphics
 
 /// Small pictures of single pages, for formats with fixed pages.
 @MainActor
 protocol PageThumbnailProviding: AnyObject {
-    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> NSImage?
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> PlatformImage?
 }
 
 /// Pages that can be read larger or smaller than the window.

@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import PDFKit
 
@@ -25,12 +24,7 @@ actor PDFParserService {
     }
 
     private func coverImageData(from document: PDFDocument) -> Data? {
-        guard let page = document.page(at: 0),
-              let tiffData = page.thumbnail(of: CGSize(width: 300, height: 400), for: .mediaBox).tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiffData) else {
-            return nil
-        }
-        return bitmap.representation(using: .png, properties: [:])
+        document.page(at: 0)?.thumbnail(of: CGSize(width: 300, height: 400), for: .mediaBox).png
     }
 
     // Keep import and refresh consistent with the existing PDF import policy.

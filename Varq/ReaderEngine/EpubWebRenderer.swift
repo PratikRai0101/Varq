@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import WebKit
 
@@ -21,7 +20,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     private var noteActivationHandler: ((UUID) -> Void)?
 
     private(set) var currentLocator: BookLocator?
-    var view: NSView { webView }
+    var view: PlatformView { webView }
     let supportedFormat: BookFormat = .epub
     var readingProgressFraction: Double {
         guard let publication, let currentLocator, !publication.spine.isEmpty else {
@@ -55,7 +54,9 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         sessionStorage = .shared
         super.init()
         webView.navigationDelegate = self
+        #if os(macOS)
         configureContextMenu()
+        #endif
     }
 
     init(
@@ -70,7 +71,9 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         )
         super.init()
         webView.navigationDelegate = self
+        #if os(macOS)
         configureContextMenu()
+        #endif
     }
 
     func open(bookURL: URL, at locator: BookLocator? = nil) async throws {
@@ -280,6 +283,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         """) as? String
     }
 
+    #if os(macOS)
     private func configureContextMenu() {
         guard let webView = webView as? ReaderWebView else {
             return
@@ -382,6 +386,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         }
         annotationActionHandler?(.removePageNote(locator: currentLocator))
     }
+    #endif
 
     func renderHighlights(_ highlights: [Highlight]) async {
         storedHighlights = highlights

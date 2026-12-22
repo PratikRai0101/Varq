@@ -1,9 +1,8 @@
-import AppKit
 import Foundation
 
 @MainActor
 protocol BookRenderer: AnyObject {
-    var view: NSView { get }
+    var view: PlatformView { get }
     var currentLocator: BookLocator? { get }
     var readingProgressFraction: Double { get }
     /// The pages on screen, or nil when nothing is open.

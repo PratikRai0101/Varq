@@ -1,4 +1,4 @@
-import AppKit
+import CoreText
 import PDFKit
 import SwiftUI
 
@@ -10,7 +10,7 @@ struct PDFTextSelection {
 
 @MainActor
 protocol PDFNavigationView: AnyObject {
-    var renderedView: NSView { get }
+    var renderedView: PlatformView { get }
     var document: PDFDocument? { get set }
 
     func selectedTextSelection(on page: PDFPage) -> PDFTextSelection?
@@ -19,7 +19,7 @@ protocol PDFNavigationView: AnyObject {
 }
 
 extension PDFView: PDFNavigationView {
-    var renderedView: NSView { self }
+    var renderedView: PlatformView { self }
 
     func selectedTextSelection(on page: PDFPage) -> PDFTextSelection? {
         guard let selection = currentSelection,
@@ -46,7 +46,7 @@ extension PDFView: PDFNavigationView {
     }
 
     func setPalette(_ palette: ReaderPalette) {
-        backgroundColor = NSColor(palette.surround.color)
+        backgroundColor = PlatformColor(palette.surround.color)
     }
 }
 
@@ -59,7 +59,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     /// Nil once the reader picks a size of their own.
     private var pageFit: PDFPageFit? = .fitPage
 
-    var view: NSView { navigationView.renderedView }
+    var view: PlatformView { navigationView.renderedView }
     let supportedFormat: BookFormat = .pdf
     var readingProgressFraction: Double {
         guard let document = navigationView.document,
@@ -78,7 +78,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     init() {
         let pdfView = ReaderPDFView()
         pdfView.displayMode = .singlePage
-        pdfView.pageBreakMargins = NSEdgeInsets(
+        pdfView.pageBreakMargins = PlatformEdgeInsets(
             top: VarqReaderLayout.pageMargin, left: VarqReaderLayout.pageMargin,
             bottom: VarqReaderLayout.pageMargin, right: VarqReaderLayout.pageMargin
         )
@@ -145,17 +145,18 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     }
 
     private func configureContextMenu() {
-        guard let pdfView = navigationView.renderedView as? ReaderPDFView else {
-            return
-        }
+        guard let pdfView = navigationView.renderedView as? ReaderPDFView else { return }
+        #if os(macOS)
         pdfView.varqContextMenuItemsProvider = { [weak self] in
             self?.annotationContextMenuItems() ?? []
         }
+        #endif
         pdfView.noteMarkerHandler = { [weak self] noteID in
             self?.noteActivationHandler?(noteID)
         }
     }
 
+    #if os(macOS)
     private func annotationContextMenuItems() -> [NSMenuItem] {
         ReaderAnnotationContextMenu.items(
             target: self,
@@ -249,6 +250,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         }
         annotationActionHandler?(.removePageNote(locator: currentLocator))
     }
+    #endif
 
     func selectedTextHighlightAnchor() async throws -> TextHighlightAnchor? {
         guard let currentLocator,
@@ -286,7 +288,9 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
               let page = pdfView.document?.page(at: anchor.locator.spineIndex),
               let selection = pdfView.selectedTextSelection(on: page) else { return nil }
         var bounds = pdfView.convert(selection.bounds, from: page)
+        #if os(macOS)
         if !pdfView.isFlipped { bounds.origin.y = pdfView.bounds.height - bounds.maxY }
+        #endif
         return ReaderSelection(anchor: anchor, bounds: bounds)
     }
 
@@ -321,7 +325,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         pdfView.scaleFactor = CGFloat(scale)
     }
 
-    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> NSImage? {
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> PlatformImage? {
         navigationView.document?.page(at: index)?.thumbnail(of: size, for: .cropBox)
     }
 
@@ -330,8 +334,8 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
               let page = navigationView.document?.page(at: currentLocator.spineIndex) else {
             return nil
         }
-        let image = page.thumbnail(of: NSSize(width: 2_048, height: 2_048), for: .mediaBox)
-        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let image = page.thumbnail(of: CGSize(width: 2_048, height: 2_048), for: .mediaBox)
+        return image.pixels
     }
 
     func close() async {
@@ -478,13 +482,13 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         annotation.quadrilateralPoints = nonEmptyRects.flatMap { rect in
             let localRect = rect.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
             return [
-                NSValue(point: CGPoint(x: localRect.minX, y: localRect.maxY)),
-                NSValue(point: CGPoint(x: localRect.maxX, y: localRect.maxY)),
-                NSValue(point: CGPoint(x: localRect.minX, y: localRect.minY)),
-                NSValue(point: CGPoint(x: localRect.maxX, y: localRect.minY))
+                NSValue.value(of: CGPoint(x: localRect.minX, y: localRect.maxY)),
+                NSValue.value(of: CGPoint(x: localRect.maxX, y: localRect.maxY)),
+                NSValue.value(of: CGPoint(x: localRect.minX, y: localRect.minY)),
+                NSValue.value(of: CGPoint(x: localRect.maxX, y: localRect.minY))
             ]
         }
-        annotation.color = nsColor(for: colorTag)
+        annotation.color = annotationColor(for: colorTag)
         annotation.contents = "varq-highlight"
         page.addAnnotation(annotation)
     }
@@ -520,8 +524,8 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     }
 
     /// The page keeps its own white paper on every reading tone.
-    private func nsColor(for colorTag: String) -> NSColor {
-        NSColor((HighlightColorTag(rawValue: colorTag) ?? .saffron).ink(onDarkPage: false).fill.color)
+    private func annotationColor(for colorTag: String) -> PlatformColor {
+        PlatformColor((HighlightColorTag(rawValue: colorTag) ?? .saffron).ink(onDarkPage: false).fill.color)
     }
 
     func goForward() async throws -> Bool {
@@ -588,16 +592,15 @@ final class NoteMarkerAnnotation: PDFAnnotation {
         context.saveGState()
         defer { context.restoreGState() }
         page?.transform(context, for: box)
-        context.setFillColor(NSColor(paper.ink.color).cgColor)
+        context.setFillColor(PlatformColor(paper.ink.color).cgColor)
         context.fillEllipse(in: bounds)
-        let label = NSAttributedString(string: "\(number)", attributes: [
-            .font: NSFont.systemFont(ofSize: bounds.height * 0.6, weight: .bold),
-            .foregroundColor: NSColor(paper.page.color),
-        ])
-        let size = label.size()
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-        label.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
-        NSGraphicsContext.restoreGraphicsState()
+        let label = CTLineCreateWithAttributedString(NSAttributedString(string: "\(number)", attributes: [
+            .font: PlatformFont.systemFont(ofSize: bounds.height * 0.6, weight: .bold),
+            .foregroundColor: PlatformColor(paper.page.color),
+        ]))
+        let glyphs = CTLineGetBoundsWithOptions(label, .useGlyphPathBounds)
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: bounds.midX - glyphs.midX, y: bounds.midY - glyphs.midY)
+        CTLineDraw(label, context)
     }
 }

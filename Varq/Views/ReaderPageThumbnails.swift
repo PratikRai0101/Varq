@@ -7,12 +7,12 @@ struct ReaderPageThumbnail: View {
     let model: ReaderViewModel
     let index: Int
     let size: CGSize
-    @State private var image: NSImage?
+    @State private var image: PlatformImage?
 
     var body: some View {
         ZStack {
             if let image {
-                Image(nsImage: image).resizable().scaledToFit()
+                Image(platformImage: image).resizable().scaledToFit()
             } else {
                 palette.field
             }

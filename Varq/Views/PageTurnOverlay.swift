@@ -8,14 +8,14 @@ enum PageTurnDirection {
 /// The page being left, wiped away over the next one with a narrow warm shadow on the turning edge.
 struct PageTurnOverlay: View {
     let direction: PageTurnDirection
-    let outgoingPage: NSImage
+    let outgoingPage: PlatformImage
     let progress: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
             let edge = PageTurnGeometry(direction: direction, width: proxy.size.width, progress: progress)
             ZStack(alignment: .topLeading) {
-                Image(nsImage: outgoingPage)
+                Image(platformImage: outgoingPage)
                     .resizable()
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .mask(alignment: .topLeading) {
