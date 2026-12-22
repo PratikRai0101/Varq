@@ -93,7 +93,7 @@ private struct LibrarySearchField: View {
                 .onKeyPress(.downArrow) { moveCursor(by: 1) }
                 .onKeyPress(.upArrow) { moveCursor(by: -1) }
                 .onSubmit(window.openSearchCursor)
-                .onExitCommand {
+                .onEscapeKey {
                     library.searchText = ""
                     isFocused = false
                 }

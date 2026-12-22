@@ -30,7 +30,7 @@ struct HeroTitleStyle: Equatable {
         guard widestWord <= width else { return false }
         let line = NSAttributedString(string: "X", attributes: attributes).size().height
         let bounds = NSAttributedString(string: title, attributes: attributes).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]
+            with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
         )
         return bounds.height <= line * (CGFloat(lineLimit) + 0.5)
     }

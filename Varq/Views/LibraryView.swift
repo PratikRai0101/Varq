@@ -53,13 +53,13 @@ struct LibraryView: View {
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { window.addDropped($0) }
         .task { window.start() }
         .onChange(of: window.privateShelf.isUnlocked) { window.privateShelfChanged() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: SystemEvent.leftApp)) { _ in
             window.privateShelf.applicationDidResignActive()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: SystemEvent.returnedToApp)) { _ in
             window.privateShelf.applicationDidBecomeActive()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in window.refreshWeek() }
+        .onReceive(NotificationCenter.default.publisher(for: SystemEvent.windowCameForward)) { _ in window.refreshWeek() }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in window.refreshWeek() }
         .modifier(LibrarySheets(window: window))
         .modifier(LibraryAlerts(window: window))
@@ -159,14 +159,8 @@ private struct LibraryShelfScroller: View {
                 try? await Task.sleep(for: .milliseconds(VarqMotion.focusDelayMilliseconds))
                 isFocused = true
             }
-            .onMoveCommand { direction in
-                switch direction {
-                case .left: window.moveCursor(.left, columns: columns)
-                case .right: window.moveCursor(.right, columns: columns)
-                case .up: window.moveCursor(.up, columns: columns)
-                case .down: window.moveCursor(.down, columns: columns)
-                @unknown default: break
-                }
+            .onArrowKeys { direction in
+                window.moveCursor(direction, columns: columns)
                 if let cursor = window.cursor { animate { proxy.scrollTo(cursor) } }
             }
             .onKeyPress(.return) {
@@ -174,10 +168,10 @@ private struct LibraryShelfScroller: View {
                 window.open(book)
                 return .handled
             }
-            .onDeleteCommand {
+            .onDeleteKey {
                 if let book = window.cursorBook { window.booksToDelete = window.targets(for: book) }
             }
-            .onExitCommand {
+            .onEscapeKey {
                 if window.isImportListPresented { return window.closeImportList() }
                 window.clearSelection()
                 window.cursor = nil

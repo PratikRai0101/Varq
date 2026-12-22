@@ -1,5 +1,8 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#endif
 
 /// The rows of covers under the sky, with letters down the side when the order has them.
 struct LibraryShelfView: View {
@@ -81,7 +84,7 @@ private struct ShelfCard: View {
             addDetails: { window.sheet = .editDetails(book) }
         )
         .onTapGesture {
-            if NSEvent.modifierFlags.contains(.command) {
+            if picksForSelection {
                 window.toggleSelection(of: book)
             } else {
                 window.open(book)
@@ -92,6 +95,17 @@ private struct ShelfCard: View {
             DragPreview(book: book, width: width, count: window.targets(for: book).count, isTilted: !reduceMotion)
         }
         .contextMenu { BookMenu(book: book) }
+    }
+}
+
+private extension ShelfCard {
+    /// ⌘-click on the Mac. On iPad, choosing Select in a book's menu makes the next taps pick more books.
+    var picksForSelection: Bool {
+        #if os(macOS)
+        NSEvent.modifierFlags.contains(.command)
+        #else
+        !window.selection.isEmpty
+        #endif
     }
 }
 

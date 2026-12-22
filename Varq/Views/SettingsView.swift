@@ -27,9 +27,11 @@ struct SettingsView: View {
         .ignoresSafeArea(edges: .top)
         .frame(width: VarqSettingsLayout.width, height: VarqSettingsLayout.height)
         .background(palette.land)
+        #if os(macOS)
         // The band draws its own title over the rail colour.
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        #endif
         .alert("Restore the default settings?", isPresented: $isRestoreConfirmed) {
             Button("Restore defaults", role: .destructive, action: model.restoreDefaults)
             Button("Cancel", role: .cancel) { }

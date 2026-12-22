@@ -1,5 +1,5 @@
 #if DEBUG
-import AppKit
+import CoreText
 import SwiftData
 import SwiftUI
 import ZIPFoundation
@@ -188,13 +188,11 @@ enum SampleLibrary {
         guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
         for page in 1...24 {
             context.beginPDFPage(nil)
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-            let heading = NSAttributedString(string: "\(page). \(title)", attributes: [.font: NSFont.boldSystemFont(ofSize: 18)])
-            heading.draw(in: CGRect(x: 72, y: 680, width: 468, height: 50))
-            let body = NSAttributedString(string: chapterText.prefix(5).joined(separator: "\n\n"), attributes: [.font: NSFont(name: "Georgia", size: 13) ?? .systemFont(ofSize: 13)])
-            body.draw(in: CGRect(x: 72, y: 90, width: 468, height: 570))
-            NSGraphicsContext.restoreGraphicsState()
+            draw("\(page). \(title)", font: .boldSystemFont(ofSize: 18), in: CGRect(x: 72, y: 680, width: 468, height: 50), of: context)
+            draw(
+                chapterText.prefix(5).joined(separator: "\n\n"), font: PlatformFont(name: "Georgia", size: 13) ?? .systemFont(ofSize: 13),
+                in: CGRect(x: 72, y: 90, width: 468, height: 570), of: context
+            )
             context.endPDFPage()
         }
         context.closePDF()
@@ -204,48 +202,52 @@ enum SampleLibrary {
         let archive = try Archive(url: url, accessMode: .create)
         let colours: [UInt32] = [0xE4DCC8, 0x3C4A63, 0xE0A04C, 0x203C33, 0xC87A6A]
         for page in 1...14 {
-            guard let data = image(size: CGSize(width: 600, height: 900), { bounds in
-                NSColor(VarqColor(0xF1E9D6).color).setFill()
-                bounds.fill()
+            guard let data = image(size: CGSize(width: 600, height: 900), { context, bounds in
+                fill(bounds, 0xF1E9D6, in: context)
                 for panel in 0..<4 {
                     let rect = CGRect(x: 30 + CGFloat(panel % 2) * 275, y: 40 + CGFloat(panel / 2) * 420, width: 265, height: 400)
-                    NSColor(VarqColor(colours[(page + panel) % colours.count]).color).setFill()
-                    rect.fill()
-                    NSColor(VarqColor(0xF2B544).color).setFill()
-                    NSBezierPath(ovalIn: CGRect(x: rect.midX - 50, y: rect.minY + CGFloat(page * 12), width: 100, height: 100)).fill()
+                    fill(rect, colours[(page + panel) % colours.count], in: context)
+                    context.setFillColor(PlatformColor(VarqColor(0xF2B544).color).cgColor)
+                    context.fillEllipse(in: CGRect(x: rect.midX - 50, y: rect.minY + CGFloat(page * 12), width: 100, height: 100))
                 }
             }) else { continue }
             try add(data, as: String(format: "page-%02d.png", page), to: archive)
         }
     }
 
-    private static func drawCover(_ entry: Entry, colour: UInt32) -> (CGRect) -> Void {
-        { bounds in
+    private static func drawCover(_ entry: Entry, colour: UInt32) -> (CGContext, CGRect) -> Void {
+        { context, bounds in
             let background = VarqColor(colour)
             let isLight = background.red + background.green > 1.2
-            let ink = NSColor(VarqColor(isLight ? 0x2E2717 : 0xEDE4D0).color)
-            NSColor(background.color).setFill()
-            bounds.fill()
-            ink.withAlphaComponent(0.35).setStroke()
-            NSBezierPath(rect: bounds.insetBy(dx: 14, dy: 14)).stroke()
-            NSColor(VarqColor(isLight ? 0x8C4A0B : 0xF2B544).color).setFill()
-            NSBezierPath(ovalIn: CGRect(x: 120, y: 130, width: 160, height: 160)).fill()
-            let serif = NSFont.systemFont(ofSize: 44, weight: .bold).fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 44) }
-            NSAttributedString(string: entry.title, attributes: [.font: serif ?? .boldSystemFont(ofSize: 44), .foregroundColor: ink])
-                .draw(in: CGRect(x: 36, y: 340, width: 330, height: 220))
+            let ink = PlatformColor(VarqColor(isLight ? 0x2E2717 : 0xEDE4D0).color)
+            fill(bounds, colour, in: context)
+            context.setStrokeColor(ink.withAlphaComponent(0.35).cgColor)
+            context.stroke(bounds.insetBy(dx: 14, dy: 14))
+            context.setFillColor(PlatformColor(VarqColor(isLight ? 0x8C4A0B : 0xF2B544).color).cgColor)
+            context.fillEllipse(in: CGRect(x: 120, y: 130, width: 160, height: 160))
+            let serif = PlatformFont.systemFont(ofSize: 44, weight: .bold).fontDescriptor.withDesign(.serif).flatMap { PlatformFont(descriptor: $0, size: 44) }
+            draw(entry.title, font: serif ?? .boldSystemFont(ofSize: 44), colour: ink, in: CGRect(x: 36, y: 340, width: 330, height: 220), of: context)
         }
     }
 
-    private static func image(size: CGSize, _ draw: (CGRect) -> Void) -> Data? {
-        guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
-            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        draw(CGRect(origin: .zero, size: size))
-        NSGraphicsContext.restoreGraphicsState()
-        return bitmap.representation(using: .png, properties: [:])
+    private static func fill(_ rect: CGRect, _ colour: UInt32, in context: CGContext) {
+        context.setFillColor(PlatformColor(VarqColor(colour).color).cgColor)
+        context.fill(rect)
+    }
+
+    private static func draw(_ text: String, font: PlatformFont, colour: PlatformColor = .black, in rect: CGRect, of context: CGContext) {
+        let setter = CTFramesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: colour]))
+        context.textMatrix = .identity
+        CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), CGPath(rect: rect, transform: nil), nil), context)
+    }
+
+    private static func image(size: CGSize, _ draw: (CGContext, CGRect) -> Void) -> Data? {
+        guard let context = CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        draw(context, CGRect(origin: .zero, size: size))
+        return context.makeImage().flatMap { PlatformImage.image(from: $0).png }
     }
 }
 #endif

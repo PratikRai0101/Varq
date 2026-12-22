@@ -1,5 +1,8 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#endif
 
 /// What happened to each file that was added, under the Add button.
 struct ImportListView: View {
@@ -92,12 +95,14 @@ struct ImportRow: View {
                         .foregroundStyle(palette.inkTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                #if os(macOS)
                 if case .damaged = row.items[0].state, let url = row.items[0].url {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                         .buttonStyle(.plain)
                         .underline()
                         .font(VarqTypography.captionMedium)
                 }
+                #endif
             }
             Spacer(minLength: 0)
         }

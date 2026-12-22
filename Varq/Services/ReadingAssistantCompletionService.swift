@@ -1,13 +1,25 @@
-import AppKit
 import UserNotifications
+
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 @MainActor
 final class ReadingAssistantCompletionService {
     func announceCompletion(title: String) {
+        #if os(macOS)
         if NSApp.isActive {
             NSSound(named: "Glass")?.play()
             return
         }
+        #else
+        if UIApplication.shared.applicationState == .active {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            return
+        }
+        #endif
 
         Task {
             let center = UNUserNotificationCenter.current()

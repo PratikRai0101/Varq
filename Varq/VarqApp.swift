@@ -10,7 +10,9 @@ import SwiftData
 
 @main
 struct VarqApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(VarqAppDelegate.self) var appDelegate
+    #endif
 
     let importViewModel: ImportViewModel
     let privateBookViewModel: PrivateBookViewModel
@@ -60,6 +62,7 @@ struct VarqApp: App {
         #endif
     }
 
+    #if os(macOS)
     var body: some Scene {
         WindowGroup {
             LibraryView(makeWindow: makeWindow).varqPalette()
@@ -83,6 +86,21 @@ struct VarqApp: App {
         }
         .windowResizability(.contentSize)
     }
+    #else
+    var body: some Scene {
+        WindowGroup {
+            LibraryView(makeWindow: makeWindow).varqPalette().followsChosenAppearance()
+        }
+        .modelContainer(sharedModelContainer)
+        .commands { VarqCommands() }
+
+        WindowGroup("Book", id: VarqWindowID.book, for: UUID.self) { $bookID in
+            BookWindow(bookID: bookID, makeWindow: makeWindow).varqPalette().followsChosenAppearance()
+        }
+        .modelContainer(sharedModelContainer)
+        .commandsRemoved()
+    }
+    #endif
 
     /// Every window shares the store, the import queue and the private lock, and keeps its own place in the library.
     private func makeWindow() -> LibraryWindowViewModel {

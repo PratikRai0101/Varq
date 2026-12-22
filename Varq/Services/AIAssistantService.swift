@@ -16,9 +16,9 @@ nonisolated enum AIAssistantUnavailableReason: Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .unsupportedOS: "The assistant needs macOS 26 or later."
-        case .deviceNotEligible: "The assistant needs a Mac that supports Apple Intelligence."
-        case .appleIntelligenceDisabled: "Turn on Apple Intelligence in System Settings to use the assistant."
+        case .unsupportedOS: "The assistant needs \(VarqDevice.pick(mac: "macOS", pad: "iPadOS")) 26 or later."
+        case .deviceNotEligible: "The assistant needs \(VarqDevice.pick(mac: "a Mac", pad: "an iPad")) that supports Apple Intelligence."
+        case .appleIntelligenceDisabled: "Turn on Apple Intelligence in \(VarqDevice.pick(mac: "System Settings", pad: "Settings")) to use the assistant."
         case .modelNotReady: "Apple Intelligence is still getting ready. Try again in a while."
         case .unavailable: "The assistant isn't available right now."
         }
@@ -91,7 +91,7 @@ nonisolated protocol AIAssistantResponding: Sendable {
 /// The system Foundation Models availability adapter.
 nonisolated struct SystemAIAssistantAvailabilityProvider: AIAssistantAvailabilityProviding {
     func availability() -> AIAssistantAvailability {
-        guard #available(macOS 26.0, *) else {
+        guard #available(macOS 26.0, iOS 26.0, *) else {
             return .unavailable(.unsupportedOS)
         }
 
@@ -112,13 +112,13 @@ nonisolated struct SystemAIAssistantAvailabilityProvider: AIAssistantAvailabilit
 
 nonisolated struct SystemAIAssistantResponder: AIAssistantResponding {
     func respond(to prompt: String) async throws -> String {
-        guard #available(macOS 26.0, *) else {
+        guard #available(macOS 26.0, iOS 26.0, *) else {
             throw AIAssistantServiceError.unavailable(.unsupportedOS)
         }
         return try await respondOnSupportedSystem(to: prompt)
     }
 
-    @available(macOS 26.0, *)
+    @available(macOS 26.0, iOS 26.0, *)
     private func respondOnSupportedSystem(to prompt: String) async throws -> String {
         let session = LanguageModelSession()
         let response = try await session.respond(to: prompt)

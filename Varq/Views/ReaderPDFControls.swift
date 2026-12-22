@@ -67,7 +67,7 @@ private struct PDFPageField: View {
                         showPage()
                     }
                 }
-                .onExitCommand {
+                .onEscapeKey {
                     showPage()
                     isFocused = false
                 }
