@@ -36,14 +36,20 @@ enum SystemFilePicker {
         }
     }
     #else
+    /// Strong references to delegates while their pickers are on screen. The picker only holds its delegate weakly.
+    private static var activeAnswers: [FilePickerAnswer] = []
+
     static func pick(_ request: Request) async -> [URL] {
         guard let presenter = frontmostController() else { return [] }
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: request.types)
         picker.allowsMultipleSelection = request.allowsMany
         let answer = FilePickerAnswer()
         picker.delegate = answer
+        activeAnswers.append(answer)
         presenter.present(picker, animated: true)
-        return await withCheckedContinuation { answer.wait($0) }
+        let urls = await withCheckedContinuation { answer.wait($0) }
+        activeAnswers.removeAll { $0 === answer }
+        return urls
     }
 
     private static func frontmostController() -> UIViewController? {
@@ -57,23 +63,21 @@ enum SystemFilePicker {
 }
 
 #if os(iOS)
-/// Turns the picker's delegate calls into one answer. It keeps itself alive until the picker has closed.
-private final class FilePickerAnswer: NSObject, UIDocumentPickerDelegate {
+/// Turns the picker's delegate calls into one answer. `SystemFilePicker` keeps it alive until the picker has closed.
+final class FilePickerAnswer: NSObject, UIDocumentPickerDelegate {
     private var continuation: CheckedContinuation<[URL], Never>?
-    private var keptAlive: FilePickerAnswer?
 
     func wait(_ continuation: CheckedContinuation<[URL], Never>) {
         self.continuation = continuation
-        keptAlive = self
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finish(urls) }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish([]) }
 
     private func finish(_ urls: [URL]) {
-        continuation?.resume(returning: urls)
-        continuation = nil
-        keptAlive = nil
+        guard let continuation else { return }
+        self.continuation = nil
+        continuation.resume(returning: urls)
     }
 }
 #endif
