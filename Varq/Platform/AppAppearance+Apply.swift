@@ -10,13 +10,13 @@ extension AppAppearance {
     static func apply(_ appearance: AppAppearance) {
         #if os(macOS)
         NSApp.appearance = switch appearance {
-        case .light: NSAppearance(named: .aqua)
+        case .light, .eink: NSAppearance(named: .aqua)
         case .indigo, .black, .monochrome: NSAppearance(named: .darkAqua)
         case .system: nil
         }
         #else
         let style: UIUserInterfaceStyle = switch appearance {
-        case .light: .light
+        case .light, .eink: .light
         case .indigo, .black, .monochrome: .dark
         case .system: .unspecified
         }

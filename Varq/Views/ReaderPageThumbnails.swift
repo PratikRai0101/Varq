@@ -18,6 +18,7 @@ struct ReaderPageThumbnail: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .einkPaper(model.isEink)
         .task(id: index) {
             image = await model.thumbnail(ofPage: index, fitting: CGSize(width: size.width * displayScale, height: size.height * displayScale))
         }

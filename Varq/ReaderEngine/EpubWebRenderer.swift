@@ -324,7 +324,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
 
     func drawStroke(from start: CGPoint, to end: CGPoint, in color: HighlightColorTag) async {
-        let ink = color.ink(onDarkPage: appearance.palette.isDark)
+        let ink = color.ink(on: appearance.palette.highlightPaper)
         _ = try? await evaluate(script: """
         (() => {
             let from = { x: \(start.x), y: \(start.y) }, to = { x: \(end.x), y: \(end.y) };
@@ -527,9 +527,9 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 "color": highlight.colorTag
             ]
         }
-        let isDark = appearance.palette.isDark
+        let paper = appearance.palette.highlightPaper
         let colorMap = HighlightColorTag.allCases.map { tag in
-            let ink = tag.ink(onDarkPage: isDark)
+            let ink = tag.ink(on: paper)
             let underline = ink.underline.map { "inset 0 -2px 0 \($0.css)" } ?? "none"
             return "\(tag.rawValue): ['\(ink.fill.css)', '\(ink.text?.css ?? "inherit")', '\(underline)']"
         }.joined(separator: ",\n                ")

@@ -4,17 +4,19 @@ enum ReaderPageTone: String, CaseIterable, Codable, Sendable {
     case light
     case dark
     case sepia
+    case eink
 
     var displayName: String {
         switch self {
         case .light: "Paper"
         case .sepia: "Sepia"
+        case .eink: "E-ink"
         case .dark: "Night"
         }
     }
 
     /// The order the tones are offered in, lightest first.
-    static let displayOrder: [ReaderPageTone] = [.light, .sepia, .dark]
+    static let displayOrder: [ReaderPageTone] = [.light, .sepia, .eink, .dark]
 }
 
 enum ComicReadingDirection: String, CaseIterable, Codable, Sendable {
@@ -174,8 +176,11 @@ struct ReadingAppearance: Codable, Equatable, Sendable {
     var horizontalMargin: Double
     /// What Night looks like. It follows the app's dark style, so it is never saved with a book.
     var nightStyle: VarqDarkTheme
+    /// The app's e-ink look covers every book, whatever tone the book has. It's never saved with one either.
+    var isAppEink = false
 
-    var palette: ReaderPalette { .palette(for: pageTone, nightStyle: nightStyle) }
+    var isEink: Bool { isAppEink || pageTone == .eink }
+    var palette: ReaderPalette { .palette(for: isAppEink ? .eink : pageTone, nightStyle: nightStyle) }
     var lineSpacing: ReadingLineSpacing { .nearest(to: lineHeight) }
 
     init(

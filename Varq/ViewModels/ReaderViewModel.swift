@@ -112,6 +112,9 @@ final class ReaderViewModel: PageTurning {
     var rendererView: PlatformView { renderer.view }
     var supportsComicControls: Bool { renderer.supportedFormat == .cbz }
     var supportsEpubLayoutControls: Bool { renderer.supportedFormat == .epub }
+    /// Comics have no page tone of their own, so only the app's look turns them gray.
+    var isEink: Bool { supportsComicControls ? readingAppearance.isAppEink : readingAppearance.isEink }
+    var isOnDarkGround: Bool { supportsComicControls ? !isEink : readingAppearance.palette.isDark }
     var readsRightToLeft: Bool { supportsComicControls && readingAppearance.comicReadingDirection == .rightToLeft }
     /// EPUB pages come and go with the text size, so only fixed pages can be counted on.
     var fixedPageCount: Int? { supportsEpubLayoutControls ? nil : pagePosition?.pageCount }
@@ -587,9 +590,10 @@ final class ReaderViewModel: PageTurning {
 
     /// Follows the app's look without counting as a change to this book. PDFs have no page tones of their own,
     /// so what surrounds their pages turns light and dark with the app.
-    func followAppearance(isDark: Bool, nightStyle: VarqDarkTheme) async {
+    func followAppearance(isDark: Bool, nightStyle: VarqDarkTheme, isEink: Bool = false) async {
         var appearance = readingAppearance
         appearance.nightStyle = nightStyle
+        appearance.isAppEink = isEink
         if renderer.supportedFormat == .pdf { appearance.pageTone = isDark ? .dark : .light }
         guard appearance != readingAppearance else { return }
         guard openState == .open else {

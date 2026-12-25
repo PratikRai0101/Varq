@@ -13,13 +13,22 @@ struct ReaderPalette: Equatable, Sendable {
     let sun: VarqColor
     let onSun: VarqColor
     let isDark: Bool
+    var highlightPaper = HighlightPaper.light
 
     static func palette(for tone: ReaderPageTone, nightStyle: VarqDarkTheme) -> ReaderPalette {
+        var palette = colors(for: tone, nightStyle: nightStyle)
+        palette.highlightPaper = tone == .eink ? .eink : palette.isDark ? .dark : .light
+        return palette
+    }
+
+    private static func colors(for tone: ReaderPageTone, nightStyle: VarqDarkTheme) -> ReaderPalette {
         switch tone {
         case .light:
             make(page: 0xF5EFE3, ink: 0x2E2717, secondary: 0x6B5C42, raised: 0xFBF8F1, surround: 0xE6DDCB, rule: 0.14, isDark: false)
         case .sepia:
             make(page: 0xF0E6D2, ink: 0x2E2717, secondary: 0x6E5A35, raised: 0xF8F1E3, surround: 0xE0D3B8, rule: 0.16, isDark: false)
+        case .eink:
+            make(page: 0xE6E6E6, ink: 0x1A1A1A, secondary: 0x4D4D4D, raised: 0xF0F0F0, surround: 0xD4D4D4, rule: 0.24, isDark: false, sun: 0x2B2B2B, onSun: 0xF0F0F0)
         case .dark:
             switch nightStyle {
             case .indigo:

@@ -91,6 +91,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         let colorTag: String
     }
     private var shownHighlights: [UUID: ShownHighlight] = [:]
+    private var isEink = false
     /// Nil once the reader picks a size of their own.
     private var pageFit: PDFPageFit? = .fitPage
     private var isFittingPage = false
@@ -381,6 +382,14 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws {
         // PDFKit renders embedded PDF typography, so only the native view's surrounding page tone changes.
         navigationView.setPalette(appearance.palette)
+        if isEink != appearance.isEink {
+            isEink = appearance.isEink
+            // Forgetting how they look makes them be drawn again.
+            for (id, shown) in shownHighlights {
+                shown.page.removeAnnotation(shown.annotation)
+                shownHighlights[id] = nil
+            }
+        }
         // A size picked by hand survives a change of tone.
         if pageFit != nil { setPageFit(appearance.pdfPageFit) }
     }
@@ -644,7 +653,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 
     /// The page keeps its own white paper on every reading tone.
     private func annotationColor(for colorTag: String) -> PlatformColor {
-        PlatformColor((HighlightColorTag(rawValue: colorTag) ?? .saffron).ink(onDarkPage: false).fill.color)
+        PlatformColor((HighlightColorTag(rawValue: colorTag) ?? .saffron).ink(on: isEink ? .eink : .light).fill.color)
     }
 
     func goForward() async throws -> Bool {

@@ -265,6 +265,28 @@ struct ReaderViewModelTests {
         #expect(other.readingAppearance.fontSize == ReadingAppearance.defaultFontSize)
     }
 
+    @Test func theAppsEinkLookCoversEveryBookWithoutChangingIt() async throws {
+        let locator = try epubLocator(progression: 0)
+        let first = book()
+        let viewModel = ReaderViewModel(book: first, bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        await viewModel.open()
+        await viewModel.setPageTone(.sepia)
+        let saved = first.readingAppearanceData
+
+        await viewModel.followAppearance(isDark: false, nightStyle: .indigo, isEink: true)
+        #expect(viewModel.isEink)
+        #expect(viewModel.readingAppearance.palette == .palette(for: .eink, nightStyle: .indigo))
+        #expect(first.readingAppearanceData == saved)
+
+        await viewModel.followAppearance(isDark: false, nightStyle: .indigo)
+        #expect(!viewModel.isEink)
+        #expect(viewModel.readingAppearance.pageTone == .sepia)
+
+        await viewModel.setPageTone(.eink)
+        #expect(viewModel.isEink)
+        #expect(ReaderViewModel(book: first, bookURL: bookURL, renderer: FakeBookRenderer(locator: locator)).isEink)
+    }
+
     @Test func reflowsTheRendererWhenTheReaderViewportChanges() async throws {
         let locator = try epubLocator(progression: 0)
         let renderer = FakeBookRenderer(locator: locator)

@@ -6,6 +6,7 @@ struct ReaderView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.varqDarkTheme) private var darkTheme
+    @Environment(\.isAppEink) private var isAppEink
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isReaderSettled) private var isSettled
     @Environment(\.varqTextScale) private var textScale
@@ -78,12 +79,12 @@ struct ReaderView: View {
         .readerPalette(for: model)
         #if os(iOS)
         // The status bar keeps the system's colour, which can't be read on every page tone.
-        .statusBarHidden(!(screen.isBarShown || model.ink.isWriting || model.notebook.openPage != nil) || isGroundDark != (colorScheme == .dark))
+        .statusBarHidden(!(screen.isBarShown || model.ink.isWriting || model.notebook.openPage != nil) || model.isOnDarkGround != (colorScheme == .dark))
         #endif
         .focusedSceneValue(\.openReader, OpenReader(model: model, screen: screen, close: close))
         .task {
             model.configurePersistence(using: modelContext)
-            await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme)
+            await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme, isEink: isAppEink)
             await model.open()
             if model.openState == .cancelled { close() }
         }
@@ -97,6 +98,7 @@ struct ReaderView: View {
         // Pages turned while writing would have put the bar away the moment Done was tapped.
         .onChange(of: model.ink.isWriting) { screen.revealBar() }
         .onChange(of: darkTheme) { followAppearance() }
+        .onChange(of: isAppEink) { followAppearance() }
         .onChange(of: model.readingAidInProgress) { _, kind in if kind != nil { screen.showAssistant() } }
         .onChange(of: model.generatedReadingAid) { _, aid in
             if let aid { assistantCompletionService.announceCompletion(title: "\(aid.kind.displayName) is ready") }
@@ -106,12 +108,8 @@ struct ReaderView: View {
 
     private var isCovered: Bool { screen.isReviewing || model.notebook.openPage != nil }
 
-    #if os(iOS)
-    private var isGroundDark: Bool { model.supportsComicControls || model.readingAppearance.palette.isDark }
-    #endif
-
     private func followAppearance() {
-        Task { await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme) }
+        Task { await model.followAppearance(isDark: colorScheme == .dark, nightStyle: darkTheme, isEink: isAppEink) }
     }
 
     private func perform(_ key: ReaderKey) -> Bool {
@@ -227,7 +225,7 @@ private struct ReaderDesk: View {
         PageTurnOverlay(
             turner: turner, canvas: canvasFrame,
             paper: model.supportsEpubLayoutControls ? palette.raised : .varqPaperBack,
-            shadow: model.readingAppearance.palette.isDark || model.supportsComicControls ? .varqTurnShadowNight : .varqTurnShadowDeep
+            shadow: model.isOnDarkGround ? .varqTurnShadowNight : .varqTurnShadowDeep
         ) { face in
             let image = Image(platformImage: face.image).resizable()
             if model.supportsEpubLayoutControls {
@@ -340,6 +338,7 @@ private struct ReaderCanvas: View {
             NativeRendererView(rendererView: model.rendererView, selection: model.selection?.bounds, ink: model.ink, isDarkPage: model.isInkOnDarkPage, touched: touched)
             #endif
         }
+        .einkPaper(model.isEink)
         .overlay {
             if let bounds = model.markedBounds {
                 GeometryReader { geometry in
@@ -364,7 +363,8 @@ private struct ReaderCanvas: View {
                 }
             }
         }
-        .onChange(of: reduceMotion, initial: true) { turner.reducesMotion = reduceMotion }
+        // An e-ink screen can't show paper moving, so its pages change at once.
+        .onChange(of: reduceMotion || model.isEink, initial: true) { _, isStill in turner.reducesMotion = isStill }
         .onChange(of: screen.requestedTurn) { _, turn in if let turn { turner.turn(turn.direction) } }
         // The bar leaves with the page, but not while the page may still come back.
         .onChange(of: model.pagesTurned) { screen.pageTurned() }
