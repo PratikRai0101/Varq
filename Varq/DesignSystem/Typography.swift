@@ -55,6 +55,8 @@ enum VarqLayout {
     static let pageTurnFlickSpeed: CGFloat = 350
     /// Around selected text a finger is moving one of its handles.
     static let selectionHandleReach: CGFloat = 44
+    /// A Pencil line that drifts less than this up or down was meant for one line of text.
+    static let pencilLineDrift: CGFloat = 16
     /// Taps this close to a side of the page turn it.
     static let tapZoneFraction: CGFloat = 0.18
     static let tapZoneMaximum: CGFloat = 150

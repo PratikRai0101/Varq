@@ -205,6 +205,15 @@ struct TextHighlightAnchor: Codable, Equatable, Sendable {
 
 extension TextHighlightAnchor {
     /// Whether both cover some of the same text. Places without character positions only match when equal.
+    func contains(_ other: TextHighlightAnchor) -> Bool {
+        guard locator.isInSameResource(as: other.locator) else { return false }
+        if self == other { return true }
+        guard precision == .exactTextRange, other.precision == .exactTextRange,
+              let start = startOffset, let end = endOffset,
+              let otherStart = other.startOffset, let otherEnd = other.endOffset else { return false }
+        return start <= otherStart && otherEnd <= end
+    }
+
     func overlaps(_ other: TextHighlightAnchor) -> Bool {
         guard locator.isInSameResource(as: other.locator) else { return false }
         if self == other { return true }

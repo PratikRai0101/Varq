@@ -163,6 +163,17 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         return true
     }
 
+    func highlight(at point: CGPoint) async -> PickedHighlight? {
+        guard let pdfView = navigationView.renderedView as? PDFView, let page = pdfView.page(for: point, nearest: false) else { return nil }
+        let place = pdfView.convert(point, to: page)
+        for annotation in page.annotations.reversed() where annotation.bounds.contains(place) {
+            guard let name = annotation.userName, name.hasPrefix("varq-highlight:"),
+                  let id = UUID(uuidString: String(name.dropFirst("varq-highlight:".count))) else { continue }
+            return PickedHighlight(id: id, bounds: pdfView.convert(annotation.bounds, from: page))
+        }
+        return nil
+    }
+
     func selectText(from start: CGPoint, to end: CGPoint) async {
         guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
               let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return }
@@ -400,7 +411,8 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
                 addHighlightAnnotation(
                     for: normalizedRects.map { $0.rect(within: pageBounds) },
                     to: page,
-                    colorTag: highlight.colorTag
+                    colorTag: highlight.colorTag,
+                    id: highlight.id
                 )
             case .coarsePagePosition:
                 guard let approximatePosition = anchor.approximatePosition else {
@@ -409,7 +421,8 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
                 addLegacyCoarseHighlight(
                     at: approximatePosition,
                     to: page,
-                    colorTag: highlight.colorTag
+                    colorTag: highlight.colorTag,
+                    id: highlight.id
                 )
             case .exactTextRange:
                 continue
@@ -502,7 +515,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         }
     }
 
-    private func addHighlightAnnotation(for rects: [CGRect], to page: PDFPage, colorTag: String) {
+    private func addHighlightAnnotation(for rects: [CGRect], to page: PDFPage, colorTag: String, id: UUID) {
         let nonEmptyRects = rects.filter { !$0.isNull && !$0.isEmpty }
         guard let bounds = nonEmptyRects.reduce(nil as CGRect?, { partialResult, rect in
             partialResult?.union(rect) ?? rect
@@ -522,13 +535,15 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         }
         annotation.color = annotationColor(for: colorTag)
         annotation.contents = "varq-highlight"
+        annotation.userName = "varq-highlight:\(id.uuidString)"
         page.addAnnotation(annotation)
     }
 
     private func addLegacyCoarseHighlight(
         at approximatePosition: Double,
         to page: PDFPage,
-        colorTag: String
+        colorTag: String,
+        id: UUID
     ) {
         let pageBounds = page.bounds(for: .mediaBox)
         guard pageBounds.width > 0, pageBounds.height > 0 else {
@@ -551,7 +566,8 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
                 )
             ],
             to: page,
-            colorTag: colorTag
+            colorTag: colorTag,
+            id: id
         )
     }
 
@@ -605,7 +621,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 }
 
 #if os(iOS)
-extension PDFBookRenderer: TapTargetProviding, TextStrokeSelecting { }
+extension PDFBookRenderer: TapTargetProviding, TextStrokeSelecting, HighlightHitTesting { }
 #endif
 
 /// An ink circle with the note's number, drawn on the page itself.

@@ -691,16 +691,44 @@ struct ReaderViewModelTests {
         renderer.strokeAnchor = try TextHighlightAnchor(locator: locator, startOffset: 20, endOffset: 25, quote: TextQuoteSelector(exact: "drawn"))
         let end = CGPoint(x: 90, y: 10)
 
-        await viewModel.drawHighlight(from: .zero, to: end, isFinished: false)
+        await viewModel.follow(PencilStroke(start: .zero, end: end, isFinished: false))
         renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
         #expect(viewModel.selection == nil)
         #expect(book.highlights.count == 1)
 
-        await viewModel.drawHighlight(from: .zero, to: end, isFinished: true)
+        await viewModel.follow(PencilStroke(start: .zero, end: end, isFinished: true))
         #expect(renderer.strokes.count == 2)
         #expect(viewModel.annotations.highlights.map(\.color) == [.highlightPink, .highlightPink])
         renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
         #expect(viewModel.selection != nil)
+    }
+
+    @Test func aDrawnHighlightKeepsItsChoicesOpen() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.strokeAnchor = try TextHighlightAnchor(locator: locator, startOffset: 20, endOffset: 25, quote: TextQuoteSelector(exact: "drawn"))
+        let stroke = PencilStroke(start: CGPoint(x: 10, y: 10), end: CGPoint(x: 90, y: 10), isFinished: true)
+        await viewModel.follow(stroke)
+        #expect(viewModel.markedBounds == stroke.bounds)
+
+        await viewModel.mark(in: .highlightGreen)
+        #expect(book.highlights.map(\.colorTag) == ["highlightGreen"])
+        #expect(viewModel.lastHighlightColor == .highlightGreen)
+
+        // Going over it again picks it, and doesn't add another.
+        #expect(await viewModel.handlesTap(at: .zero))
+        #expect(viewModel.markedBounds == nil)
+        await viewModel.follow(stroke)
+        #expect(viewModel.annotations.highlights.count == 1)
+
+        await viewModel.noteOnMarkedText()
+        #expect(viewModel.noteEditorState != nil)
+        #expect(viewModel.pickedHighlight == nil)
+
+        await viewModel.follow(stroke)
+        await viewModel.deletePickedHighlight()
+        #expect(viewModel.annotations.highlights.isEmpty)
+        #expect(viewModel.markedBounds == nil)
     }
 
     @Test func aNoteOnAPassageMarksIt() async throws {

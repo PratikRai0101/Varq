@@ -22,7 +22,7 @@ struct NativeRendererView: UIViewRepresentable {
     enum Touch {
         case tap(CGPoint, in: CGSize)
         case swipe(PageTurnDirection)
-        case pencil(from: CGPoint, to: CGPoint, isFinished: Bool)
+        case pencil(PencilStroke)
     }
 
     let rendererView: UIView
@@ -48,6 +48,7 @@ struct NativeRendererView: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var touched: @MainActor (Touch) -> Void
         var selection: CGRect?
+        private var pencil: UIPanGestureRecognizer?
         private var swipe: UIPanGestureRecognizer?
         private var room = PageSwipe.Room()
         private var hasTurned = false
@@ -69,6 +70,7 @@ struct NativeRendererView: UIViewRepresentable {
             self.swipe = swipe
             let pencil = UIPanGestureRecognizer(target: self, action: #selector(drawn))
             pencil.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+            self.pencil = pencil
             recognizers = [tap, pencil, swipe]
             for recognizer in recognizers {
                 recognizer.delegate = self
@@ -120,9 +122,10 @@ struct NativeRendererView: UIViewRepresentable {
             case .began:
                 let moved = recognizer.translation(in: view)
                 pencilStart = CGPoint(x: point.x - moved.x, y: point.y - moved.y)
-                touched(.pencil(from: pencilStart, to: point, isFinished: false))
-            case .changed: touched(.pencil(from: pencilStart, to: point, isFinished: false))
-            case .ended: touched(.pencil(from: pencilStart, to: point, isFinished: true))
+                touched(.pencil(PencilStroke(start: pencilStart, end: point, isFinished: false)))
+            case .changed: touched(.pencil(PencilStroke(start: pencilStart, end: point, isFinished: false)))
+            // A line the system interrupts still counts, or it would hang there half drawn.
+            case .ended, .cancelled: touched(.pencil(PencilStroke(start: pencilStart, end: point, isFinished: true)))
             default: break
             }
         }
@@ -147,7 +150,14 @@ struct NativeRendererView: UIViewRepresentable {
             return true
         }
 
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            recognizer !== pencil && other !== pencil
+        }
+
+        /// The page's own scrolling and selecting wait until the Pencil has turned out not to be drawing.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            recognizer === pencil && !recognizers.contains(other)
+        }
     }
 }
 

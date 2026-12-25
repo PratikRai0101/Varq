@@ -65,21 +65,23 @@ private struct ReaderTrack: View {
     }
 }
 
-/// Appears over selected text.
+/// Appears over selected text, and over a highlight that was just drawn or tapped.
 struct ReaderSelectionBar: View {
     let model: ReaderViewModel
     let explain: () -> Void
 
+    private var picked: ReaderAnnotation? { model.pickedAnnotation }
+
     var body: some View {
         HStack(spacing: 0) {
             ForEach(HighlightColorTag.offered, id: \.self) { color in
-                Button { Task { _ = await model.createHighlight(color: color) } } label: {
+                Button { Task { await model.mark(in: color) } } label: {
                     Circle()
                         .fill(color.varqColor)
                         .frame(width: VarqReaderLayout.paletteDot, height: VarqReaderLayout.paletteDot)
                         .overlay {
-                            // The Pencil draws in this one.
-                            if VarqDevice.isTouch, color == model.lastHighlightColor {
+                            // The highlight's own color, or the one the Pencil draws in.
+                            if VarqDevice.isTouch, color == (picked?.color ?? model.lastHighlightColor) {
                                 Circle().strokeBorder(Color.varqOnSelectionBar, lineWidth: VarqStroke.focus).padding(-VarqSpacing.tight)
                             }
                         }
@@ -87,16 +89,17 @@ struct ReaderSelectionBar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SelectionBarButtonStyle())
-                .accessibilityLabel("Highlight in \(color.displayName.lowercased())")
+                .accessibilityLabel(picked == nil ? "Highlight in \(color.displayName.lowercased())" : "Change to \(color.displayName.lowercased())")
                 .help("Highlight in \(color.displayName.lowercased())")
             }
             Color.varqOnSelectionBar.opacity(VarqOpacity.selectionBarDivider)
                 .frame(width: VarqSpacing.hairline, height: VarqReaderLayout.paletteDividerHeight)
                 .padding(.horizontal, VarqSpacing.snug)
-            action("Note", "note.text") { Task { await model.beginNote() } }
+            action(picked?.noteText == nil ? "Note" : "Edit note", "note.text") { Task { await model.noteOnMarkedText() } }
             if VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
-            action("Copy", "doc.on.doc", perform: model.copySelectedText)
+            action("Copy", "doc.on.doc", perform: model.copyMarkedText)
             if !VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
+            if picked != nil { action("Delete", "trash") { Task { await model.deletePickedHighlight() } } }
         }
         .padding(.horizontal, VarqDevice.pick(mac: VarqSpacing.tight, pad: VarqSpacing.compact))
         .scaledFrame(height: VarqReaderLayout.paletteHeight)
@@ -107,7 +110,7 @@ struct ReaderSelectionBar: View {
         .varqBarTextSize()
         .fixedSize()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Selected text")
+        .accessibilityLabel(picked == nil ? "Selected text" : "Highlight")
     }
 
     private func action(_ title: String, _ symbol: String, perform: @escaping () -> Void) -> some View {

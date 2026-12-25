@@ -63,6 +63,14 @@ final class ReaderViewModel {
     /// Text picked on the page that can be highlighted, noted, copied or explained.
     private(set) var selection: ReaderSelection?
     private(set) var annotations = ReaderAnnotations()
+    /// The highlight on the page whose choices are showing.
+    private(set) var pickedHighlight: PickedHighlight?
+    var pickedAnnotation: ReaderAnnotation? {
+        pickedHighlight.flatMap { picked in annotations.highlights.first { $0.highlight?.id == picked.id } }
+    }
+    /// What the bar over the page belongs to: selected text, or a highlight.
+    var markedBounds: CGRect? { selection?.bounds ?? (pickedAnnotation == nil ? nil : pickedHighlight?.bounds) }
+    private let pencilStrokes = PencilStrokeQueue()
     /// Pictures in this chapter that couldn't be shown, until the reader dismisses the notice.
     private(set) var missingImageCount = 0
     private var dismissedImagesSpineIndex: Int?
@@ -187,10 +195,12 @@ final class ReaderViewModel {
         (renderer as? any TextSelectionProviding)?.setSelectionHandler { [weak self] selection in
             guard let self, !isDrawingHighlight else { return }
             self.selection = selection
+            if selection != nil { pickedHighlight = nil }
         }
         (renderer as? any PageZoomProviding)?.setZoomHandler { [weak self] zoom in
             self?.zoom = zoom
             self?.isZoomedByHand = true
+            self?.pickedHighlight = nil
         }
     }
 
@@ -322,6 +332,7 @@ final class ReaderViewModel {
 
     /// Text that is still selected has moved with the new layout.
     private func refreshSelection() async {
+        pickedHighlight = nil
         guard selection != nil else { return }
         selection = try? await (renderer as? any TextSelectionProviding)?.currentSelection()
     }
@@ -437,6 +448,36 @@ final class ReaderViewModel {
         }
     }
 
+    // MARK: The bar over marked text
+
+    /// Highlights the selected text and keeps its choices open, or recolors the highlight they belong to.
+    func mark(in color: HighlightColorTag) async {
+        if let pickedAnnotation {
+            await setColor(color, of: pickedAnnotation)
+            lastHighlightColor = color
+        } else if let bounds = selection?.bounds, let highlight = await createHighlight(color: color), VarqDevice.isTouch {
+            pickedHighlight = PickedHighlight(id: highlight.id, bounds: bounds)
+        }
+    }
+
+    func noteOnMarkedText() async {
+        guard let pickedAnnotation else { return await beginNote() }
+        pickedHighlight = nil
+        editNote(of: pickedAnnotation)
+    }
+
+    func copyMarkedText() {
+        guard let pickedAnnotation else { return copySelectedText() }
+        copy(pickedAnnotation.quote ?? "")
+        pickedHighlight = nil
+    }
+
+    func deletePickedHighlight() async {
+        guard let highlight = pickedAnnotation?.highlight else { return }
+        pickedHighlight = nil
+        _ = await deleteHighlight(highlight)
+    }
+
     /// A note on the selected text, or on the page when nothing is selected.
     func beginNote() async {
         guard let anchor = try? await selectedAnchor() else { return beginPageNote() }
@@ -454,7 +495,11 @@ final class ReaderViewModel {
         }
         // Holding a word selects it, and lifting the finger afterwards counts as a tap.
         if await hasSelectedText() { return true }
-        return await (renderer as? any TapTargetProviding)?.hasTapTarget(at: point) ?? false
+        let wasPicked = pickedHighlight != nil
+        pickedHighlight = nil
+        if await (renderer as? any TapTargetProviding)?.hasTapTarget(at: point) == true { return true }
+        pickedHighlight = await (renderer as? any HighlightHitTesting)?.highlight(at: point)
+        return wasPicked || pickedHighlight != nil
     }
 
     /// A finger dragging the end of a selection moves sideways too, and must not turn the page.
@@ -464,14 +509,29 @@ final class ReaderViewModel {
     }
 
     /// Follows the Pencil along a line, and highlights what it passed over once it's lifted.
-    func drawHighlight(from start: CGPoint, to end: CGPoint, isFinished: Bool) async {
+    func follow(_ stroke: PencilStroke) async {
+        await pencilStrokes.add(stroke.straightened) { await drawHighlight(along: $0) }
+    }
+
+    private func drawHighlight(along stroke: PencilStroke) async {
         guard let renderer = renderer as? any TextStrokeSelecting else { return }
         isDrawingHighlight = true
         selection = nil
-        await renderer.selectText(from: start, to: end)
-        guard isFinished else { return }
-        _ = await createHighlight(color: lastHighlightColor)
-        isDrawingHighlight = false
+        pickedHighlight = nil
+        await renderer.selectText(from: stroke.start, to: stroke.end)
+        guard stroke.isFinished else { return }
+        defer { isDrawingHighlight = false }
+        let bounds = try? await (renderer as? any TextSelectionProviding)?.currentSelection()?.bounds
+        let drawn = try? await selectedAnchor()
+        // Going over a highlight again picks it instead of laying a second one on top.
+        let existing = annotations.highlights.first { annotation in
+            drawn.flatMap { annotation.anchor.textSelection?.contains($0) } == true
+        }?.highlight
+        if existing != nil { await clearSelection() }
+        guard let highlight = if let existing { existing } else { await createHighlight(color: lastHighlightColor) } else {
+            return await clearSelection()
+        }
+        pickedHighlight = PickedHighlight(id: highlight.id, bounds: bounds ?? stroke.bounds)
     }
 
     func copySelectedText() {
@@ -490,6 +550,7 @@ final class ReaderViewModel {
 
     private func selectedAnchor() async throws -> TextHighlightAnchor? {
         if let selection { return selection.anchor }
+        if let picked = pickedAnnotation?.anchor.textSelection { return picked }
         return try await (renderer as? any TextSelectionProviding)?.selectedTextHighlightAnchor()
     }
 
@@ -692,6 +753,7 @@ final class ReaderViewModel {
 
     func navigate(to annotation: ReaderAnnotation) async {
         selection = nil
+        pickedHighlight = nil
         do {
             if let anchor = annotation.anchor.textSelection {
                 try await renderer.navigate(to: anchor)
@@ -841,6 +903,7 @@ final class ReaderViewModel {
 
     private func navigate(_ operation: () async throws -> Bool) async -> Bool {
         selection = nil
+        pickedHighlight = nil
         do {
             let didNavigate = try await operation()
             currentLocator = renderer.currentLocator

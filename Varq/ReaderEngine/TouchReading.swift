@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// A page that has something of its own to tap, such as a note's number, where a tap must not turn the page.
@@ -54,5 +55,50 @@ struct PageSwipe {
         guard abs(translation.x) > abs(translation.y), abs(translation.x) >= VarqLayout.pageTurnSwipeDistance || isFlick else { return nil }
         if translation.x < 0 { return room.right ? nil : .forward }
         return room.left ? nil : .backward
+    }
+}
+
+/// A highlight chosen on the page, by drawing it or tapping it, and where it is in the renderer's view.
+struct PickedHighlight: Equatable {
+    let id: UUID
+    let bounds: CGRect
+}
+
+@MainActor
+protocol HighlightHitTesting: AnyObject {
+    func highlight(at point: CGPoint) async -> PickedHighlight?
+}
+
+/// The Pencil's way across the text so far.
+struct PencilStroke: Equatable {
+    let start: CGPoint
+    let end: CGPoint
+    let isFinished: Bool
+
+    /// Hands wobble, and a line that slips a little shouldn't take the next line of text with it.
+    var straightened: PencilStroke {
+        guard abs(end.y - start.y) < VarqLayout.pencilLineDrift else { return self }
+        return PencilStroke(start: start, end: CGPoint(x: end.x, y: start.y), isFinished: isFinished)
+    }
+
+    var bounds: CGRect {
+        CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
+    }
+}
+
+/// Handles the Pencil's movements one after another. Positions it has already moved on from are skipped, but
+/// the end of a line never is.
+@MainActor
+final class PencilStrokeQueue {
+    private var waiting: [PencilStroke] = []
+    private var isBusy = false
+
+    func add(_ stroke: PencilStroke, draw: (PencilStroke) async -> Void) async {
+        if waiting.last?.isFinished == false { waiting.removeLast() }
+        waiting.append(stroke)
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        while !waiting.isEmpty { await draw(waiting.removeFirst()) }
     }
 }

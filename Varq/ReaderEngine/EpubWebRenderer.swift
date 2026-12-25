@@ -293,6 +293,22 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
     #endif
 
+    func highlight(at point: CGPoint) async -> PickedHighlight? {
+        let result = try? await evaluate(script: """
+        (() => {
+            const id = document.elementFromPoint(\(point.x), \(point.y))?.closest('mark.varq-highlight')?.dataset.id;
+            if (!id) return null;
+            const lines = [...document.querySelectorAll('mark.varq-highlight')].filter(mark => mark.dataset.id === id)
+                .flatMap(mark => [...mark.getClientRects()]).filter(line => line.right > 0 && line.left < window.innerWidth);
+            const x = Math.min(...lines.map(line => line.left)), y = Math.min(...lines.map(line => line.top));
+            const width = Math.max(...lines.map(line => line.right)) - x, height = Math.max(...lines.map(line => line.bottom)) - y;
+            return JSON.stringify({ id, x, y, width, height });
+        })();
+        """)
+        guard let result, let mark = try? decode(WebPickedHighlight.self, from: result), let id = UUID(uuidString: mark.id) else { return nil }
+        return PickedHighlight(id: id, bounds: CGRect(x: mark.x, y: mark.y, width: mark.width, height: mark.height))
+    }
+
     func selectText(from start: CGPoint, to end: CGPoint) async {
         _ = try? await evaluate(script: """
         (() => {
@@ -435,6 +451,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 return nil
             }
             return [
+                "id": highlight.id.uuidString,
                 "start": start,
                 "end": end,
                 "color": highlight.colorTag
@@ -485,6 +502,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                         range.setEnd(info.node, end - info.start);
                         const mark = document.createElement('mark');
                         mark.className = 'varq-highlight';
+                        mark.dataset.id = highlight.id;
                         const [fill, text, underline] = colorMap[highlight.color] || colorMap.saffron;
                         mark.style.background = fill;
                         mark.style.color = text;
@@ -1036,12 +1054,13 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
 
     private func serializeAnchors(_ anchors: [[String: Any]]) -> String {
         let items = anchors.compactMap { anchor -> WebHighlight? in
-            guard let start = anchor["start"] as? Int,
+            guard let id = anchor["id"] as? String,
+                  let start = anchor["start"] as? Int,
                   let end = anchor["end"] as? Int,
                   let color = anchor["color"] as? String else {
                 return nil
             }
-            return WebHighlight(start: start, end: end, color: color)
+            return WebHighlight(id: id, start: start, end: end, color: color)
         }
         guard let data = try? JSONEncoder().encode(items),
               let json = String(data: data, encoding: .utf8) else {
@@ -1065,7 +1084,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
 }
 
-extension EpubWebRenderer: TextStrokeSelecting { }
+extension EpubWebRenderer: TextStrokeSelecting, HighlightHitTesting { }
 #if os(iOS)
 extension EpubWebRenderer: TapTargetProviding { }
 #endif
@@ -1082,7 +1101,13 @@ private struct WebTextSelection: Decodable {
     let suffix: String?
 }
 
+private struct WebPickedHighlight: Decodable {
+    let id: String
+    let x, y, width, height: Double
+}
+
 private struct WebHighlight: Encodable {
+    let id: String
     let start: Int
     let end: Int
     let color: String

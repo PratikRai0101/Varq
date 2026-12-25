@@ -274,9 +274,9 @@ private struct ReaderCanvas: View {
             }
         }
         .overlay {
-            if let selection = model.selection {
+            if let bounds = model.markedBounds {
                 GeometryReader { geometry in
-                    ReaderSelectionBarPlacement(selection: selection.bounds, size: geometry.size) {
+                    ReaderSelectionBarPlacement(selection: bounds, size: geometry.size) {
                         ReaderSelectionBar(model: model) {
                             screen.showAssistant()
                             Task { await model.requestReadingAid(.explain) }
@@ -327,8 +327,7 @@ private struct ReaderCanvas: View {
             case let .swipe(direction):
                 screen.turn(direction)
                 await model.clearSelection()
-            case let .pencil(start, end, isFinished):
-                await model.drawHighlight(from: start, to: end, isFinished: isFinished)
+            case let .pencil(stroke): await model.follow(stroke)
             }
         }
     }
