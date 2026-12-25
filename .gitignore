@@ -7,3 +7,6 @@ xcuserdata/
 # Local symlink to macOS system fonts for design mockups (never commit Apple fonts)
 design/v2/.fonts
 .DS_Store
+
+# Output of scripts/build-mac-download.sh
+/build/
