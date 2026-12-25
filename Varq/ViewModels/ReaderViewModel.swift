@@ -120,9 +120,12 @@ final class ReaderViewModel {
     }
     /// The chapter a place belongs to, ignoring the sections inside it.
     func chapter(at locator: BookLocator, page: Int?) -> ReaderTableOfContentsEntry? {
+        chapter(spineIndex: locator.spineIndex, page: page)
+    }
+    private func chapter(spineIndex: Int, page: Int?) -> ReaderTableOfContentsEntry? {
         tableOfContents.last { entry in
             guard entry.depth == 0 else { return false }
-            if entry.locator.spineIndex != locator.spineIndex { return entry.locator.spineIndex < locator.spineIndex }
+            if entry.locator.spineIndex != spineIndex { return entry.locator.spineIndex < spineIndex }
             return (entry.page ?? 0) <= (page ?? .max)
         }
     }
@@ -292,6 +295,19 @@ final class ReaderViewModel {
             try await renderer.go(to: BookLocator(format: renderer.supportedFormat, spineIndex: index, progression: 0))
             return true
         }
+    }
+
+    /// Opens the page something was kept on.
+    func show(spineIndex: Int, textOffset: Int) async {
+        _ = await navigate {
+            try await (renderer as? any PagePlaceProviding)?.go(toSpineIndex: spineIndex, textOffset: textOffset)
+            return true
+        }
+    }
+
+    func place(spineIndex: Int, textOffset: Int) -> (page: Int?, chapter: String?) {
+        let page = (renderer as? any PagePlaceProviding)?.pageNumber(spineIndex: spineIndex, textOffset: textOffset)
+        return (page, chapter(spineIndex: spineIndex, page: page)?.title)
     }
 
     /// Quick swipes wait for the page before them. Two turns at once could cancel a chapter that was still loading.

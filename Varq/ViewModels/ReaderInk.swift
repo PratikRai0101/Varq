@@ -10,7 +10,7 @@ final class ReaderInk {
     /// The canvas for the pages on screen. A new number means new pages, and the view loads them.
     struct Sheet {
         let number: Int
-        let places: [InkPlace]
+        let places: [PagePlace]
         let frames: [CGRect]
         var drawing: PKDrawing
     }
@@ -44,6 +44,27 @@ final class ReaderInk {
 
     var frames: [CGRect] { provider?.inkFrames ?? [] }
 
+    /// Pages with writing on them, in reading order.
+    var writtenPages: [PageDrawing] {
+        book.drawings.filter { !$0.isDeleted }.sorted { ($0.spineIndex, $0.textOffset) < ($1.spineIndex, $1.textOffset) }
+    }
+
+    func isOnScreen(_ drawing: PageDrawing) -> Bool {
+        sheet?.places.contains { $0.contains(spineIndex: drawing.spineIndex, textOffset: drawing.textOffset) } == true
+    }
+
+    func delete(_ drawing: PageDrawing) async {
+        guard let modelContext else { return }
+        do {
+            modelContext.delete(drawing)
+            try modelContext.save()
+            errorMessage = nil
+        } catch {
+            errorMessage = "Varq couldn't delete that writing."
+        }
+        await refresh()
+    }
+
     func startWriting() async {
         isWriting = true
         if sheet == nil { await refresh() }
@@ -73,7 +94,7 @@ final class ReaderInk {
         guard let provider, isWriting || !book.drawings.isEmpty else { return hide() }
         number += 1
         let requested = number
-        let places = await provider.inkPlaces()
+        let places = await provider.placesOnScreen()
         let frames = provider.inkFrames
         // A page turned in the meantime asks again.
         guard requested == number else { return }
@@ -137,7 +158,7 @@ final class ReaderInk {
         canRedo = history?.canRedo ?? false
     }
 
-    private func stored(in place: InkPlace) -> [PageDrawing] {
+    private func stored(in place: PagePlace) -> [PageDrawing] {
         book.drawings
             .filter { !$0.isDeleted && place.contains(spineIndex: $0.spineIndex, textOffset: $0.textOffset) }
             .sorted { $0.textOffset < $1.textOffset }

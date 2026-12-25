@@ -154,6 +154,34 @@ struct EpubWebRendererTests {
         #expect(renderer.pagePosition == nil)
     }
 
+    @Test func aKeptPageIsFoundAgainWhenTheTextIsLarger() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // One long paragraph, so every page starts in the middle of it.
+        let filler = (1...900).map { "word\($0)" }.joined(separator: " ")
+        let book = try makeIsolationEpub(in: root, chapter: """
+        <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Tides</title></head><body><p>\(filler)</p></body></html>
+        """)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: 600, height: 500), configuration: config)
+        let renderer = EpubWebRenderer(webView: webView, publicationService: EpubPublicationService(), sessionRootDirectory: root)
+        try await renderer.open(bookURL: book)
+        #expect(try await renderer.goForward())
+        #expect(try await renderer.goForward())
+        let kept = try #require(await renderer.placesOnScreen().first)
+        #expect(kept.start > 0)
+
+        for fontSize in [18.0, 26] {
+            try await renderer.updateReadingAppearance(ReadingAppearance(fontSize: fontSize))
+            try await renderer.go(to: BookLocator(format: .epub, spineIndex: 0, resourceHref: renderer.currentLocator?.resourceHref, progression: 0))
+            #expect(await renderer.placesOnScreen().first?.contains(spineIndex: 0, textOffset: kept.start) == false)
+            try await renderer.go(toSpineIndex: 0, textOffset: kept.start)
+            #expect(await renderer.placesOnScreen().contains { $0.contains(spineIndex: 0, textOffset: kept.start) })
+        }
+        await renderer.close()
+    }
+
     @Test func bookAuthoredScriptsDoNotExecuteButReaderScriptsStillWork() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

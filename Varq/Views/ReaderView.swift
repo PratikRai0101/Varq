@@ -88,6 +88,8 @@ struct ReaderView: View {
         }
         .onChange(of: isSettled, initial: true) { model.isSavingHeld = !isSettled }
         .onChange(of: colorScheme) { followAppearance() }
+        // Pages turned while writing would have put the bar away the moment Done was tapped.
+        .onChange(of: model.ink.isWriting) { screen.revealBar() }
         .onChange(of: darkTheme) { followAppearance() }
         .onChange(of: model.readingAidInProgress) { _, kind in if kind != nil { screen.showAssistant() } }
         .onChange(of: model.generatedReadingAid) { _, aid in
@@ -167,7 +169,7 @@ private struct ReaderDesk: View {
                 .animation(reduceMotion ? nil : VarqMotion.chromeFade, value: isBarShown)
                 .opacity(isSettled ? 1 : 0)
             HStack(spacing: 0) {
-                if screen.isSidebarShown, !model.supportsComicControls { ReaderSidebar(model: model, screen: screen) }
+                if screen.isSidebarShown { ReaderSidebar(model: model, screen: screen) }
                 page.frame(maxWidth: .infinity, maxHeight: .infinity)
                 if screen.isAssistantShown { ReaderAssistantPanel(model: model, screen: screen) }
             }

@@ -110,6 +110,7 @@ See `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`.
 - [x] Library, reader and settings laid out for touch, upright and on their side
 - [x] Read by tap, swipe, held selection and Pencil
 - [x] Write on EPUB, PDF and comic pages (`docs/adr/0014-store-page-writing-beside-the-book.md`)
+- [x] List the pages with writing on them in the sidebar
 - [ ] Check the Pencil, Face ID and Touch ID on a real iPad
 - [x] Follow the system's larger text sizes, with the list layout from `design/v2`
 

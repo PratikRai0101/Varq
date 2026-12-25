@@ -176,9 +176,9 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding, PageThumbnailPr
         return true
     }
 
-    func inkPlaces() async -> [InkPlace] {
+    func placesOnScreen() async -> [PagePlace] {
         guard let publication, let currentLocator else { return [] }
-        return spreadLayout(for: publication).pagesOnScreen(containing: currentLocator.spineIndex).map { InkPlace(spineIndex: $0) }
+        return spreadLayout(for: publication).pagesOnScreen(containing: currentLocator.spineIndex).map { PagePlace(spineIndex: $0) }
     }
 
     var inkFrames: [CGRect] { pageView.pageFrames }

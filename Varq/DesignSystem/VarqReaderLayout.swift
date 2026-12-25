@@ -35,6 +35,7 @@ enum VarqReaderLayout {
     /// Below this the page would be a sliver between two panels, so only one is open at a time.
     static let bothPanelsMinimumWidth: CGFloat = 1120
     static let chipHeight: CGFloat = VarqDevice.pick(mac: 26, pad: 34)
+    static let writingPreviewHeight: CGFloat = 96
     static let rowPadding: CGFloat = VarqDevice.pick(mac: 8, pad: 13)
     static let dot: CGFloat = 10
     static let currentDot: CGFloat = 6

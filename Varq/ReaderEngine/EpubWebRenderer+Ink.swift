@@ -16,7 +16,7 @@ extension EpubWebRenderer: InkPageProviding {
         }
     }
 
-    func inkPlaces() async -> [InkPlace] {
+    func placesOnScreen() async -> [PagePlace] {
         guard let spineIndex = currentLocator?.spineIndex else { return [] }
         let columns = pagination.layout.columnsPerPage
         let first = pagination.pageIndex * columns
@@ -51,9 +51,9 @@ extension EpubWebRenderer: InkPageProviding {
         return (0..<columns).map { column in
             let start = first + column == 0 ? 0 : starts[column]
             // The empty half after a chapter's last page has no text, so it counts as the place after all of it.
-            guard start >= 0 else { return InkPlace(spineIndex: spineIndex, start: .max - 1) }
+            guard start >= 0 else { return PagePlace(spineIndex: spineIndex, start: .max - 1) }
             let isEmptyNext = starts[column + 1] < 0 && column + 1 < columns
-            return InkPlace(spineIndex: spineIndex, start: start, end: starts[column + 1] < 0 ? (isEmptyNext ? .max - 1 : .max) : starts[column + 1])
+            return PagePlace(spineIndex: spineIndex, start: start, end: starts[column + 1] < 0 ? (isEmptyNext ? .max - 1 : .max) : starts[column + 1])
         }
     }
 }

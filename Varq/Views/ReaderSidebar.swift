@@ -9,12 +9,13 @@ struct ReaderSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if hasPages { iconTabs } else { tabs }
+            tabBar
             switch screen.sidebarTab {
             case .pages: PDFPageColumn(model: model)
             case .contents: ReaderContentsList(model: model)
             case .highlights: ReaderHighlightsTab(model: model, screen: screen)
             case .notes: ReaderNotesTab(model: model)
+            case .writing: ReaderWritingTab(model: model)
             }
         }
         .frame(width: textScale.column(width))
@@ -25,44 +26,69 @@ struct ReaderSidebar: View {
         .accessibilityLabel("Sidebar")
     }
 
-    private var hasPages: Bool { model.supportsPageColumn }
-
     private var width: CGFloat {
         if screen.sidebarTab == .pages { return VarqReaderLayout.pageColumnWidth }
         return screen.isAssistantShown ? VarqReaderLayout.leftPanelNarrowWidth : VarqReaderLayout.leftPanelWidth
     }
 
-    private var tabs: some View {
+    private struct Tab {
+        let tab: ReaderScreen.SidebarTab
+        let title: String
+        let symbol: String
+    }
+
+    private var tabs: [Tab] {
+        let writing = VarqDevice.isTouch ? [Tab(tab: .writing, title: label("Writing", model.ink.writtenPages.count), symbol: "pencil.tip.crop.circle")] : []
+        if model.supportsComicControls { return writing }
+        let pages = model.supportsPageColumn ? [Tab(tab: .pages, title: "Pages", symbol: "rectangle.portrait.on.rectangle.portrait")] : []
+        return pages + [
+            Tab(tab: .contents, title: "Contents", symbol: "list.bullet"),
+            Tab(tab: .highlights, title: label("Highlights", model.annotations.highlights.count), symbol: "highlighter"),
+            Tab(tab: .notes, title: label("Notes", model.annotations.notes.count), symbol: "note.text"),
+        ] + writing
+    }
+
+    @ViewBuilder
+    private var tabBar: some View {
+        if tabs.count == 1 {
+            Text(tabs[0].title)
+                .font(VarqTypography.controlStrong)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(VarqSpacing.regular)
+                .accessibilityAddTraits(.isHeader)
+        } else if model.supportsPageColumn {
+            // The pages column is too narrow for words.
+            iconTabs
+        } else {
+            ViewThatFits(in: .horizontal) {
+                wordTabs
+                iconTabs
+            }
+        }
+    }
+
+    private var wordTabs: some View {
         VarqSegmentedPicker(
             title: "Sidebar", selection: $screen.sidebarTab,
-            options: [
-                (.contents, "Contents"),
-                (.highlights, label("Highlights", model.annotations.highlights.count)),
-                (.notes, label("Notes", model.annotations.notes.count)),
-            ],
-            track: palette.rule, selected: palette.land
+            options: tabs.map { (value: $0.tab, label: $0.title) },
+            track: palette.rule, selected: palette.land, labelPadding: VarqSpacing.tight
         )
         .padding(EdgeInsets(top: VarqSpacing.medium, leading: VarqSpacing.regular, bottom: VarqSpacing.cozy, trailing: VarqSpacing.regular))
     }
 
-    /// The pages column is too narrow for words.
     private var iconTabs: some View {
-        HStack(spacing: VarqSpacing.tight) {
-            iconTab(.pages, "Pages", "rectangle.portrait.on.rectangle.portrait")
-            iconTab(.contents, "Contents", "list.bullet")
-            iconTab(.highlights, label("Highlights", model.annotations.highlights.count), "highlighter")
-            iconTab(.notes, label("Notes", model.annotations.notes.count), "note.text")
+        HStack(spacing: 0) {
+            ForEach(tabs, id: \.tab) { tab in
+                ReaderToolButton(title: tab.title, symbol: tab.symbol, isOn: screen.sidebarTab == tab.tab) { screen.sidebarTab = tab.tab }
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, VarqSpacing.compact)
         .varqDivider(.bottom)
     }
 
-    private func iconTab(_ tab: ReaderScreen.SidebarTab, _ title: String, _ symbol: String) -> some View {
-        ReaderToolButton(title: title, symbol: symbol, isOn: screen.sidebarTab == tab) { screen.sidebarTab = tab }
-    }
-
-    private func label(_ title: String, _ count: Int) -> String { count > 0 ? "\(title) \(count)" : title }
+    /// Four words fill the panel, so counts only show when there is room for them.
+    private func label(_ title: String, _ count: Int) -> String { count > 0 && (!VarqDevice.isTouch || model.supportsPageColumn) ? "\(title) \(count)" : title }
 }
 
 private struct ReaderContentsList: View {

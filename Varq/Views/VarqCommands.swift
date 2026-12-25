@@ -8,7 +8,7 @@ struct OpenReader {
 
     /// Nothing over the page is waiting for an answer.
     var isReady: Bool { model.openState == .open && !screen.isReviewing && model.noteEditorState == nil }
-    var hasSidebar: Bool { !model.supportsComicControls }
+    var hasSidebar: Bool { !model.supportsComicControls || VarqDevice.isTouch }
 
     func turnPage(onwards: Bool) {
         screen.turn(onwards == model.readsRightToLeft ? .backward : .forward)

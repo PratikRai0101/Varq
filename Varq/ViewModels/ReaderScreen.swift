@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class ReaderScreen {
     enum SidebarTab: Hashable {
-        case pages, contents, highlights, notes
+        case pages, contents, highlights, notes, writing
     }
 
     enum Filter: Hashable {
@@ -46,7 +46,11 @@ final class ReaderScreen {
     }
 
     init(format: BookFormat, showsContents: Bool = false) {
-        sidebarTab = format == .pdf && !showsContents ? .pages : .contents
+        sidebarTab = switch format {
+        case .pdf where !showsContents: .pages
+        case .cbz, .cbr: .writing
+        default: .contents
+        }
         isSidebarShown = format == .pdf || (showsContents && format == .epub)
         hidesBar = format == .epub
     }

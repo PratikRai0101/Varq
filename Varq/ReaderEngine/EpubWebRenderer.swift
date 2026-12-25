@@ -666,6 +666,22 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
               let start = highlightAnchor.startOffset else {
             return
         }
+        await showPage(withTextAt: start)
+    }
+
+    func go(toSpineIndex spineIndex: Int, textOffset: Int) async throws {
+        guard let publication else { throw BookRendererError.invalidLocator }
+        try await loadSpineResource(
+            at: spineIndex, progression: publication.textMap.progression(spineIndex: spineIndex, characterOffset: textOffset)
+        )
+        await showPage(withTextAt: textOffset)
+    }
+
+    func pageNumber(spineIndex: Int, textOffset: Int) -> Int? {
+        publication?.textMap.page(spineIndex: spineIndex, characterOffset: textOffset)
+    }
+
+    private func showPage(withTextAt start: Int) async {
         let js = """
         (() => {
             function createTextWalker() {
@@ -692,7 +708,8 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             if (info) {
                 const range = document.createRange();
                 range.setStart(info.node, info.offset);
-                range.collapse(true);
+                // An empty range where a line wraps can count as the end of the line before, on another page.
+                range.setEnd(info.node, info.offset + 1);
                 return document.body.getBoundingClientRect().left * -1 + range.getBoundingClientRect().left;
             }
             return null;

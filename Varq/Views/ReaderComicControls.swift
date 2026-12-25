@@ -8,6 +8,9 @@ struct ReaderComicTools: View {
     private var appearance: ReadingAppearance { model.readingAppearance }
 
     var body: some View {
+        if VarqDevice.isTouch {
+            ReaderToolButton(title: "Writing", symbol: "sidebar.left", isOn: screen.isSidebarShown, action: screen.toggleSidebar)
+        }
         ReaderToolButton(title: "All pages", symbol: "square.grid.2x2", isOn: screen.isPageGridShown) { screen.isPageGridShown.toggle() }
             .popover(isPresented: $screen.isPageGridShown, arrowEdge: VarqControlSize.popoverEdge) {
                 ComicPageGrid(model: model) { screen.isPageGridShown = false }.readerPalette(for: model)

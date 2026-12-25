@@ -625,7 +625,7 @@ extension PDFBookRenderer: TapTargetProviding, TextStrokeSelecting, HighlightHit
 #endif
 
 extension PDFBookRenderer: InkPageProviding {
-    func inkPlaces() async -> [InkPlace] { currentLocator.map { [InkPlace(spineIndex: $0.spineIndex)] } ?? [] }
+    func placesOnScreen() async -> [PagePlace] { currentLocator.map { [PagePlace(spineIndex: $0.spineIndex)] } ?? [] }
 
     var inkFrames: [CGRect] {
         guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
