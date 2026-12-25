@@ -38,6 +38,43 @@ struct PrivateBookSessionServiceTests {
         #expect(book.isPrivate)
     }
 
+    #if os(macOS)
+    @Test func aPrivateBookLocksAndOpensWithItsKeyInTheLoginKeychain() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let library = directory.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        let managed = library.appendingPathComponent("book.pdf")
+        let plaintext = Data("private PDF text".utf8)
+        try plaintext.write(to: managed)
+        let book = Book(title: "Private", author: "Varq", libraryRelativePath: "book.pdf", contentHash: "hash", format: .pdf, isPrivate: true)
+        var isOwner = true
+        let keyStore = PrivateBookKeyStore(keychain: LoginKeychainItemAccess { _ in
+            if !isOwner { throw PrivateBookKeyStoreError.authenticationCancelled }
+        })
+        defer { try? keyStore.removeKey(for: book.id) }
+        let protection = PrivateBookProtectionService(keyStore: keyStore)
+        let storage = ReaderSessionStorageService(rootDirectory: directory.appendingPathComponent("ReaderSessions"))
+
+        _ = try protection.protect(bookID: book.id, managedFileURL: managed)
+        try protection.completeProtection(bookID: book.id, managedFileURL: managed)
+        #expect(try Data(contentsOf: managed).range(of: plaintext) == nil)
+
+        let session = PrivateBookSessionService(keyStore: keyStore, storage: storage)
+        #expect(try Data(contentsOf: session.readerURL(for: book, managedFileURL: managed)) == plaintext)
+        try session.closeSession()
+
+        isOwner = false
+        #expect(throws: PrivateBookKeyStoreError.authenticationCancelled) {
+            try PrivateBookSessionService(keyStore: keyStore, storage: storage).readerURL(for: book, managedFileURL: managed)
+        }
+
+        isOwner = true
+        try protection.unprotect(bookID: book.id, managedFileURL: managed) {}
+        #expect(try Data(contentsOf: managed) == plaintext)
+    }
+    #endif
+
     @Test func cleanupFailureBlocksStartupUntilRetrySucceeds() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

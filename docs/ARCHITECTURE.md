@@ -97,7 +97,7 @@ See `docs/adr/0010-journal-managed-book-deletions.md`. `LibraryViewModel` stages
 
 See `docs/adr/0006-encrypt-private-books-before-marking-them-private.md`: protection is a journaled, rollback-capable workflow, not an atomic transaction across filesystem, Keychain, and SwiftData.
 
-1. `BiometricGateService` wraps system authentication; the Keychain key has its own access-control protection.
+1. `BiometricGateService` wraps system authentication; the Keychain key has its own access-control protection. The Mac download has no provisioning profile, so it keeps the key in the login keychain and Varq asks before each read (`docs/adr/0016-keep-download-keys-in-the-login-keychain.md`).
 2. On marking a book private: prepare AES-GCM ciphertext in memory, persist a checksummed hash-based recovery record, store the symmetric key in Keychain, atomically replace the managed file, then save the private flag and finish the journal.
 3. On unmarking private: authenticate, journal and replace the file, save the public flag, then remove the key. Failed saves restore the exact original ciphertext; unsuccessful rollback or cleanup is reported and retains recovery state.
 4. At startup, `PrivateBookViewModel` coordinates `PrivateBookProtectionService` and `PrivateBookRecoveryJournalService` to save flags matching verified file hashes before clearing records or unused keys. The ViewModel is shared across windows; an unresolved record blocks library access and exports. Recovery never guesses an unknown file state or prompts for authentication.

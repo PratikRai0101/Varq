@@ -1,6 +1,6 @@
 # Encrypt private books before marking them private
 
-**Status:** Accepted
+**Status:** Accepted. ADR 0016 changes where the Mac download keeps its keys.
 
 ## Context
 

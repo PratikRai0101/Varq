@@ -8,7 +8,7 @@ Varq is a local e-reader for Mac and iPad. This policy describes how the app han
 
 Varq stores the books you import, their metadata, reading positions, highlights, notes, bookmarks, handwriting, collections, and reading preferences locally in its app sandbox. Imported files are copied into Varq’s managed library so they remain available if the original selected file moves or is deleted.
 
-If you mark a book private, Varq encrypts its managed copy at rest. The encryption key is stored in the system Keychain with the authentication protection provided by macOS or iPadOS. Highlights, notes, and handwriting for a private book are stored with the rest of the library, outside the encrypted copy. Varq does not receive or store your Touch ID or Face ID data.
+If you mark a book private, Varq encrypts its managed copy at rest. The encryption key is stored in the system Keychain with the authentication protection provided by macOS or iPadOS. In the Mac version downloaded from GitHub, the key is stored in your login keychain, and Varq asks for Touch ID or your password before reading it. Highlights, notes, and handwriting for a private book are stored with the rest of the library, outside the encrypted copy. Varq does not receive or store your Touch ID or Face ID data.
 
 ## Information Varq collects or shares
 

@@ -18,7 +18,7 @@ protocol KeychainItemAccessing: AnyObject {
 final class PrivateBookKeyStore: PrivateBookKeyStoring {
     private let keychain: any KeychainItemAccessing
 
-    init(keychain: any KeychainItemAccessing = SystemKeychainItemAccess()) {
+    init(keychain: any KeychainItemAccessing = PrivateBookKeychain.available()) {
         self.keychain = keychain
     }
 
@@ -36,14 +36,14 @@ final class PrivateBookKeyStore: PrivateBookKeyStoring {
 }
 
 final class SystemKeychainItemAccess: KeychainItemAccessing {
-    private let serviceIdentifier = "dev.pratikrai.Varq.private-book-key"
+    static let serviceIdentifier = "dev.pratikrai.Varq.private-book-key"
 
     func storeKeyData(_ data: Data, account: String) throws {
         try removeKeyData(account: account)
         let accessControl = try createAccessControl()
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: serviceIdentifier,
+            kSecAttrService: Self.serviceIdentifier,
             kSecAttrAccount: account,
             kSecAttrAccessControl: accessControl,
             kSecValueData: data
@@ -69,7 +69,7 @@ final class SystemKeychainItemAccess: KeychainItemAccessing {
         context.localizedReason = authenticationPrompt
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: serviceIdentifier,
+            kSecAttrService: Self.serviceIdentifier,
             kSecAttrAccount: account,
             kSecReturnData: true,
             kSecUseAuthenticationContext: context
@@ -84,7 +84,7 @@ final class SystemKeychainItemAccess: KeychainItemAccessing {
     }
 
     func removeKeyData(account: String) throws {
-        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: serviceIdentifier, kSecAttrAccount: account]
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: Self.serviceIdentifier, kSecAttrAccount: account]
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw PrivateBookKeyStoreError.keychainStatus(status) }
     }
