@@ -25,4 +25,9 @@ struct PageTurnGeometryTests {
         #expect(PageTurnGeometry(direction: .forward, width: 800, progress: 1.4).outgoingWidth == 0)
         #expect(PageTurnGeometry(direction: .backward, width: 800, progress: -1).outgoingWidth == 800)
     }
+
+    @Test func aPageUnderTheFingerMovesTheWholeWay() {
+        #expect(PageTurnGeometry(direction: .forward, width: 800, progress: 0.25).slide == -200)
+        #expect(PageTurnGeometry(direction: .backward, width: 800, progress: 0.25).slide == 200)
+    }
 }

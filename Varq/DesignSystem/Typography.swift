@@ -79,6 +79,10 @@ enum VarqMotion {
     static let chromeFade = Animation.easeInOut(duration: 0.24)
     static let pageTurnDuration = 0.42
     static let reducedMotionPageTurnDuration = 0.12
+    /// Smooths the steps between a finger's positions without falling behind it.
+    static let pageFollow = Animation.interactiveSpring(response: 0.12, dampingFraction: 0.9)
+    /// A page let go of, on its way over or back.
+    static let pageSettle = Animation.spring(response: 0.3, dampingFraction: 1)
     /// How long a finished import list stays up when every file was added.
     static let importListLinger = 1.6
     static let focusDelayMilliseconds = 60

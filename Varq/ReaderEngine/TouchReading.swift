@@ -44,9 +44,12 @@ struct PageSwipe {
     /// The page scrolls until its edge shows, and only a swipe from there turns it.
     var room = Room()
 
+    /// Where a finger that has only just moved is going. The system may ask before it has counted any distance.
+    static func heading(translation: CGPoint, velocity: CGPoint) -> CGPoint { translation == .zero ? velocity : translation }
+
     /// Up and down belongs to the page, and holding first selects text.
-    static func canBegin(translation: CGPoint, heldFor: TimeInterval) -> Bool {
-        abs(translation.x) > abs(translation.y) && heldFor < VarqMotion.longestTap
+    static func canBegin(heading: CGPoint, heldFor: TimeInterval) -> Bool {
+        abs(heading.x) > abs(heading.y) && heldFor < VarqMotion.longestTap
     }
 
     /// Nil until the finger has gone far enough, or left the screen fast enough.
@@ -55,6 +58,28 @@ struct PageSwipe {
         guard abs(translation.x) > abs(translation.y), abs(translation.x) >= VarqLayout.pageTurnSwipeDistance || isFlick else { return nil }
         if translation.x < 0 { return room.right ? nil : .forward }
         return room.left ? nil : .backward
+    }
+}
+
+/// A page that moves with the finger that is turning it.
+struct PageDrag: Equatable {
+    let direction: PageTurnDirection
+    /// How far the finger has gone the way it set out. Less than nothing once it's past its start.
+    let distance: CGFloat
+    let speed: CGFloat
+
+    init(direction: PageTurnDirection, translation: CGFloat, speed: CGFloat = 0) {
+        self.direction = direction
+        distance = direction == .forward ? -translation : translation
+        self.speed = direction == .forward ? -speed : speed
+    }
+
+    static func direction(of translation: CGFloat) -> PageTurnDirection { translation < 0 ? .forward : .backward }
+
+    /// Letting go turns the page after the same short way as any swipe, unless the finger was flicking it back.
+    var turnsPage: Bool {
+        if speed <= -VarqLayout.pageTurnFlickSpeed { return false }
+        return distance >= VarqLayout.pageTurnSwipeDistance || (distance > 0 && speed >= VarqLayout.pageTurnFlickSpeed)
     }
 }
 

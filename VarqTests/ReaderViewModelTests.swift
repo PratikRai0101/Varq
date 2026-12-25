@@ -78,6 +78,35 @@ struct ReaderViewModelTests {
         #expect(book.readingProgress != nil)
     }
 
+    @Test func aPageUnderTheFingerIsSavedOnlyOnceItStays() async throws {
+        let first = try epubLocator(progression: 0), second = try epubLocator(progression: 0.5)
+        let renderer = FakeBookRenderer(locator: first, advancedLocator: second)
+        let viewModel = ReaderViewModel(book: book(), bookURL: bookURL, renderer: renderer)
+        await viewModel.open()
+
+        #expect(await viewModel.holdTurn(.forward))
+        #expect(renderer.currentLocator == second)
+        #expect(viewModel.currentLocator == first && viewModel.progress == 0)
+        await viewModel.endTurn(isKept: false)
+        #expect(renderer.currentLocator == first)
+        #expect(viewModel.pagesTurned == 0 && viewModel.progress == 0)
+
+        #expect(await viewModel.holdTurn(.forward))
+        await viewModel.endTurn(isKept: true)
+        #expect(viewModel.currentLocator == second)
+        #expect(viewModel.pagesTurned == 1 && viewModel.progress == 0.5)
+    }
+
+    @Test func thereIsNoPageToHoldAtTheStartOfTheBook() async throws {
+        let first = try epubLocator(progression: 0)
+        let renderer = FakeBookRenderer(locator: first)
+        let viewModel = ReaderViewModel(book: book(), bookURL: bookURL, renderer: renderer)
+        await viewModel.open()
+        #expect(await !viewModel.holdTurn(.backward))
+        await viewModel.endTurn(isKept: true)
+        #expect(viewModel.currentLocator == first && viewModel.pagesTurned == 0)
+    }
+
     @Test func opensAndPublishesTheRendererLocator() async throws {
         let initialLocator = try epubLocator(progression: 0)
         let renderer = FakeBookRenderer(locator: initialLocator)
@@ -1160,7 +1189,9 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapT
     }
 
     func goBackward() async throws -> Bool {
-        false
+        guard currentLocator == advancedLocator, advancedLocator != nil else { return false }
+        currentLocator = initialLocator
+        return true
     }
 
     func go(to locator: BookLocator) async throws {

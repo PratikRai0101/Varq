@@ -12,6 +12,7 @@ struct ReaderView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @State private var model: ReaderViewModel
     @State private var screen: ReaderScreen
+    @State private var turner: PageTurner
     @State private var isOpeningShown = false
     private let book: Book
     private let close: () -> Void
@@ -21,7 +22,9 @@ struct ReaderView: View {
         book: Book, bookURL: URL, renderer: some BookRenderer, keyCache: PrivateBookKeyCache,
         showsContents: Bool, close: @escaping () -> Void
     ) {
-        _model = State(initialValue: ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer, keyCache: keyCache))
+        let model = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer, keyCache: keyCache)
+        _model = State(initialValue: model)
+        _turner = State(initialValue: PageTurner(book: model))
         _screen = State(initialValue: ReaderScreen(format: book.format, showsContents: showsContents))
         self.book = book
         self.close = close
@@ -36,7 +39,7 @@ struct ReaderView: View {
                     Button("Back to library", action: close).buttonStyle(VarqGhostButtonStyle())
                 }
             } else {
-                ReaderDesk(model: model, screen: screen, isBarShown: screen.isBarShown || isVoiceOverOn || model.ink.isWriting, close: close)
+                ReaderDesk(model: model, screen: screen, turner: turner, isBarShown: screen.isBarShown || isVoiceOverOn || model.ink.isWriting, close: close)
                     .disabled(isCovered || model.openState != .open)
                     .accessibilityHidden(isCovered)
                 if screen.isReviewing { ReaderReview(model: model, screen: screen) }
@@ -163,6 +166,7 @@ private struct ReaderDesk: View {
     @Environment(\.isReaderSettled) private var isSettled
     let model: ReaderViewModel
     let screen: ReaderScreen
+    let turner: PageTurner
     let isBarShown: Bool
     let close: () -> Void
 
@@ -209,7 +213,7 @@ private struct ReaderDesk: View {
 
     @ViewBuilder
     private var page: some View {
-        let canvas = ReaderCanvas(model: model, screen: screen)
+        let canvas = ReaderCanvas(model: model, screen: screen, turner: turner)
         if model.supportsComicControls {
             VStack(spacing: VarqSpacing.compact) {
                 canvas.padding(VarqReaderLayout.comicStagePadding)
@@ -224,14 +228,14 @@ private struct ReaderDesk: View {
                     .padding(.horizontal, inset)
                     .padding(.bottom, VarqReaderLayout.runningHeadGap)
                     .opacity(isSettled ? 1 : 0)
-                    .turnsPages(on: screen)
+                    .turnsPages(with: turner)
                 canvas
                 ReaderFooter(model: model)
                     .padding(.horizontal, inset)
                     .padding(.top, VarqReaderLayout.footerGap)
                     .opacity(isSettled ? 1 : 0)
                     .padding(.bottom, VarqReaderLayout.pageBottomPadding)
-                    .turnsPages(on: screen)
+                    .turnsPages(with: turner)
             }
             .padding(.top, VarqReaderLayout.pageTopPadding)
         }
@@ -241,27 +245,55 @@ private struct ReaderDesk: View {
 private extension View {
     /// Thumbs often swipe under the text, where the renderer's view has ended.
     @ViewBuilder
-    func turnsPages(on screen: ReaderScreen) -> some View {
+    func turnsPages(with turner: PageTurner) -> some View {
         #if os(iOS)
-        contentShape(Rectangle()).gesture(DragGesture().onEnded { drag in
-            let moved = CGPoint(x: drag.translation.width, y: drag.translation.height)
-            if let direction = PageSwipe(translation: moved, speed: drag.velocity.width).turn { screen.turn(direction) }
-        })
+        modifier(PageDragModifier(turner: turner))
         #else
         self
         #endif
     }
 }
 
+#if os(iOS)
+private struct PageDragModifier: ViewModifier {
+    let turner: PageTurner
+    @State private var direction: PageTurnDirection?
+    /// Goes back to false when the system takes the finger away too, which never ends the gesture.
+    @GestureState private var isDown = false
+
+    func body(content: Content) -> some View {
+        content.contentShape(Rectangle()).gesture(
+            DragGesture()
+                .updating($isDown) { _, isDown, _ in isDown = true }
+                .onChanged { drag in
+                    if let direction {
+                        turner.moveDrag(to: PageDrag(direction: direction, translation: drag.translation.width).distance)
+                    } else if abs(drag.translation.width) > abs(drag.translation.height) {
+                        direction = PageDrag.direction(of: drag.translation.width)
+                        turner.beginDrag(PageDrag.direction(of: drag.translation.width))
+                    }
+                }
+                .onEnded { drag in
+                    guard let direction else { return }
+                    self.direction = nil
+                    turner.endDrag(isKept: PageDrag(direction: direction, translation: drag.translation.width, speed: drag.velocity.width).turnsPage)
+                }
+        )
+        .onChange(of: isDown) {
+            guard !isDown, direction != nil else { return }
+            direction = nil
+            turner.endDrag(isKept: false)
+        }
+    }
+}
+#endif
+
 /// The renderer's own view, with the turning page, the selection bar and any notice over it.
 private struct ReaderCanvas: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let model: ReaderViewModel
     let screen: ReaderScreen
-    @State private var direction = PageTurnDirection.forward
-    @State private var progress: CGFloat = 0
-    @State private var outgoingPage: PlatformImage?
-    @State private var isTurning = false
+    let turner: PageTurner
 
     var body: some View {
         ZStack {
@@ -270,15 +302,17 @@ private struct ReaderCanvas: View {
             #else
             NativeRendererView(rendererView: model.rendererView, selection: model.selection?.bounds, ink: model.ink, isDarkPage: model.isInkOnDarkPage, touched: touched)
             #endif
-            if let outgoingPage {
+            if let outgoingPage = turner.outgoingPage {
                 if reduceMotion {
                     Image(platformImage: outgoingPage)
                         .resizable()
-                        .opacity(1 - progress)
+                        .opacity(1 - turner.progress)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 } else {
-                    PageTurnOverlay(direction: direction, outgoingPage: outgoingPage, progress: progress)
+                    PageTurnOverlay(
+                        direction: turner.direction, outgoingPage: outgoingPage, progress: turner.progress, isSliding: turner.isFollowingFinger
+                    )
                 }
             }
         }
@@ -305,7 +339,11 @@ private struct ReaderCanvas: View {
                 }
             }
         }
-        .onChange(of: screen.requestedTurn) { _, turn in if let turn { perform(turn.direction) } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { turner.width = $0 }
+        .onChange(of: reduceMotion, initial: true) { turner.reducesMotion = reduceMotion }
+        .onChange(of: screen.requestedTurn) { _, turn in if let turn { turner.turn(turn.direction) } }
+        // The bar leaves with the page, but not while the page may still come back.
+        .onChange(of: model.pagesTurned) { screen.pageTurned() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Page")
     }
@@ -327,6 +365,18 @@ private struct ReaderCanvas: View {
 
     #if os(iOS)
     private func touched(_ touch: NativeRendererView.Touch) {
+        // A page under the finger can't wait for its turn in line.
+        if case let .drag(drag, phase) = touch {
+            switch phase {
+            case .began:
+                turner.beginDrag(drag.direction)
+                turner.moveDrag(to: drag.distance)
+            case .moved: turner.moveDrag(to: drag.distance)
+            case .ended: turner.endDrag(isKept: drag.turnsPage)
+            case .cancelled: turner.endDrag(isKept: false)
+            }
+            return
+        }
         Task {
             switch touch {
             case let .tap(point, size):
@@ -339,45 +389,9 @@ private struct ReaderCanvas: View {
                 screen.turn(direction)
                 await model.clearSelection()
             case let .pencil(stroke): await model.follow(stroke)
+            case .drag: break
             }
         }
     }
     #endif
-
-    private func perform(_ direction: PageTurnDirection) {
-        screen.pageTurned()
-        // Holding an arrow key moves at once instead of queueing one animation per page.
-        guard !isTurning else {
-            Task { await turnPage(direction) }
-            return
-        }
-        isTurning = true
-        Task {
-            defer { isTurning = false }
-            let page = await model.pageSnapshot()
-            self.direction = direction
-            progress = 0
-            outgoingPage = page
-            guard await turnPage(direction) else {
-                outgoingPage = nil
-                return
-            }
-            let animation: Animation = reduceMotion
-                ? .easeInOut(duration: VarqMotion.reducedMotionPageTurnDuration)
-                : .timingCurve(0.45, 0.05, 0.25, 1, duration: VarqMotion.pageTurnDuration)
-            await withCheckedContinuation { continuation in
-                withAnimation(animation) { progress = 1 } completion: { continuation.resume() }
-            }
-            outgoingPage = nil
-            progress = 0
-        }
-    }
-
-    @discardableResult
-    private func turnPage(_ direction: PageTurnDirection) async -> Bool {
-        switch direction {
-        case .forward: await model.goForward()
-        case .backward: await model.goBackward()
-        }
-    }
 }

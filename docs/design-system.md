@@ -91,8 +91,9 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 ## Motion and animation
 
 - A page turn wipes the old page away over the next one in 420 ms. Only a narrow shadow (`VarqLayout.pageTurnEdgeWidth`, 90 pt, umber `varqTurnShadowDeep` to terracotta `varqTurnShadowSoft`) travels with the edge, and it is clipped to the page: it never tints the whole page or falls on a sidebar.
+- Under a finger the old page slides along instead (`VarqMotion.pageFollow`), with the same shadow. Letting go after 48 pt, or with a flick, turns the page; less than that, or a flick back, returns it (`VarqMotion.pageSettle`). A page zoomed wider than the screen scrolls, and turns with a swipe from its edge.
 - Prefer spring animations (`'.spring(response:dampingFraction:)'`) over linear/ease-in-out for anything the user directly triggers (swipes, taps) — this is what makes SwiftUI feel "fluid" versus a web-wrapper.
-- Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow.
+- Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow, and waits for the finger to let go.
 - Opening a book lifts its cover 140 ms, then grows it into the page (`VarqMotion.open`); closing returns it to the shelf. The page's ground fills in behind it, and the shelf keeps its order until the cover has landed. With Reduce Motion both are a 180 ms cross-fade.
 - Hover lifts a cover 4 pt; other direct responses use `VarqMotion.direct`. All of them are instant with Reduce Motion.
 

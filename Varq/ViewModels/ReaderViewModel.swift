@@ -25,13 +25,20 @@ struct GeneratedReadingAidResult: Identifiable, Equatable {
     }
 }
 
+/// A page turned by a finger that hasn't let go yet, and what to count if it stays turned.
+private struct HeldTurn {
+    let direction: PageTurnDirection
+    let progress: Double
+    let secondsOnPage: TimeInterval
+}
+
 private struct ReadingAidError: Error {
     let message: String
 }
 
 @MainActor
 @Observable
-final class ReaderViewModel {
+final class ReaderViewModel: PageTurning {
     private let renderer: any BookRenderer
     private let book: Book
     private let bookURL: URL
@@ -46,6 +53,9 @@ final class ReaderViewModel {
     private var pace = ReadingPace()
     private var pageShownAt = Date.now
     private var lastTurn: Task<Bool, Never>?
+    private var heldTurn: HeldTurn?
+    /// Goes up with every page the reader turns.
+    private(set) var pagesTurned = 0
 
     private(set) var openState = ReaderOpenState.opening
     private(set) var currentLocator: BookLocator?
@@ -364,12 +374,67 @@ final class ReaderViewModel {
         return await navigate {
             guard try await renderer.goForward() else { return false }
             pace.turnedPage(after: secondsOnPage, progress: renderer.readingProgressFraction - start)
+            pagesTurned += 1
             return true
         }
     }
 
     func goBackward() async -> Bool {
-        await inTurn { [self] in await navigate { try await renderer.goBackward() } }
+        await inTurn { [self] in
+            await navigate {
+                guard try await renderer.goBackward() else { return false }
+                pagesTurned += 1
+                return true
+            }
+        }
+    }
+
+    /// Nothing is saved or counted until the finger lets go.
+    func holdTurn(_ direction: PageTurnDirection) async -> Bool {
+        await inTurn { [self] in
+            if selection != nil { await clearSelection() }
+            pickedHighlight = nil
+            let start = renderer.readingProgressFraction
+            let secondsOnPage = Date.now.timeIntervalSince(pageShownAt)
+            hidePageMarks()
+            do {
+                if try await step(direction) {
+                    heldTurn = HeldTurn(direction: direction, progress: start, secondsOnPage: secondsOnPage)
+                    await renderer.renderNotes(book.notes)
+                    return true
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            await refreshPageMarks()
+            return false
+        }
+    }
+
+    func endTurn(isKept: Bool) async {
+        _ = await inTurn { [self] in
+            guard let held = heldTurn else { return false }
+            heldTurn = nil
+            return await navigate {
+                guard isKept else {
+                    _ = try await step(held.direction == .forward ? .backward : .forward)
+                    await renderer.renderNotes(book.notes)
+                    return false
+                }
+                if held.direction == .forward {
+                    pace.turnedPage(after: held.secondsOnPage, progress: renderer.readingProgressFraction - held.progress)
+                }
+                pagesTurned += 1
+                return true
+            }
+        }
+    }
+
+    private func step(_ direction: PageTurnDirection) async throws -> Bool {
+        switch direction {
+        case .forward: try await renderer.goForward()
+        case .backward: try await renderer.goBackward()
+        }
     }
 
     func pageSnapshot() async -> PlatformImage? {

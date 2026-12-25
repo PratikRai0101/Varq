@@ -22,7 +22,13 @@ struct NativeRendererView: UIViewRepresentable {
     enum Touch {
         case tap(CGPoint, in: CGSize)
         case swipe(PageTurnDirection)
+        /// The page follows this finger until it lets go.
+        case drag(PageDrag, DragPhase)
         case pencil(PencilStroke)
+    }
+
+    enum DragPhase {
+        case began, moved, ended, cancelled
     }
 
     let rendererView: UIView
@@ -58,7 +64,10 @@ struct NativeRendererView: UIViewRepresentable {
         var selection: CGRect?
         private var pencil: UIPanGestureRecognizer?
         private var swipe: UIPanGestureRecognizer?
-        private var room = PageSwipe.Room()
+        private var room: PageSwipe.Room?
+        /// Read before the drag begins, because its distance starts again from nothing then.
+        private var setOut = PageTurnDirection.forward
+        private var dragDirection: PageTurnDirection?
         private var hasTurned = false
         private var recognizers: [UIGestureRecognizer] = []
         private var pencilStart = CGPoint.zero
@@ -117,12 +126,26 @@ struct NativeRendererView: UIViewRepresentable {
             if recognizer.state == .began {
                 hasTurned = false
                 room = Self.room(in: view)
+                dragDirection = room == nil ? setOut : nil
             }
+            if let dragDirection { return dragged(recognizer, dragDirection, in: view) }
             guard !hasTurned, [.began, .changed, .ended].contains(recognizer.state) else { return }
             let speed = recognizer.state == .ended ? recognizer.velocity(in: view).x : 0
-            guard let direction = PageSwipe(translation: recognizer.translation(in: view), speed: speed, room: room).turn else { return }
+            guard let direction = PageSwipe(translation: recognizer.translation(in: view), speed: speed, room: room ?? .init()).turn else { return }
             hasTurned = true
             touched(.swipe(direction))
+        }
+
+        private func dragged(_ recognizer: UIPanGestureRecognizer, _ direction: PageTurnDirection, in view: UIView) {
+            let phase: DragPhase
+            switch recognizer.state {
+            case .began: phase = .began
+            case .changed: phase = .moved
+            case .ended: phase = .ended
+            default: phase = .cancelled
+            }
+            let speed = phase == .ended ? recognizer.velocity(in: view).x : 0
+            touched(.drag(PageDrag(direction: direction, translation: recognizer.translation(in: view).x, speed: speed), phase))
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
@@ -130,7 +153,9 @@ struct NativeRendererView: UIViewRepresentable {
             let moved = swipe.translation(in: view)
             // A trackpad scrolls without touching.
             let held = swipe.numberOfTouches == 0 ? 0 : ProcessInfo.processInfo.systemUptime - touchBegan
-            guard PageSwipe.canBegin(translation: moved, heldFor: held) else { return false }
+            let heading = PageSwipe.heading(translation: moved, velocity: swipe.velocity(in: view))
+            guard PageSwipe.canBegin(heading: heading, heldFor: held) else { return false }
+            setOut = PageDrag.direction(of: heading.x)
             let point = swipe.location(in: view)
             let start = CGPoint(x: point.x - moved.x, y: point.y - moved.y)
             let reach = -VarqLayout.selectionHandleReach
@@ -152,8 +177,9 @@ struct NativeRendererView: UIViewRepresentable {
             }
         }
 
-        private static func room(in view: UIView) -> PageSwipe.Room {
-            guard let scrollView = PageScroll.view(in: view), scrollView.contentSize.width > scrollView.bounds.width + 1 else { return .init() }
+        /// Nil when the page fits, and has nothing to scroll sideways.
+        private static func room(in view: UIView) -> PageSwipe.Room? {
+            guard let scrollView = PageScroll.view(in: view), scrollView.contentSize.width > scrollView.bounds.width + 1 else { return nil }
             let offset = scrollView.contentOffset.x
             return PageSwipe.Room(
                 left: offset > 1 - scrollView.adjustedContentInset.left,
