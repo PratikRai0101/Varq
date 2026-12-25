@@ -30,7 +30,7 @@
 </div>
 
 > [!IMPORTANT]
-> **Varq is pre-release software.** TestFlight and App Store distribution are still being prepared. Until signed builds are published, install Varq by [building it from source](#build-from-source).
+> **Varq is pre-release software.** You can [download it for the Mac](#download-for-mac) now. On iPad, [build it from source](#build-from-source) until TestFlight and App Store versions are ready.
 
 ## Why Varq?
 
@@ -110,7 +110,7 @@ Writing and note pages show on iPad only for now, and exports leave them out.
 
 - Protect selected books with Touch ID or Face ID, with your password or passcode as the fallback
 - Encrypt managed book files at rest with AES-256-GCM
-- Store encryption keys in the Keychain
+- Store encryption keys in the Keychain. In the Mac download, Varq itself asks for Touch ID before it reads a key; in App Store and Xcode builds, the system does ([why](docs/adr/0016-keep-download-keys-in-the-login-keychain.md))
 - Skip Private Books during Obsidian exports
 - Require explicit per-book consent before using Private Book content with Local Intelligence
 - Store the library, progress, annotations, collections, and preferences locally
@@ -138,6 +138,16 @@ Core reading does not require Local Intelligence and remains available on macOS 
 Varq reads DRM-free files. CBR, MOBI, AZW3, FB2, and DRM-protected books are not currently supported; see the [roadmap](docs/ROADMAP.md) for planned format work.
 
 ## Install
+
+### Download for Mac
+
+Needs macOS 15 (Sequoia) or later, on Apple silicon or Intel.
+
+1. Download [Varq.dmg](https://github.com/PratikRai0101/Varq/releases/latest/download/Varq.dmg), open it, and drag Varq to Applications.
+2. Open Varq. macOS says it can't check the app, because Varq isn't notarized by Apple yet. Close that message.
+3. Go to **System Settings › Privacy & Security**, scroll down to the message about Varq, and click **Open Anyway**. You only do this once.
+
+If you already run a copy you built in Xcode, keep that one: the download can't open books that copy made private.
 
 ### App Store
 
