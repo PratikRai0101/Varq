@@ -146,45 +146,54 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         guard let currentLocator else {
             return nil
         }
+        return try await passage(readBy: """
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+        return describe(selection.getRangeAt(0), selection.toString());
+        """, at: currentLocator)
+    }
+
+    /// The script picks a range and returns what `describe` says about it.
+    private func passage(readBy script: String, at currentLocator: BookLocator) async throws -> ReaderSelection? {
         let result = try await evaluate(script: """
         (() => {
-            const selection = window.getSelection();
-            if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-            const range = selection.getRangeAt(0);
-            const rootRange = document.createRange();
-            rootRange.selectNodeContents(document.body);
-            rootRange.setEnd(range.startContainer, range.startOffset);
-            let startOffset = rootRange.toString().length;
-            rootRange.selectNodeContents(document.body);
-            rootRange.setEnd(range.endContainer, range.endOffset);
-            let endOffset = rootRange.toString().length;
-            const content = document.body.textContent || '';
-            // Dragging over a word often catches the space beside it.
-            const picked = content.slice(startOffset, endOffset);
-            if (!picked.trim()) return null;
-            startOffset += picked.length - picked.trimStart().length;
-            endOffset -= picked.length - picked.trimEnd().length;
-            // Only the part in the first column counts: text that runs on starts again higher up.
-            const lines = [];
-            for (const line of range.getClientRects()) {
-                if (line.width < 1) continue;
-                if (lines.length && line.top < lines[lines.length - 1].top - 4) break;
-                lines.push(line);
-            }
-            const x = Math.min(...lines.map(line => line.left)), y = Math.min(...lines.map(line => line.top));
-            // Holding the gap between two paragraphs can pick a word on another page, which nobody meant.
-            const right = Math.max(...lines.map(line => line.right));
-            if (lines.length && (right <= 0 || x >= window.innerWidth)) return null;
-            return JSON.stringify({
-                x, y,
-                width: right - x,
-                height: Math.max(...lines.map(line => line.bottom)) - y,
-                startOffset,
-                endOffset,
-                exact: selection.toString().trim(),
-                prefix: content.slice(Math.max(0, startOffset - 32), startOffset),
-                suffix: content.slice(endOffset, endOffset + 32)
-            });
+            const describe = (range, exact) => {
+                const rootRange = document.createRange();
+                rootRange.selectNodeContents(document.body);
+                rootRange.setEnd(range.startContainer, range.startOffset);
+                let startOffset = rootRange.toString().length;
+                rootRange.selectNodeContents(document.body);
+                rootRange.setEnd(range.endContainer, range.endOffset);
+                let endOffset = rootRange.toString().length;
+                const content = document.body.textContent || '';
+                // Dragging over a word often catches the space beside it.
+                const picked = content.slice(startOffset, endOffset);
+                if (!picked.trim()) return null;
+                startOffset += picked.length - picked.trimStart().length;
+                endOffset -= picked.length - picked.trimEnd().length;
+                // Only the part in the first column counts: text that runs on starts again higher up.
+                const lines = [];
+                for (const line of range.getClientRects()) {
+                    if (line.width < 1) continue;
+                    if (lines.length && line.top < lines[lines.length - 1].top - 4) break;
+                    lines.push(line);
+                }
+                const x = Math.min(...lines.map(line => line.left)), y = Math.min(...lines.map(line => line.top));
+                // Holding the gap between two paragraphs can pick a word on another page, which nobody meant.
+                const right = Math.max(...lines.map(line => line.right));
+                if (lines.length && (right <= 0 || x >= window.innerWidth)) return null;
+                return JSON.stringify({
+                    x, y,
+                    width: right - x,
+                    height: Math.max(...lines.map(line => line.bottom)) - y,
+                    startOffset,
+                    endOffset,
+                    exact: exact.trim(),
+                    prefix: content.slice(Math.max(0, startOffset - 32), startOffset),
+                    suffix: content.slice(endOffset, endOffset + 32)
+                });
+            };
+            \(script)
         })();
         """)
         guard let json = result as? String,
@@ -309,30 +318,86 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         return PickedHighlight(id: id, bounds: CGRect(x: mark.x, y: mark.y, width: mark.width, height: mark.height))
     }
 
-    func selectText(from start: CGPoint, to end: CGPoint) async {
+    func drawStroke(from start: CGPoint, to end: CGPoint, in color: HighlightColorTag) async {
+        let ink = color.ink(onDarkPage: appearance.palette.isDark)
         _ = try? await evaluate(script: """
         (() => {
-            const first = document.caretRangeFromPoint(\(start.x), \(start.y));
-            const last = document.caretRangeFromPoint(\(end.x), \(end.y));
+            let from = { x: \(start.x), y: \(start.y) }, to = { x: \(end.x), y: \(end.y) };
+            const box = (node, index) => {
+                const letter = document.createRange();
+                letter.setStart(node, index);
+                letter.setEnd(node, index + 1);
+                return letter.getBoundingClientRect();
+            };
+            // Between paragraphs and in the margins WebKit answers with text from somewhere else, so look for the nearest line.
+            const step = \(VarqLayout.pencilSearchStep), inward = x => Math.sign(window.innerWidth / 2 - x) * step;
+            const isBeside = ({ startContainer: node, startOffset: offset }, y) => {
+                if (node.nodeType !== Node.TEXT_NODE || !node.data.trim()) return false;
+                const letter = box(node, Math.min(offset, node.length - 1)), before = box(node, Math.max(offset - 1, 0));
+                return [letter, before].some(({ top, bottom, right, left, height }) =>
+                    height > 0 && right > 0 && left < window.innerWidth && Math.abs(y - (top + bottom) / 2) <= height);
+            };
+            const caret = ({ x, y }) => {
+                for (let across = 0; across * step < window.innerWidth / 2; across++) {
+                    for (let rows = 0; rows * step <= \(VarqLayout.pencilSearchReach); rows++) {
+                        for (const down of rows ? [rows, -rows] : [0]) {
+                            const found = document.caretRangeFromPoint(x + across * inward(x), y + down * step);
+                            if (found && isBeside(found, y + down * step)) return found;
+                        }
+                    }
+                }
+                return null;
+            };
+            let first = caret(from), last = caret(to);
             if (!first || !last) return false;
-            const runsBack = first.compareBoundaryPoints(Range.START_TO_START, last) > 0;
+            if (first.compareBoundaryPoints(Range.START_TO_START, last) > 0) [first, last, from, to] = [last, first, to, from];
+            const opening = first.startContainer, closing = last.startContainer;
+            let begin = first.startOffset, finish = last.startOffset;
+            const isLetter = (node, index) => node.nodeType === Node.TEXT_NODE && index >= 0 && index < node.length && /\\S/.test(node.data[index]);
+            // The Pencil takes every word it touched, but not the one beside the gap it started or stopped in.
+            const startsPastWord = isLetter(opening, begin - 1) && !isLetter(opening, begin) && from.x > box(opening, begin - 1).right;
+            const stopsShortOfWord = isLetter(closing, finish) && !isLetter(closing, finish - 1) && to.x < box(closing, finish).left;
+            if (!startsPastWord) while (isLetter(opening, begin - 1)) begin--;
+            if (!stopsShortOfWord) while (isLetter(closing, finish)) finish++;
             const range = document.createRange();
-            const from = runsBack ? last : first, to = runsBack ? first : last;
-            range.setStart(from.startContainer, from.startOffset);
-            range.setEnd(to.startContainer, to.startOffset);
-            const text = node => node.nodeType === Node.TEXT_NODE ? node.data : '';
-            const opening = text(range.startContainer), closing = text(range.endContainer);
-            let begin = range.startOffset, finish = range.endOffset;
-            while (begin > 0 && /\\S/.test(opening.charAt(begin - 1))) begin--;
-            while (finish < closing.length && /\\S/.test(closing.charAt(finish))) finish++;
-            if (opening) range.setStart(range.startContainer, begin);
-            if (closing) range.setEnd(range.endContainer, finish);
-            const selection = window.getSelection();
-            selection.removeAllRanges();
-            selection.addRange(range);
+            range.setStart(opening, begin);
+            range.setEnd(closing, finish);
+            if (range.collapsed || !range.toString().trim()) {
+                CSS.highlights.delete('varq-stroke');
+                return false;
+            }
+            let style = document.getElementById('varq-stroke-style');
+            if (!style) {
+                style = document.createElement('style');
+                style.id = 'varq-stroke-style';
+                document.head.appendChild(style);
+            }
+            const rule = '::highlight(varq-stroke) { background-color: \(ink.fill.css); color: \(ink.text?.css ?? "inherit"); }';
+            if (style.textContent !== rule) style.textContent = rule;
+            CSS.highlights.set('varq-stroke', new Highlight(range));
             return true;
         })();
         """)
+    }
+
+    func drawnPassage() async -> ReaderSelection? {
+        guard let currentLocator else { return nil }
+        return try? await passage(readBy: """
+        const stroke = CSS.highlights.get('varq-stroke');
+        if (!stroke) return null;
+        const [range] = stroke;
+        // Only a selection reads its text with the breaks between paragraphs. It's gone before anything is drawn.
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range.cloneRange());
+        const exact = selection.toString();
+        selection.removeAllRanges();
+        return describe(range, exact);
+        """, at: currentLocator)
+    }
+
+    func removeStroke() async {
+        _ = try? await evaluate(script: "CSS.highlights.delete('varq-stroke'); true;")
     }
 
     #if os(macOS)
@@ -466,6 +531,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
 
         let js = """
         (() => {
+            CSS.highlights.delete('varq-stroke');
             document.querySelectorAll('mark.varq-highlight').forEach(el => {
                 const parent = el.parentNode;
                 while (el.firstChild) parent.insertBefore(el.firstChild, el);
@@ -1101,7 +1167,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
 }
 
-extension EpubWebRenderer: TextStrokeSelecting, HighlightHitTesting { }
+extension EpubWebRenderer: TextStrokeDrawing, HighlightHitTesting { }
 #if os(iOS)
 extension EpubWebRenderer: TapTargetProviding { }
 #endif

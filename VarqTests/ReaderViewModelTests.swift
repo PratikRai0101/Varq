@@ -724,8 +724,10 @@ struct ReaderViewModelTests {
         renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
         #expect(viewModel.selection == nil)
         #expect(book.highlights.count == 1)
+        #expect(renderer.strokeColor == .highlightPink)
 
         await viewModel.follow(PencilStroke(start: .zero, end: end, isFinished: true))
+        #expect(renderer.strokeColor == nil)
         #expect(renderer.strokes.count == 2)
         #expect(viewModel.annotations.highlights.map(\.color) == [.highlightPink, .highlightPink])
         renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
@@ -738,7 +740,7 @@ struct ReaderViewModelTests {
         renderer.strokeAnchor = try TextHighlightAnchor(locator: locator, startOffset: 20, endOffset: 25, quote: TextQuoteSelector(exact: "drawn"))
         let stroke = PencilStroke(start: CGPoint(x: 10, y: 10), end: CGPoint(x: 90, y: 10), isFinished: true)
         await viewModel.follow(stroke)
-        #expect(viewModel.markedBounds == stroke.bounds)
+        #expect(viewModel.markedBounds == FakeBookRenderer.strokeBounds)
 
         await viewModel.mark(in: .highlightGreen)
         #expect(book.highlights.map(\.colorTag) == ["highlightGreen"])
@@ -757,6 +759,14 @@ struct ReaderViewModelTests {
         await viewModel.follow(stroke)
         await viewModel.deletePickedHighlight()
         #expect(viewModel.annotations.highlights.isEmpty)
+        #expect(viewModel.markedBounds == nil)
+    }
+
+    @Test func aStrokeThatTouchesNoWordsLeavesNothingBehind() async throws {
+        let (viewModel, renderer, book) = try await openReader(at: epubLocator(progression: 0))
+        await viewModel.follow(PencilStroke(start: .zero, end: CGPoint(x: 90, y: 10), isFinished: true))
+        #expect(book.highlights.isEmpty)
+        #expect(renderer.strokeColor == nil)
         #expect(viewModel.markedBounds == nil)
     }
 
@@ -1063,7 +1073,7 @@ private final class ReaderTestConsentStore: LocalIntelligenceConsentStoring {
 }
 
 @MainActor
-private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapTargetProviding, TextStrokeSelecting, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding {
+private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapTargetProviding, TextStrokeDrawing, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding {
     let view = NSView()
     let supportedFormat: BookFormat = .epub
     private let initialLocator: BookLocator
@@ -1131,10 +1141,14 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapT
     var tapTarget: CGPoint?
     func hasTapTarget(at point: CGPoint) async -> Bool { point == tapTarget }
     private(set) var strokes: [(start: CGPoint, end: CGPoint)] = []
-    func selectText(from start: CGPoint, to end: CGPoint) async {
+    private(set) var strokeColor: HighlightColorTag?
+    static let strokeBounds = CGRect(x: 12, y: 4, width: 70, height: 18)
+    func drawStroke(from start: CGPoint, to end: CGPoint, in color: HighlightColorTag) async {
         strokes.append((start, end))
-        selectedAnchor = strokeAnchor
+        strokeColor = color
     }
+    func drawnPassage() async -> ReaderSelection? { strokeAnchor.map { ReaderSelection(anchor: $0, bounds: Self.strokeBounds) } }
+    func removeStroke() async { strokeColor = nil }
     var strokeAnchor: TextHighlightAnchor?
 
     func currentChapterText() async throws -> String? {
@@ -1163,6 +1177,7 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapT
     }
 
     func renderHighlights(_ highlights: [Highlight]) async {
+        strokeColor = nil
         renderedHighlightIDs.append(highlights.map(\.id))
     }
 

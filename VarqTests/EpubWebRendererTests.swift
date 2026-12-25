@@ -307,7 +307,7 @@ struct EpubWebRendererTests {
         await renderer.close()
     }
 
-    @Test func aStrokeInEitherDirectionSelectsWholeWords() async throws {
+    @Test func aStrokeInEitherDirectionTakesWholeWords() async throws {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let webView = WKWebView(frame: .init(x: 0, y: 0, width: 700, height: 500), configuration: config)
@@ -322,11 +322,34 @@ struct EpubWebRendererTests {
         let end = CGPoint(x: start.x + 150, y: start.y)
         let words = try #require(try await renderer.currentChapterText()).split(whereSeparator: \.isWhitespace).map(String.init)
 
-        await renderer.selectText(from: start, to: end)
-        let forward = try #require(try await renderer.selectedTextHighlightAnchor())
-        await renderer.selectText(from: end, to: start)
-        let backward = try #require(try await renderer.selectedTextHighlightAnchor())
+        await renderer.drawStroke(from: start, to: end, in: .highlightYellow)
+        let forward = try #require(await renderer.drawnPassage()).anchor
+        #expect(try await renderer.currentSelection() == nil)
+        await renderer.drawStroke(from: end, to: start, in: .highlightYellow)
+        let backward = try #require(await renderer.drawnPassage()).anchor
+
+        // Starting in the gap after the first word doesn't take that word.
+        let word = "(() => { const r = document.createRange(), n = document.createTreeWalker(document.querySelector('p'), NodeFilter.SHOW_TEXT).nextNode(), i = n.data.search(/\\S\\s+\\S/); r.setStart(n, i); r.setEnd(n, i + 1); return r.getBoundingClientRect(); })()"
+        let gap = CGPoint(x: try await browserNumber("\(word).right + 1", in: webView), y: try await browserNumber("\(word).top + 8", in: webView))
+        await renderer.drawStroke(from: gap, to: CGPoint(x: gap.x + 60, y: gap.y), in: .highlightYellow)
+        let afterGap = try #require(await renderer.drawnPassage()).anchor.quote.exact
+
+        // Between two paragraphs, and out in the margin, the nearest line counts instead of the whole chapter so far.
+        let second = "document.querySelectorAll('p')[1].getClientRects()[0]"
+        let between = CGPoint(x: start.x, y: try await browserNumber("\(second).top - 3", in: webView))
+        await renderer.drawStroke(from: between, to: CGPoint(x: end.x, y: between.y + 12), in: .highlightYellow)
+        let nearest = try #require(await renderer.drawnPassage()).anchor
+        let margin = CGPoint(x: 2, y: start.y)
+        await renderer.drawStroke(from: margin, to: end, in: .highlightYellow)
+        let fromMargin = try #require(await renderer.drawnPassage()).anchor.quote.exact
+
+        await renderer.removeStroke()
+        #expect(await renderer.drawnPassage() == nil)
         await renderer.close()
+        #expect(afterGap.hasPrefix("paragraph"))
+        #expect(nearest.quote.exact == forward.quote.exact.replacingOccurrences(of: "1.", with: "2."))
+        #expect(nearest.startOffset != forward.startOffset)
+        #expect(fromMargin.hasPrefix("Fixture") && fromMargin.hasSuffix(forward.quote.exact))
 
         #expect(forward == backward)
         #expect(forward.quote.exact.count > 5)

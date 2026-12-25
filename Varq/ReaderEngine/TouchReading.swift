@@ -7,11 +7,15 @@ protocol TapTargetProviding: AnyObject {
     func hasTapTarget(at point: CGPoint) async -> Bool
 }
 
-/// Text that can be picked by drawing along it.
+/// Text that can be highlighted by drawing along it.
 @MainActor
-protocol TextStrokeSelecting: AnyObject {
-    /// Selects whole words between two points in the renderer's view.
-    func selectText(from start: CGPoint, to end: CGPoint) async
+protocol TextStrokeDrawing: AnyObject {
+    /// Lays ink over whole words between two points in the renderer's view, in place of any earlier stroke.
+    /// The next highlights to be rendered take the stroke's place.
+    func drawStroke(from start: CGPoint, to end: CGPoint, in color: HighlightColorTag) async
+    /// What the ink covers now.
+    func drawnPassage() async -> ReaderSelection?
+    func removeStroke() async
 }
 
 /// What a tap on the page does, by where it lands.

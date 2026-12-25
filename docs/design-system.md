@@ -119,6 +119,8 @@ Inside the reader the shared controls take their colors from the page (`VarqPale
 
 Highlights are `HighlightColorTag.ink(onDarkPage:)`: a translucent fill that keeps the text on it above 4.5:1, plus a line under yellow on dark pages. A note is an ink circle with its number.
 
+The Pencil lays the same ink while it draws, snapped to whole words, and never the system's blue selection. A stroke that starts between two lines or in the margin belongs to the nearest line.
+
 ## Reference mockup
 
 The Blue hour screens (library, reader, comics, PDF, settings and edge states, in day and night) are the target look. Compare new screens with them before calling them done.

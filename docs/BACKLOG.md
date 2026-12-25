@@ -114,6 +114,7 @@ See `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`.
 - [x] Add blank note pages to a book (`docs/adr/0015-keep-a-notebook-with-each-book.md`)
 - [x] Bookmark pages, on the Mac too
 - [x] Turn pages under the finger
+- [x] Highlight with ink that follows the Pencil
 - [ ] Check the Pencil, Face ID and Touch ID on a real iPad
 - [x] Follow the system's larger text sizes, with the list layout from `design/v2`
 

@@ -22,8 +22,45 @@ extension PDFView: PDFNavigationView {
     var renderedView: PlatformView { self }
 
     func selectedTextSelection(on page: PDFPage) -> PDFTextSelection? {
-        guard let selection = currentSelection,
-              selection.pages.count == 1,
+        currentSelection.flatMap { PDFTextSelection($0, on: page) }
+    }
+
+    func setPalette(_ palette: ReaderPalette) {
+        backgroundColor = PlatformColor(palette.surround.color)
+    }
+}
+
+extension PDFSelection {
+    /// The words this touches, from the first letter to the last. Nil when it touches none.
+    func wholeWords(on page: PDFPage) -> PDFSelection? {
+        let count = numberOfTextRanges(on: page)
+        guard let text = page.string as NSString?, count > 0 else { return nil }
+        let last = range(at: count - 1, on: page)
+        guard let words = PDFWords.range(touching: NSUnionRange(range(at: 0, on: page), last), in: text) else { return nil }
+        return page.selection(for: words)
+    }
+}
+
+enum PDFWords {
+    static func range(touching range: NSRange, in text: NSString) -> NSRange? {
+        let isLetter = { (index: Int) in
+            guard index >= 0, index < text.length else { return false }
+            return UnicodeScalar(text.character(at: index)).map { !CharacterSet.whitespacesAndNewlines.contains($0) } ?? true
+        }
+        var start = range.location, end = min(NSMaxRange(range), text.length)
+        while start < end, !isLetter(start) { start += 1 }
+        while end > start, !isLetter(end - 1) { end -= 1 }
+        guard start < end else { return nil }
+        while isLetter(start - 1) { start -= 1 }
+        while isLetter(end) { end += 1 }
+        return NSRange(location: start, length: end - start)
+    }
+}
+
+extension PDFTextSelection {
+    /// Nil unless the selection has text, all of it on this page.
+    init?(_ selection: PDFSelection, on page: PDFPage) {
+        guard selection.pages.count == 1,
               selection.pages.first === page,
               let text = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines),
               !text.isEmpty else {
@@ -38,15 +75,7 @@ extension PDFView: PDFNavigationView {
             let lineBounds = lineSelection.bounds(for: page)
             return lineBounds.isNull || lineBounds.isEmpty ? nil : lineBounds
         }
-        return PDFTextSelection(
-            text: text,
-            bounds: bounds,
-            lineBounds: lineBounds.isEmpty ? [bounds] : lineBounds
-        )
-    }
-
-    func setPalette(_ palette: ReaderPalette) {
-        backgroundColor = PlatformColor(palette.surround.color)
+        self.init(text: text, bounds: bounds, lineBounds: lineBounds.isEmpty ? [bounds] : lineBounds)
     }
 }
 
@@ -56,6 +85,12 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
     private(set) var currentLocator: BookLocator?
+    private struct ShownHighlight {
+        let page: PDFPage
+        let annotation: PDFAnnotation
+        let colorTag: String
+    }
+    private var shownHighlights: [UUID: ShownHighlight] = [:]
     /// Nil once the reader picks a size of their own.
     private var pageFit: PDFPageFit? = .fitPage
     private var isFittingPage = false
@@ -174,15 +209,30 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         return nil
     }
 
-    func selectText(from start: CGPoint, to end: CGPoint) async {
+    func drawStroke(from start: CGPoint, to end: CGPoint, in color: HighlightColorTag) async {
         guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
               let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return }
         let first = pdfView.convert(start, to: page), last = pdfView.convert(end, to: page)
-        guard let selection = page.selection(from: first, to: last) else { return }
-        for point in [first, last] {
-            if let word = page.selectionForWord(at: point) { selection.add(word) }
+        guard let selection = page.selection(from: first, to: last)?.wholeWords(on: page) else {
+            pdfView.highlightedSelections = nil
+            return
         }
-        pdfView.setCurrentSelection(selection, animate: false)
+        // Setting the same words again can leave them unmarked for a frame.
+        if let shown = pdfView.highlightedSelections?.first, shown.string == selection.string, shown.bounds(for: page) == selection.bounds(for: page) { return }
+        selection.color = annotationColor(for: color.rawValue)
+        pdfView.highlightedSelections = [selection]
+    }
+
+    func drawnPassage() async -> ReaderSelection? {
+        guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
+              let page = pdfView.document?.page(at: currentLocator.spineIndex),
+              let drawn = pdfView.highlightedSelections?.first.flatMap({ PDFTextSelection($0, on: page) }),
+              let anchor = try? anchor(for: drawn, on: page, at: currentLocator) else { return nil }
+        return ReaderSelection(anchor: anchor, bounds: pdfView.convert(drawn.bounds, from: page))
+    }
+
+    func removeStroke() async {
+        (navigationView.renderedView as? PDFView)?.highlightedSelections = nil
     }
     #endif
 
@@ -289,6 +339,10 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
               let selection = navigationView.selectedTextSelection(on: page) else {
             return nil
         }
+        return try anchor(for: selection, on: page, at: currentLocator)
+    }
+
+    private func anchor(for selection: PDFTextSelection, on page: PDFPage, at currentLocator: BookLocator) throws -> TextHighlightAnchor {
         let pageBounds = page.bounds(for: .mediaBox)
         let selectionRects = try selection.lineBounds.map {
             try NormalizedPDFRect(rect: $0, within: pageBounds)
@@ -384,19 +438,21 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
     func close() async {
         navigationView.document = nil
         currentLocator = nil
+        shownHighlights = [:]
     }
 
     func renderHighlights(_ highlights: [Highlight]) async {
         guard let document = navigationView.document else { return }
 
-        for pageIndex in 0..<document.pageCount {
-            guard let page = document.page(at: pageIndex) else { continue }
-            for annotation in page.annotations where annotation.contents == "varq-highlight" {
-                page.removeAnnotation(annotation)
-            }
+        // Taking a highlight off and putting it back leaves the page without it for a second or more, so only
+        // the ones that changed are touched.
+        let wanted = Dictionary(highlights.map { ($0.id, $0.colorTag) }, uniquingKeysWith: { first, _ in first })
+        for (id, shown) in shownHighlights where shown.page.document !== document || wanted[id] != shown.colorTag {
+            shown.page.removeAnnotation(shown.annotation)
+            shownHighlights[id] = nil
         }
 
-        for highlight in highlights {
+        for highlight in highlights where shownHighlights[highlight.id] == nil {
             guard let anchor = try? JSONDecoder().decode(TextHighlightAnchor.self, from: highlight.locatorData),
                   let page = document.page(at: anchor.locator.spineIndex) else {
                 continue
@@ -428,7 +484,21 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
                 continue
             }
         }
+        #if os(iOS)
+        replaceStroke()
+        #endif
     }
+
+    #if os(iOS)
+    /// PDFKit takes a moment to show a new highlight, and the page would blink if the ink left before it.
+    private func replaceStroke() {
+        guard let pdfView = navigationView.renderedView as? PDFView, let stroke = pdfView.highlightedSelections?.first else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(VarqMotion.pdfInkHandoverMilliseconds))
+            if pdfView.highlightedSelections?.first === stroke { pdfView.highlightedSelections = nil }
+        }
+    }
+    #endif
 
     func renderNotes(_ notes: [ReadingNote]) async {
         guard let document = navigationView.document else {
@@ -537,6 +607,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
         annotation.contents = "varq-highlight"
         annotation.userName = "varq-highlight:\(id.uuidString)"
         page.addAnnotation(annotation)
+        shownHighlights[id] = ShownHighlight(page: page, annotation: annotation, colorTag: colorTag)
     }
 
     private func addLegacyCoarseHighlight(
@@ -621,7 +692,7 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 }
 
 #if os(iOS)
-extension PDFBookRenderer: TapTargetProviding, TextStrokeSelecting, HighlightHitTesting { }
+extension PDFBookRenderer: TapTargetProviding, TextStrokeDrawing, HighlightHitTesting { }
 #endif
 
 extension PDFBookRenderer: InkPageProviding {

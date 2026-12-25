@@ -57,6 +57,9 @@ enum VarqLayout {
     static let selectionHandleReach: CGFloat = 44
     /// A Pencil line that drifts less than this up or down was meant for one line of text.
     static let pencilLineDrift: CGFloat = 16
+    /// How far above and below the Pencil to look for a line of text when it's between two, and how closely.
+    static let pencilSearchReach: CGFloat = 48
+    static let pencilSearchStep: CGFloat = 4
     /// Taps this close to a side of the page turn it.
     static let tapZoneFraction: CGFloat = 0.18
     static let tapZoneMaximum: CGFloat = 150
@@ -89,6 +92,8 @@ enum VarqMotion {
     /// Books that open faster than this never show the opening screen.
     static let openingDelayMilliseconds = 350
     static let selectionSettleMilliseconds = 40
+    /// The Pencil's ink stays this long over a new PDF highlight, until the page has drawn it.
+    static let pdfInkHandoverMilliseconds = 250
     /// How long a selection made by touch must rest before its bar appears.
     static let touchSelectionRestMilliseconds = 180
     /// A finger that stays longer than this is holding text, not tapping.

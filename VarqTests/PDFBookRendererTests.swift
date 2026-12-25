@@ -157,6 +157,35 @@ struct PDFBookRendererTests {
         #expect(abs(annotation.bounds.width - selectionBounds.width) < 0.001)
         #expect(abs(annotation.bounds.height - selectionBounds.height) < 0.001)
         #expect(annotation.quadrilateralPoints?.count == 4)
+
+        // Another highlight leaves this one where it is, or the page would show without it for a moment.
+        let second = Highlight(locatorData: highlight.locatorData, selectedText: "", colorTag: HighlightColorTag.saffron.rawValue)
+        await renderer.renderHighlights([highlight, second])
+        #expect(page.annotations.contains { $0 === annotation })
+        #expect(page.annotations.count { $0.contents == "varq-highlight" } == 2)
+
+        second.colorTag = HighlightColorTag.highlightPink.rawValue
+        await renderer.renderHighlights([highlight, second])
+        #expect(page.annotations.contains { $0 === annotation })
+        #expect(page.annotations.count { $0.contents == "varq-highlight" } == 2)
+
+        await renderer.renderHighlights([second])
+        #expect(!page.annotations.contains { $0 === annotation })
+        await renderer.renderHighlights([])
+        #expect(!page.annotations.contains { $0.contents == "varq-highlight" })
+    }
+
+    @Test func aStrokeAcrossAPdfTakesWholeWords() {
+        let text = "He was not laughing now. The road" as NSString
+        func words(_ location: Int, _ length: Int) -> String? {
+            PDFWords.range(touching: NSRange(location: location, length: length), in: text).map(text.substring)
+        }
+        #expect(words(4, 5) == "was not")
+        #expect(words(19, 3) == "now.")
+        #expect(words(0, 1) == "He")
+        #expect(words(30, 99) == "road")
+        #expect(words(6, 1) == nil)
+        #expect(words(40, 0) == nil)
     }
 
     @Test func rendersClickablePdfNoteMarkers() async throws {

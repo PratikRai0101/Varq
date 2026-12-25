@@ -661,24 +661,21 @@ final class ReaderViewModel: PageTurning {
     }
 
     private func drawHighlight(along stroke: PencilStroke) async {
-        guard let renderer = renderer as? any TextStrokeSelecting else { return }
+        guard let renderer = renderer as? any TextStrokeDrawing else { return }
         isDrawingHighlight = true
-        selection = nil
+        if selection != nil { await clearSelection() }
         pickedHighlight = nil
-        await renderer.selectText(from: stroke.start, to: stroke.end)
+        await renderer.drawStroke(from: stroke.start, to: stroke.end, in: lastHighlightColor)
         guard stroke.isFinished else { return }
         defer { isDrawingHighlight = false }
-        let bounds = try? await (renderer as? any TextSelectionProviding)?.currentSelection()?.bounds
-        let drawn = try? await selectedAnchor()
+        guard let drawn = await renderer.drawnPassage() else { return await renderer.removeStroke() }
         // Going over a highlight again picks it instead of laying a second one on top.
         let existing = annotations.highlights.first { annotation in
-            drawn.flatMap { annotation.anchor.textSelection?.contains($0) } == true
+            annotation.anchor.textSelection?.contains(drawn.anchor) == true
         }?.highlight
-        if existing != nil { await clearSelection() }
-        guard let highlight = if let existing { existing } else { await createHighlight(color: lastHighlightColor) } else {
-            return await clearSelection()
-        }
-        pickedHighlight = PickedHighlight(id: highlight.id, bounds: bounds ?? stroke.bounds)
+        let created = existing == nil ? await createHighlight(anchor: drawn.anchor, color: lastHighlightColor) : nil
+        if created == nil { await renderer.removeStroke() }
+        if let highlight = existing ?? created { pickedHighlight = PickedHighlight(id: highlight.id, bounds: drawn.bounds) }
     }
 
     func copySelectedText() {
