@@ -24,6 +24,8 @@ final class ReaderScreen {
     }
 
     var sidebarTab: SidebarTab
+    /// The Contents tab lists bookmarks instead of chapters.
+    var isShowingBookmarks = false
     private(set) var isSidebarShown: Bool
     private(set) var isAssistantShown = false
     var isAppearanceShown = false
@@ -40,6 +42,8 @@ final class ReaderScreen {
     var width: CGFloat = .infinity {
         didSet { closeExtraPanel() }
     }
+    /// A narrow bar keeps the symbol and drops the word.
+    var namesAssistant: Bool { width >= VarqReaderLayout.assistantNameMinimumWidth && !textScale.isLarge }
     /// Large text widens the panels and needs more of the page.
     var textScale = VarqTextScale() {
         didSet { closeExtraPanel() }
@@ -48,7 +52,6 @@ final class ReaderScreen {
     init(format: BookFormat, showsContents: Bool = false) {
         sidebarTab = switch format {
         case .pdf where !showsContents: .pages
-        case .cbz, .cbr: .writing
         default: .contents
         }
         isSidebarShown = format == .pdf || (showsContents && format == .epub)

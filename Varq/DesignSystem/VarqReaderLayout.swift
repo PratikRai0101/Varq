@@ -16,6 +16,8 @@ enum VarqReaderLayout {
     /// The pointer brings the bar back from anywhere in this band.
     static let barRevealHeight: CGFloat = 78
 
+    static let assistantNameMinimumWidth: CGFloat = VarqDevice.pick(mac: 0, pad: 900)
+
     // Page
     static let pageTopPadding: CGFloat = 14
     static let pageBottomPadding: CGFloat = VarqDevice.pick(mac: 22, pad: 40)

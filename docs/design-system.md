@@ -71,7 +71,7 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 - The selection pill keeps 16 pt from the screen's edges.
 - The ground runs under the status bar, the home indicator and the keyboard, so a page never reflows while someone types.
 - The status bar hides with the reader's bar, and wherever its color can't be read on the page tone.
-- **Writing on the page:** the reader's bar swaps its tools for Undo, Redo and Done, and stays until Done. Pens, colors and the eraser come from the system's palette. Black ink turns white on the Night page. The sidebar's Writing tab lists the pages with writing on them; comics have the sidebar for this alone.
+- **Writing on the page:** the reader's bar swaps its tools for Undo, Redo and Done, and stays until Done. Pens, colors and the eraser come from the system's palette. Black ink turns white on the Night page. The sidebar's Writing tab lists the pages with writing on them; comics have the sidebar for this and their bookmarks.
 - **Note pages:** blank pages kept with the book, opened over the whole window from the writing bar or the Writing tab. They take the reader's own palette (`raised` paper, `rule` lines, `inkTertiary` dots), with rules 32 units apart on a page 768 units wide. The paper is plain, lined, dotted or grid, and new pages use the one picked last.
 - **Larger text:** `VarqTypography` tokens are `VarqFont`s, which grow with the iPad's text size, up to twice their drawn size. The Mac always gets the drawn size.
   - Display titles from 24 pt and controls (`scaledFrame`) grow half as much. The sky's title and text drawn on covers and badges don't grow.
@@ -85,6 +85,7 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 - App mark: a minimal geometric compass/star shape (see mockup reference) in terracotta `#B5502A` or saffron `#E6AA5A` on indigo `#241F3D` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.
 - Dividers are 1 pt `rule`. The horizon under the sky is the only decorative line in the library.
 - Do not use literal cultural iconography (flags, deities, literal lotus flowers, generic "ethnic pattern" borders). The Indian-ness of this design should live in color, warmth, and restraint — not in decorative motifs that read as costume.
+- **Bookmarks:** the bar's bookmark fills in on a marked page, and a small one in `sun` hangs beside the running head. The Contents tab offers Chapters and Bookmarks once there is a bookmark; comics list bookmarks alone. Each shows the first words of its page.
 - System SF Symbols are fine for standard UI actions (search, settings, bookmark) — tint them with `ink` tokens rather than the system accent.
 
 ## Motion and animation

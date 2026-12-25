@@ -105,14 +105,13 @@ struct ReaderToolSeparator: View {
 }
 
 struct ReaderAssistantButton: View {
-    @Environment(\.varqTextScale) private var textScale
     let screen: ReaderScreen
 
     var body: some View {
         Button { screen.toggleAssistant() } label: {
             HStack(spacing: VarqSpacing.compact) {
                 Image(systemName: "text.bubble")
-                if !textScale.isLarge { Text("Assistant") }
+                if screen.namesAssistant { Text("Assistant") }
             }
         }
         .buttonStyle(VarqBarButtonStyle(isOn: screen.isAssistantShown))
@@ -135,11 +134,24 @@ struct ReaderTextTools<Middle: View>: View {
             help: "Contents, highlights and notes (⌘T)", action: screen.toggleSidebar
         )
         middle
+        ReaderBookmarkButton(model: model)
         ReaderToolButton(title: "Add a note", symbol: "square.and.pencil", help: "Add a note to the selected text or this page") {
             Task { await model.beginNote() }
         }
         ReaderWriteButton(model: model)
         ReaderAssistantButton(screen: screen)
+    }
+}
+
+struct ReaderBookmarkButton: View {
+    let model: ReaderViewModel
+
+    var body: some View {
+        let isMarked = model.bookmarks.isPageMarked
+        ReaderToolButton(
+            title: isMarked ? "Remove bookmark" : "Bookmark this page", symbol: isMarked ? "bookmark.fill" : "bookmark",
+            help: isMarked ? "Remove bookmark (⌘D)" : "Bookmark this page (⌘D)"
+        ) { Task { await model.toggleBookmark() } }
     }
 }
 

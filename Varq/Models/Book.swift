@@ -30,6 +30,9 @@ final class Book {
     @Relationship(deleteRule: .cascade, inverse: \NotePage.book)
     var notePages: [NotePage] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \Bookmark.book)
+    var bookmarks: [Bookmark] = []
+
     var collections: [BookCollection]?
 
     var format: BookFormat {

@@ -8,7 +8,6 @@ struct OpenReader {
 
     /// Nothing over the page is waiting for an answer.
     var isReady: Bool { model.openState == .open && !screen.isReviewing && model.noteEditorState == nil && model.notebook.openPage == nil }
-    var hasSidebar: Bool { !model.supportsComicControls || VarqDevice.isTouch }
 
     func turnPage(onwards: Bool) {
         screen.turn(onwards == model.readsRightToLeft ? .backward : .forward)
@@ -94,7 +93,7 @@ private struct ViewMenuItems: View {
         let isReady = reader?.isReady == true
         Button(reader?.screen.isSidebarShown == true ? "Hide sidebar" : "Show sidebar") { reader?.screen.toggleSidebar() }
             .keyboardShortcut("t")
-            .disabled(!isReady || reader?.hasSidebar != true)
+            .disabled(!isReady)
         Button(reader?.screen.isAssistantShown == true ? "Hide assistant" : "Show assistant") { reader?.screen.toggleAssistant() }
             .disabled(!isReady)
         Divider()
@@ -124,6 +123,11 @@ private struct GoMenuItems: View {
             .keyboardShortcut("g", modifiers: [.command, .option])
             .disabled(!isReady || reader?.model.supportsPageColumn != true)
         Divider()
+        Button(reader?.model.bookmarks.isPageMarked == true ? "Remove bookmark" : "Bookmark this page") {
+            Task { await reader?.model.toggleBookmark() }
+        }
+            .keyboardShortcut("d")
+            .disabled(!isReady)
         Button("Review highlights") { reader?.screen.startReview() }
             .disabled(!isReady || reader?.model.annotations.highlights.isEmpty != false)
         Divider()

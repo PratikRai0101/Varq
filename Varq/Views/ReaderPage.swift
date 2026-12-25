@@ -15,6 +15,11 @@ struct ReaderRunningHead: View {
         .tracking(VarqTypography.furnitureTracking)
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
+        .overlay(alignment: .trailing) {
+            if model.bookmarks.isPageMarked {
+                Image(systemName: "bookmark.fill").foregroundStyle(palette.sun).offset(x: VarqSpacing.large)
+            }
+        }
         .accessibilityHidden(true)
     }
 }

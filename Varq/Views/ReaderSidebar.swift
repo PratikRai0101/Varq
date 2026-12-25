@@ -12,7 +12,7 @@ struct ReaderSidebar: View {
             tabBar
             switch screen.sidebarTab {
             case .pages: PDFPageColumn(model: model)
-            case .contents: ReaderContentsList(model: model)
+            case .contents: ReaderContentsTab(model: model, screen: screen)
             case .highlights: ReaderHighlightsTab(model: model, screen: screen)
             case .notes: ReaderNotesTab(model: model)
             case .writing: ReaderWritingTab(model: model)
@@ -39,7 +39,7 @@ struct ReaderSidebar: View {
 
     private var tabs: [Tab] {
         let writing = VarqDevice.isTouch ? [Tab(tab: .writing, title: label("Writing", model.ink.writtenPages.count), symbol: "pencil.tip.crop.circle")] : []
-        if model.supportsComicControls { return writing }
+        if model.supportsComicControls { return [Tab(tab: .contents, title: "Bookmarks", symbol: "bookmark")] + writing }
         let pages = model.supportsPageColumn ? [Tab(tab: .pages, title: "Pages", symbol: "rectangle.portrait.on.rectangle.portrait")] : []
         return pages + [
             Tab(tab: .contents, title: "Contents", symbol: "list.bullet"),
@@ -89,6 +89,90 @@ struct ReaderSidebar: View {
 
     /// Four words fill the panel, so counts only show when there is room for them.
     private func label(_ title: String, _ count: Int) -> String { count > 0 && (!VarqDevice.isTouch || model.supportsPageColumn) ? "\(title) \(count)" : title }
+}
+
+/// The chapters, or the pages marked by hand once there are any. Comics only have those.
+private struct ReaderContentsTab: View {
+    let model: ReaderViewModel
+    @Bindable var screen: ReaderScreen
+
+    var body: some View {
+        let bookmarks = model.bookmarks.all
+        if model.supportsComicControls {
+            ReaderBookmarkList(model: model, bookmarks: bookmarks)
+        } else {
+            if !bookmarks.isEmpty {
+                HStack(spacing: VarqSpacing.snug) {
+                    ReaderChip(label: "Chapters", isOn: !screen.isShowingBookmarks) { screen.isShowingBookmarks = false }
+                    ReaderChip(label: "Bookmarks \(bookmarks.count)", isOn: screen.isShowingBookmarks) { screen.isShowingBookmarks = true }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, VarqSpacing.regular)
+                .padding(.vertical, model.supportsPageColumn ? VarqSpacing.compact : 0)
+                .padding(.bottom, VarqSpacing.compact)
+            }
+            if screen.isShowingBookmarks, !bookmarks.isEmpty {
+                ReaderBookmarkList(model: model, bookmarks: bookmarks)
+            } else {
+                ReaderContentsList(model: model)
+            }
+        }
+    }
+}
+
+private struct ReaderBookmarkList: View {
+    let model: ReaderViewModel
+    let bookmarks: [Bookmark]
+
+    var body: some View {
+        if bookmarks.isEmpty {
+            ReaderPanelMessage(title: "No bookmarks yet", message: "Use the bookmark in the bar to find a page again.")
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(bookmarks) { ReaderBookmarkRow(model: model, bookmark: $0) }
+                }
+                .padding(.bottom, VarqSpacing.regular)
+            }
+        }
+    }
+}
+
+private struct ReaderBookmarkRow: View {
+    @Environment(\.varqPalette) private var palette
+    @State private var isHovered = false
+    let model: ReaderViewModel
+    let bookmark: Bookmark
+
+    var body: some View {
+        let place = model.place(spineIndex: bookmark.spineIndex, textOffset: bookmark.textOffset)
+        let page = place.page.map { "Page \($0)" }
+        let title = bookmark.snippet ?? place.chapter ?? page ?? "Bookmark"
+        let isCurrent = model.bookmarks.isOnScreen(bookmark)
+        Button { Task { await model.show(spineIndex: bookmark.spineIndex, textOffset: bookmark.textOffset) } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: VarqSpacing.small) {
+                Image(systemName: "bookmark.fill").font(VarqTypography.micro).foregroundStyle(palette.inkSecondary).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: VarqSpacing.tight) {
+                    Text(title).font(bookmark.snippet == nil ? VarqTypography.controlMedium : VarqTypography.row).lineLimit(2)
+                    Text([bookmark.snippet == nil ? nil : place.chapter, page == title ? nil : page, ReaderAnnotation.dateLabel(bookmark.dateCreated)].compactMap { $0 }.joined(separator: " · "))
+                        .font(VarqTypography.caption)
+                        .foregroundStyle(palette.inkSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, VarqReaderLayout.rowPadding)
+            .padding(.horizontal, VarqSpacing.regular)
+            .background(isCurrent ? palette.selection : isHovered ? palette.hover : .clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .contextMenu { Button("Delete bookmark", role: .destructive) { model.deleteBookmark(bookmark) } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAction(named: "Delete bookmark") { model.deleteBookmark(bookmark) }
+    }
 }
 
 private struct ReaderContentsList: View {
