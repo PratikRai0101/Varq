@@ -30,6 +30,7 @@ final class Book {
     var readingProgress: ReadingProgress?
     var highlights: [Highlight]
     var notes: [ReadingNote]
+    var drawings: [PageDrawing] // handwriting per page, see docs/adr/0014-store-page-writing-beside-the-book.md
 }
 
 @Model

@@ -26,6 +26,7 @@ struct VarqApp: App {
             ReadingProgress.self,
             Highlight.self,
             ReadingNote.self,
+            PageDrawing.self,
             BookCollection.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: AppEnvironment.isTemporary)

@@ -8,10 +8,16 @@ protocol CBZPageView: AnyObject {
     func displayImages(at fileURLs: [URL]) throws
     func setPageFit(_ pageFit: ComicPageFit)
     func clearImage()
+    /// Where the images are on screen, from the view's top left.
+    var pageFrames: [CGRect] { get }
+}
+
+extension CBZPageView {
+    var pageFrames: [CGRect] { [] }
 }
 
 @MainActor
-final class CBZBookRenderer: BookRenderer, VisiblePageProviding, PageThumbnailProviding {
+final class CBZBookRenderer: BookRenderer, VisiblePageProviding, PageThumbnailProviding, InkPageProviding {
     private let pageView: any CBZPageView
     private let publicationService: CbzPublicationService
     private let sessionStorage: ReaderSessionStorageService
@@ -169,6 +175,13 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding, PageThumbnailPr
         try await go(to: pageLocator(for: destination, in: publication))
         return true
     }
+
+    func inkPlaces() async -> [InkPlace] {
+        guard let publication, let currentLocator else { return [] }
+        return spreadLayout(for: publication).pagesOnScreen(containing: currentLocator.spineIndex).map { InkPlace(spineIndex: $0) }
+    }
+
+    var inkFrames: [CGRect] { pageView.pageFrames }
 
     private func spreadLayout(for publication: CbzPublication) -> ComicSpreadLayout {
         ComicSpreadLayout(

@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import SwiftData
+#if os(iOS)
+import UIKit
+#endif
 
 enum ReaderOpenState: Equatable {
     case opening
@@ -70,6 +73,7 @@ final class ReaderViewModel {
     }
     /// What the bar over the page belongs to: selected text, or a highlight.
     var markedBounds: CGRect? { selection?.bounds ?? (pickedAnnotation == nil ? nil : pickedHighlight?.bounds) }
+    let ink: ReaderInk
     private let pencilStrokes = PencilStrokeQueue()
     /// Pictures in this chapter that couldn't be shown, until the reader dismisses the notice.
     private(set) var missingImageCount = 0
@@ -178,6 +182,7 @@ final class ReaderViewModel {
         self.book = book
         self.bookURL = bookURL
         self.renderer = renderer
+        ink = ReaderInk(book: book, provider: renderer as? any InkPageProviding)
         self.readingAppearance = Self.savedAppearance(for: book) ?? initialReadingAppearance
         self.privateBookSessionService = privateBookSessionService
         self.aiAssistantService = aiAssistantService
@@ -212,6 +217,7 @@ final class ReaderViewModel {
 
     func configurePersistence(using modelContext: ModelContext) {
         self.modelContext = modelContext
+        ink.configurePersistence(using: modelContext)
     }
 
     func open(at locator: BookLocator? = nil) async {
@@ -239,6 +245,7 @@ final class ReaderViewModel {
             openState = .open
             await loadTableOfContents()
             reloadAnnotations()
+            await ink.refresh()
         } catch PrivateBookKeyStoreError.authenticationCancelled {
             openState = .cancelled
         } catch {
@@ -265,6 +272,8 @@ final class ReaderViewModel {
     func navigateToTableOfContentsEntry(_ entry: ReaderTableOfContentsEntry) async {
         do {
             guard let contentsProvider = renderer as? any TableOfContentsProviding else { return }
+            ink.hide()
+            defer { Task { await ink.refresh() } }
             try await contentsProvider.go(to: entry)
             currentLocator = renderer.currentLocator
             persistCurrentLocator()
@@ -313,7 +322,21 @@ final class ReaderViewModel {
     }
 
     func pageSnapshot() async -> PlatformImage? {
-        await PageSnapshot.capture(renderer.view)
+        let page = await PageSnapshot.capture(renderer.view)
+        #if os(iOS)
+        return page.map { ink.drawn(on: $0, size: renderer.view.bounds.size, isDarkPage: isInkOnDarkPage) }
+        #else
+        return page
+        #endif
+    }
+
+    /// PDFs and comics keep their own paper on every tone.
+    var isInkOnDarkPage: Bool { supportsEpubLayoutControls && readingAppearance.palette.isDark }
+
+    func startWriting() async {
+        await clearSelection()
+        pickedHighlight = nil
+        await ink.startWriting()
     }
 
     func updateReaderViewport() async {
@@ -333,6 +356,7 @@ final class ReaderViewModel {
     /// Text that is still selected has moved with the new layout.
     private func refreshSelection() async {
         pickedHighlight = nil
+        await ink.refresh()
         guard selection != nil else { return }
         selection = try? await (renderer as? any TextSelectionProviding)?.currentSelection()
     }
@@ -754,6 +778,8 @@ final class ReaderViewModel {
     func navigate(to annotation: ReaderAnnotation) async {
         selection = nil
         pickedHighlight = nil
+        ink.hide()
+        defer { Task { await ink.refresh() } }
         do {
             if let anchor = annotation.anchor.textSelection {
                 try await renderer.navigate(to: anchor)
@@ -904,6 +930,8 @@ final class ReaderViewModel {
     private func navigate(_ operation: () async throws -> Bool) async -> Bool {
         selection = nil
         pickedHighlight = nil
+        ink.hide()
+        defer { Task { await ink.refresh() } }
         do {
             let didNavigate = try await operation()
             currentLocator = renderer.currentLocator

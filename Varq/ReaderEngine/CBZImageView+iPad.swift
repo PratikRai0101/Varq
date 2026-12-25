@@ -46,6 +46,10 @@ final class CBZImageView: UIScrollView, CBZPageView, UIScrollViewDelegate {
 
     func clearImage() { show([]) }
 
+    var pageFrames: [CGRect] {
+        pages.map { convert($0.bounds, from: $0).offsetBy(dx: -bounds.minX, dy: -bounds.minY) }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         if layout != laidOut { place() }

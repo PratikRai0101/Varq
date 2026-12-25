@@ -24,6 +24,9 @@ final class Book {
     @Relationship(deleteRule: .cascade, inverse: \ReadingNote.book)
     var notes: [ReadingNote]
 
+    @Relationship(deleteRule: .cascade, inverse: \PageDrawing.book)
+    var drawings: [PageDrawing] = []
+
     var collections: [BookCollection]?
 
     var format: BookFormat {

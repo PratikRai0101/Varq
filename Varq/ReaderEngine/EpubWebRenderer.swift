@@ -15,7 +15,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     private var pendingNavigation: WKNavigation?
     private var storedHighlights: [Highlight] = []
     private var storedNotes: [ReadingNote] = []
-    private var pagination = EpubPagination()
+    private(set) var pagination = EpubPagination()
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
 
@@ -1011,7 +1011,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
                 }
             `;
             document.documentElement.style.setProperty('--varq-margin', margin + 'px');
-            return JSON.stringify({ columnStride: columnWidth + columnGap, columnsPerPage: columns, margin });
+            return JSON.stringify({ columnStride: columnWidth + columnGap, columnsPerPage: columns, margin, columnWidth });
         })();
         """
         let layout = try await evaluate(script: js)
@@ -1044,7 +1044,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         """)
     }
 
-    private func decode<Value: Decodable>(_ type: Value.Type, from result: Any) throws -> Value {
+    func decode<Value: Decodable>(_ type: Value.Type, from result: Any) throws -> Value {
         guard let json = result as? String,
               let data = json.data(using: .utf8) else {
             throw BookRendererError.invalidLocator
@@ -1069,7 +1069,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         return json
     }
 
-    private func evaluate(script: String) async throws -> Any {
+    func evaluate(script: String) async throws -> Any {
         try await withCheckedThrowingContinuation { continuation in
             webView.evaluateJavaScript(script, in: nil, in: .defaultClient) { result in
                 continuation.resume(with: result)

@@ -624,6 +624,16 @@ final class PDFBookRenderer: BookRenderer, TextSelectionProviding, ReaderAnnotat
 extension PDFBookRenderer: TapTargetProviding, TextStrokeSelecting, HighlightHitTesting { }
 #endif
 
+extension PDFBookRenderer: InkPageProviding {
+    func inkPlaces() async -> [InkPlace] { currentLocator.map { [InkPlace(spineIndex: $0.spineIndex)] } ?? [] }
+
+    var inkFrames: [CGRect] {
+        guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
+              let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return [] }
+        return [pdfView.convert(page.bounds(for: pdfView.displayBox), from: page)]
+    }
+}
+
 /// An ink circle with the note's number, drawn on the page itself.
 final class NoteMarkerAnnotation: PDFAnnotation {
     private let number: Int
