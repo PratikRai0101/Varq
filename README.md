@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="Varq/Assets.xcassets/AppIcon.appiconset/icon_256%402x.png" width="144" alt="Varq app icon" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/varq-icon-dark.png" />
+    <img src="docs/assets/varq-icon.png" width="144" alt="Varq app icon: a page with its corner turned" />
+  </picture>
 
   <h1>Varq</h1>
 

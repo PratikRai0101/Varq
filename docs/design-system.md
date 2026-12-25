@@ -82,7 +82,8 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 
 ## Iconography and motifs
 
-- App mark: a minimal geometric compass/star shape (see mockup reference) in terracotta `#B5502A` or saffron `#E6AA5A` on indigo `#241F3D` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.
+- App mark: a page with its corner turned, the same turn the reader makes. By day the page is sky `#DCE6F1` with a cream `#F4EFE4` back over indigo; by night the page is indigo with a sky back over cream. It fills the whole icon, in matte paper: no gold, metal, gloss or lettering, and no `sun`.
+  - `Varq/AppIcon.icon` (Icon Composer) holds both, for the Mac and the iPad. The system cuts the corners and swaps the two with its appearance.
 - Dividers are 1 pt `rule`. The horizon under the sky is the only decorative line in the library.
 - Do not use literal cultural iconography (flags, deities, literal lotus flowers, generic "ethnic pattern" borders). The Indian-ness of this design should live in color, warmth, and restraint — not in decorative motifs that read as costume.
 - **Bookmarks:** the bar's bookmark fills in on a marked page, and a small one in `sun` hangs beside the running head. The Contents tab offers Chapters and Bookmarks once there is a bookmark; comics list bookmarks alone. Each shows the first words of its page.
@@ -147,6 +148,6 @@ Three motifs were developed as legally clean, ownable brand marks — abstracted
 
 1. **Reduced-to-line arch** — a Mughal arch silhouette simplified to two nested outlines in gold/terracotta on indigo. Suitable for section dividers or a loading state.
 2. **Jali lattice texture** — repeating circular lattice pattern (inspired by jali screen architecture generally, not any specific historical structure) used as a subtle background texture, never as a foreground decorative element.
-3. **Compass mark** — the core app icon seed: an eight-point compass/star form in gold and terracotta outline on indigo, evoking a mandala/lotus form without literally rendering one. This is the primary candidate for the app icon and loading spinner.
+3. **Compass mark** — an eight-point compass/star form in gold and terracotta outline on indigo. It was the app icon until December 2026, when the turned corner replaced it (see "Iconography and motifs").
 
-See `docs/assets/motif-study.svg` (export the in-conversation SVG reference) for the source shapes. Any agent implementing the app icon or splash screen should start from the compass mark, not invent a new symbol.
+See `docs/assets/motif-study.svg` (export the in-conversation SVG reference) for the source shapes. Any agent working on the app icon or splash screen should start from the turned corner, not invent a new symbol.

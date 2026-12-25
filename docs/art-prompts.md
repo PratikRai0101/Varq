@@ -17,6 +17,8 @@ General rules for any prompt used against these tools for this project:
 
 ## 2. App icon exploration
 
+The app icon is settled: the turned corner in `design-system.md`. This prompt made the earlier compass and is kept for the record.
+
 > Minimalist app icon design, a single geometric compass-star motif inspired by Mughal jali lattice patterns and mandala geometry, rendered in flat burnt-orange and gold on a deep indigo circular background, clean vector linework, no text, no literal religious symbols, modern and restrained, centered composition, macOS app icon style with soft rounded square mask, high contrast, suitable for small-size legibility.
 
 **Use case:** primary app icon candidate — cross-reference against the compass mark motif already developed in `design-system.md` before treating a generated result as final
