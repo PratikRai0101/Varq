@@ -1,0 +1,178 @@
+/*
+ * Varq macOS mockup kit.
+ *
+ * Links on top of the app-designer device.css (fonts, .glass, .app-icon,
+ * .t-* type scale). It re-shapes .screen from an iPhone into a macOS app
+ * window at 1440 x 900 (the 16:10 canvas that shoots at 2880 x 1800 = the
+ * App Store Mac screenshot size). Every screen is data-chrome="none" and
+ * draws its own window chrome, so the iOS status bar is never injected.
+ *
+ * The scan still runs: :root keeps --screen-w:402px so shoot.mjs does not
+ * treat these as small-phone screens. Window chrome carries [data-system] so
+ * the traffic-light red/yellow/green are not counted as accent hues.
+ */
+
+:root {
+  /* --screen-w stays 402px on purpose: shoot.mjs uses it to detect the
+     small-phone pass, and we want the full scan here. The window below
+     overrides .screen's own size directly. */
+  --win-w: 1440px;
+  --win-h: 900px;
+  --bar-h: 52px;
+  --traffic: #ff5f57 #febc2e #28c840;
+}
+
+* { box-sizing: border-box; }
+
+body { background: #c9c6c0; }
+
+.screen.win {
+  width: var(--win-w);
+  height: var(--win-h);
+  border-radius: 12px;
+  border: 1px solid var(--win-edge, rgba(0, 0, 0, .18));
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sf);
+  font-optical-sizing: auto;
+  overflow: hidden;
+}
+
+/* A second window size for the small-window check. */
+.screen.win[data-size="small"] { width: 1080px; height: 720px; }
+.screen.win[data-size="wide"]  { width: 1680px; height: 1050px; }
+
+/* ---------------- window chrome ---------------- */
+
+.win-bar {
+  height: var(--bar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px 0 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--bar, var(--ground));
+  position: relative;
+  z-index: 30;
+}
+
+.traffic { display: flex; gap: 8px; align-items: center; flex: none; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.traffic i:nth-child(1) { background: #ff5f57; }
+.traffic i:nth-child(2) { background: #febc2e; }
+.traffic i:nth-child(3) { background: #28c840; }
+
+.win-title {
+  display: flex; align-items: baseline; gap: 8px;
+  min-width: 0;
+}
+.win-title .wordmark {
+  font-family: var(--ny);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  color: var(--ink);
+}
+.win-title .crumb { color: var(--ink-3); font-size: 13px; }
+
+.win-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+/* A macOS toolbar button: 30pt target, quiet until hover. */
+.tool {
+  height: 30px; min-width: 30px;
+  padding: 0 9px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.tool.raised { background: var(--raised); border-color: var(--rule); }
+.tool.strong { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.sym { width: 17px; height: 17px; display: block; flex: none; }
+.sym.sm { width: 14px; height: 14px; }
+
+/* ---------------- layout primitives ---------------- */
+
+.win-body { display: flex; min-height: 0; height: calc(var(--win-h) - var(--bar-h)); }
+.win-body.plain { display: block; }
+
+.rail {
+  width: 236px; flex: none;
+  border-right: 1px solid var(--rule);
+  padding: 18px 14px;
+  display: flex; flex-direction: column; gap: 4px;
+  min-height: 0;
+}
+.rail.wide { width: 288px; }
+
+.rail-item {
+  display: flex; align-items: center; gap: 10px;
+  height: 34px; padding: 0 10px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.rail-item.on { background: var(--raised); color: var(--ink); font-weight: 600; }
+.rail-label {
+  font-size: 11px; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-3); padding: 16px 10px 6px; font-weight: 600;
+}
+.count { margin-left: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.pad { padding: 26px 34px; }
+.pad-wide { padding: 30px 44px; }
+.scrollpad { overflow: hidden; }
+
+.rule { height: 1px; background: var(--rule); border: 0; }
+.foilrule { height: 1px; background: var(--accent); opacity: .5; border: 0; }
+
+/* Cover plate. Covers are <img> so their pixels are never counted as UI hue. */
+.cover { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: var(--cover-radius, 7px); overflow: hidden; background: var(--raised); }
+.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.eyebrow { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--ink-3); }
+.meta { font-size: 12px; color: var(--ink-2); }
+.num { font-variant-numeric: tabular-nums; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 15px; border-radius: 9px;
+  font-size: 13px; font-weight: 600;
+  background: var(--raised); color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+/* The one accent bar under a cover, never a full-bleed progress block. */
+.progress { height: 3px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--accent); }
+
+/* Search field, drawn to macOS metrics. */
+.search {
+  height: 30px; width: 260px;
+  display: flex; align-items: center; gap: 7px;
+  padding: 0 10px; border-radius: 7px;
+  background: var(--raised); border: 1px solid var(--rule);
+  color: var(--ink-3); font-size: 13px;
+}
+
+/* A book row used by lists. */
+.row { display: flex; align-items: center; gap: 14px; padding: 11px 0; }
+.row-cover { width: 42px; flex: none; }
+
+.tnum { font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
+.grow { flex: 1; min-width: 0; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The compass mark, reused as a real brand element. */
+.compass { display: block; }
+
+.app-icon.win-icon { border-radius: 22.37%; }

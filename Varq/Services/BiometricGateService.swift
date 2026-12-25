@@ -37,6 +37,21 @@ final class LocalAuthenticationContext: BiometricAuthenticationContext {
 
 @MainActor
 final class BiometricGateService {
+    /// Devices without a sensor ask for the password or passcode instead, and buttons should say so.
+    static let methodName: String = {
+        let context = LAContext()
+        let hasSensor = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return methodName(for: hasSensor ? context.biometryType : .none)
+    }()
+
+    static func methodName(for biometry: LABiometryType) -> String {
+        switch biometry {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        default: VarqDevice.pick(mac: "your password", pad: "your passcode")
+        }
+    }
+
     private let authenticationContext: any BiometricAuthenticationContext
 
     init() {

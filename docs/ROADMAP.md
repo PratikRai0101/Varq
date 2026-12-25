@@ -68,7 +68,7 @@
 
 **Goal:** establish personal continuity before social features.
 
-1. iOS companion reader foundation.
+1. iPad app — built ahead of schedule at the owner's request (2026-12-22); see `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`. Still open: iPhone.
 2. Handoff for the current Book and locator.
 3. CloudKit sync for library metadata, progress, Reading Artifacts, and Collections.
 4. Define conflict resolution, deletion semantics, migration, and private-book key behavior before enabling sync.

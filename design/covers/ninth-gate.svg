@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#4A2340"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#F0E6D6" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 250) scale(.7) translate(-200 -300)">
+    <path d="M120 470 V260 a80 80 0 0 1 160 0 V470" fill="none" stroke="#F0E6D6" stroke-width="12"/>
+    <path d="M120 380 H280" stroke="#4A2340" stroke-width="8" opacity=".7"/>
+    <circle cx="200" cy="250" r="14" fill="#F0E6D6"/></g>
+  
+    <rect x="0" y="400" width="400" height="200" fill="#4A2340" opacity=".9"/>
+    <text x="40" y="420" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#F0E6D6" letter-spacing="-0.6"><tspan x="40" dy="0">The Ninth Gate</tspan><tspan x="40" dy="40">of the Garden</tspan></text>
+    <text x="40" y="560" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#F0E6D6" opacity=".72" letter-spacing="0.4">Reza Mirza</text>
+</svg>

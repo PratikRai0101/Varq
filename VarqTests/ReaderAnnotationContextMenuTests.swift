@@ -21,10 +21,10 @@ struct ReaderAnnotationContextMenuTests {
             "Highlight", "Remove highlight", "Add note…", "Remove note", "Add page note…", "Remove page note"
         ])
         #expect(items.first?.submenu?.items.map(\.title) == [
-            "Saffron", "Terracotta", "Maroon", "Neon green", "Neon yellow", "Neon red", "Neon pink"
+            "Yellow", "Saffron", "Green", "Pink"
         ])
         #expect(items.first?.submenu?.items.compactMap { $0.representedObject as? String } == [
-            "saffron", "terracotta", "maroon", "highlightGreen", "highlightYellow", "highlightRed", "highlightPink"
+            "highlightYellow", "saffron", "highlightGreen", "highlightPink"
         ])
     }
 

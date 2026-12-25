@@ -18,7 +18,7 @@ protocol LocalIntelligenceConsentStoring {
 final class UserDefaultsLocalIntelligenceConsentStore: LocalIntelligenceConsentStoring {
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppEnvironment.defaults) {
         self.defaults = defaults
     }
 

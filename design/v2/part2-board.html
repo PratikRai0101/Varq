@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varq v2 — Blue hour, part 2: the rest of the app</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="blue-hour.css">
+<style>
+/* ================= part-2 additions (same tokens as part 1) ================= */
+.tag.built { background: #2E6A8A; } .tag.state { background: #6A4C93; } .tag.polish { background: #8A5A1E; } .tag.prop { background: #4F4A44; }
+.group-head { max-width: 1440px; margin: 0 auto 40px; padding-top: 12px; border-top: 2px solid rgba(0,0,0,.18); }
+.group-head h2 { font: 700 26px/1.2 var(--sf); letter-spacing: -0.4px; margin-top: 18px; }
+.group-head p { font: 400 15px/1.5 var(--sf); color: #3d3a35; max-width: 860px; margin-top: 8px; }
+.page-links { display: flex; gap: 18px; max-width: 1440px; margin: 0 auto 18px; font: 600 13px/1 var(--sf); }
+.page-links a { color: #1d1b18; }
+
+/* generic library shell pieces */
+.lib .landpart.full { flex: 1; }
+.cbar { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 48px; flex: none; background: var(--sky); border-bottom: 1px solid var(--rule); }
+.cbar .mini-cv { width: 26px; height: 39px; border-radius: 2px; overflow: hidden; flex: none; }
+.cbar .mini-cv img { width: 100%; height: 100%; display: block; }
+.cbar .t { font: 400 16px/1 var(--ny); }
+.cbar .m { font: 400 13px/1 var(--sf); color: var(--ink-3); }
+.cbar .cta { height: 32px; padding: 0 14px; font-size: 13px; margin-left: auto; }
+.sec-h { display: flex; align-items: baseline; gap: 10px; padding: 18px 48px 12px; }
+.sec-h h3 { font: 400 24px/1 var(--ny); }
+.sec-h span { font: 400 13px/1 var(--sf); color: var(--ink-3); }
+.grid8 { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 22px 20px; padding: 0 72px 0 48px; }
+.grid8 .book .t { font-size: 14px; }
+.grid8 .book .a { display: block; }
+.az { position: absolute; right: 14px; top: 150px; bottom: 40px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; font: 600 11px/1 var(--sf); color: var(--ink-3); z-index: 5; }
+.az b { color: var(--on-sun); background: var(--sun); width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; }
+.cv.missing img, .cv.missing .typeset { opacity: .35; filter: grayscale(1); }
+.cv .warnbadge { position: absolute; left: 50%; top: 66%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; font: 600 12px/1.2 var(--sf); color: var(--ink); text-align: center; }
+.cv .warnbadge i { width: 34px; height: 34px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--ink); box-shadow: 0 0 0 1px var(--rule); }
+.book .a .fix { color: var(--accent-ink); font-weight: 600; }
+.typeset.alt { background: #5A4A3C; } .typeset.alt2 { background: #2F4A48; } .typeset.unk { background: #565A6C; }
+.typeset.sm { padding: 8px 7px; } .typeset.sm .tt { font-size: 12px; } .typeset.sm .tf { font-size: 11px; }
+
+/* search */
+.search.focus { background: var(--raised); box-shadow: 0 0 0 1px var(--ink-3), 0 0 0 4px rgba(28,35,72,.16); color: var(--ink); }
+.search.focus .x { margin-left: auto; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-3); color: var(--raised); display: grid; place-items: center; }
+.search.focus .caret { display: inline-block; width: 1.5px; height: 15px; background: #3A66D9; margin-left: -6px; }
+.results { padding: 6px 48px 0; display: flex; flex-direction: column; gap: 6px; }
+.rhit { display: grid; grid-template-columns: 52px 1fr auto; gap: 18px; align-items: center; padding: 10px 14px; border-radius: 10px; }
+.rhit.on { background: var(--select); }
+.rhit .cv { width: 52px; border-radius: 3px; overflow: hidden; aspect-ratio: 2/3; }
+.rhit .cv img { width: 100%; height: 100%; display: block; }
+.rhit .cv .typeset { padding: 5px; } .rhit .cv .typeset .tt { font-size: 11px; line-height: 1.1; } .rhit .cv .typeset .ta, .rhit .cv .typeset .tf { display: none; }
+.rhit .t { font: 400 19px/1.2 var(--ny); }
+.rhit .t u { text-decoration: none; background: rgba(242,181,68,.38); border-radius: 2px; padding: 0 1px; }
+.rhit .a { font: 400 13px/1.3 var(--sf); color: var(--ink-3); margin-top: 4px; }
+.rhit .a u { text-decoration: none; background: rgba(242,181,68,.38); color: var(--ink); border-radius: 2px; }
+.rhit .st { font: 500 13px/1 var(--sf); color: var(--ink-2); }
+.rgroup { font: 600 12px/1 var(--sf); color: var(--ink-3); padding: 14px 14px 4px; letter-spacing: .2px; }
+.hint { display: flex; align-items: center; gap: 10px; margin: 14px 14px 0; padding: 12px 14px; border-radius: 10px; background: var(--field); font: 400 13px/1.4 var(--sf); color: var(--ink-2); }
+.hint .ico { color: var(--ink-3); }
+.hint .lnk { margin-left: auto; font-weight: 600; color: var(--ink); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding-bottom: 60px; }
+.empty .big { font: 400 32px/1.15 var(--ny); letter-spacing: -0.4px; color: var(--ink); }
+.empty p { font: 400 15px/1.5 var(--sf); color: var(--ink-2); max-width: 440px; }
+.empty .acts { margin-top: 10px; }
+.empty .glyph { width: 120px; height: 60px; position: relative; overflow: hidden; margin-bottom: 8px; }
+.empty .glyph i { position: absolute; left: 20px; top: 20px; width: 80px; height: 80px; border-radius: 50%; background: var(--sun); }
+.empty .glyph b { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--ink-3); }
+
+/* comic reader */
+.comic-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #141936; --ground: #141936; }
+.spread { flex: 1; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 18px 0 10px; min-height: 0; }
+.spread svg { height: 100%; width: auto; display: block; box-shadow: 0 10px 30px -10px rgba(0,0,0,.6); }
+.strip { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 24px 16px; color: var(--ink-3); font: 500 12px/1 var(--sf); }
+.strip .thumbs { flex: 1; display: flex; gap: 6px; justify-content: center; align-items: flex-end; }
+.strip .th { width: 30px; height: 45px; border-radius: 2px; background: #E9E0CB; opacity: .3; }
+.strip .th.on { opacity: 1; outline: 2px solid var(--sun); outline-offset: 2px; }
+.strip .th.pair { margin-right: -4px; }
+.night .rtop { color: var(--ink-3); }
+.night .rtop .back, .night .rtop .tool { color: var(--ink); }
+.night .rtop .tool.on { background: var(--select); }
+.night .rtop .title { color: var(--ink-2); }
+.rtop .tool .lbl2 { font: 500 12px/1 var(--sf); }
+.rtop .vsep { width: 1px; height: 20px; background: currentColor; opacity: .2; margin: 0 4px; }
+.cpop { position: absolute; z-index: 20; top: 50px; width: 300px; padding: 14px; border-radius: 12px; background: #2A3466; color: var(--ink); box-shadow: 0 0 0 .5px rgba(0,0,0,.5), 0 18px 40px -8px rgba(0,0,0,.6); }
+.cpop .lbl { font: 600 12px/1 var(--sf); color: var(--ink-3); margin: 14px 0 8px; }
+.cpop .lbl:first-child { margin-top: 0; }
+.cpop .seg2 { background: rgba(246,241,231,.1); }
+.cpop .seg2 span { color: var(--ink-2); }
+.cpop .seg2 span.on { background: #3E4A85; color: var(--ink); }
+.cpop .fine { font: 400 12px/1.4 var(--sf); color: var(--ink-3); margin-top: 12px; }
+
+/* pdf reader */
+.pdfbody { flex: 1; display: grid; grid-template-columns: 180px 1fr; min-height: 0; }
+.thumbs-col { background: var(--p-raised); border-right: 1px solid var(--p-rule); padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; overflow: hidden; }
+.thumbs-col .tp { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 500 12px/1 var(--sf); color: var(--p-ink-3); }
+.thumbs-col .tp i { width: 92px; height: 120px; background: #FDFCF9; box-shadow: 0 0 0 1px var(--p-rule); display: block; padding: 10px 9px; }
+.thumbs-col .tp i b { display: block; height: 3px; margin-bottom: 5px; background: rgba(46,39,23,.18); border-radius: 1px; }
+.thumbs-col .tp.on i { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--p-ink); }
+.thumbs-col .tp.on { color: var(--p-ink); font-weight: 600; }
+.pdfwrap { position: relative; overflow: hidden; display: flex; justify-content: center; padding-top: 22px; background: #E6DDCB; }
+.pdfpage { width: 760px; height: 1000px; background: #FDFCF9; box-shadow: 0 0 0 1px rgba(46,39,23,.12), 0 12px 30px -12px rgba(46,39,23,.45); padding: 64px 78px; font-family: Georgia, serif; color: #222; position: relative; }
+.pdfpage .rh { display: flex; justify-content: space-between; font: italic 12px/1 Georgia, serif; color: #555; border-bottom: .5px solid #999; padding-bottom: 8px; margin-bottom: 28px; }
+.pdfpage h3 { font: 700 19px/1.3 Georgia, serif; margin-bottom: 14px; }
+.pdfpage p { font: 14px/1.65 Georgia, serif; text-align: justify; margin-bottom: 12px; position: relative; }
+.pdfpage .hl { background: rgba(246,230,92,.55); }
+.pdfpage table { width: 100%; border-collapse: collapse; font: 13px/1.4 Georgia, serif; margin: 8px 0 6px; }
+.pdfpage th, .pdfpage td { text-align: left; padding: 5px 8px; border-bottom: .5px solid #bbb; }
+.pdfpage th { border-bottom: 1px solid #333; font-weight: 700; }
+.pdfpage .cap { font: italic 12px/1.4 Georgia, serif; color: #444; margin-bottom: 16px; }
+.margin-note { position: absolute; left: -46px; width: 22px; height: 22px; border-radius: 50%; background: #2E2717; color: #FDFCF9; display: grid; place-items: center; font: 700 11px/1 var(--sf); }
+.selbar { position: absolute; z-index: 12; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 10px; background: #2E2717; color: #F8F1E3; font: 500 13px/1 var(--sf); box-shadow: 0 10px 24px -8px rgba(30,24,10,.55); white-space: nowrap; }
+.selbar .c { width: 26px; height: 26px; display: grid; place-items: center; }
+.selbar .c i { width: 16px; height: 16px; border-radius: 50%; display: block; }
+.selbar .div { width: 1px; height: 18px; background: rgba(248,241,227,.25); margin: 0 4px; }
+.selbar .l { padding: 0 9px; height: 26px; display: flex; align-items: center; gap: 6px; }
+.sel2 { background: rgba(58,102,217,.24); }
+.zoom { display: inline-flex; align-items: center; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--p-rule); height: 30px; font: 500 13px/1 var(--sf); color: var(--p-ink); }
+.zoom span { padding: 0 10px; height: 30px; display: grid; place-items: center; }
+.zoom span + span { border-left: 1px solid var(--p-rule); }
+.pgfield { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/1 var(--sf); color: var(--p-ink-3); }
+.pgfield b { min-width: 40px; height: 26px; display: grid; place-items: center; border-radius: 6px; background: var(--page); box-shadow: inset 0 0 0 1px var(--p-rule); color: var(--p-ink); font-weight: 500; }
+
+/* lock */
+.lockwrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; position: relative; padding-bottom: 40px; }
+.locksun { width: 190px; height: 95px; position: relative; overflow: hidden; margin-bottom: 18px; }
+.locksun i { position: absolute; left: 0; top: 0; width: 190px; height: 190px; border-radius: 50%; background: var(--sun); display: grid; place-items: start center; padding-top: 34px; color: var(--on-sun); }
+.locksun i .ico { width: 34px; height: 34px; stroke-width: 1.6; }
+.locksun b { position: absolute; left: -30px; right: -30px; bottom: 0; height: 1px; background: var(--ink-3); }
+.lockwrap h2 { font: 400 40px/1.1 var(--ny); letter-spacing: -0.6px; }
+.lockwrap p { font: 400 15px/1.55 var(--sf); color: var(--ink-2); max-width: 470px; text-align: center; }
+.lockwrap .acts { margin-top: 12px; }
+.blurshelf { position: absolute; left: 48px; right: 48px; bottom: -60px; height: 190px; display: flex; gap: 26px; filter: blur(14px); opacity: .45; }
+.blurshelf i { width: 120px; height: 180px; border-radius: 3px; background: var(--ink-3); }
+.touchid { position: absolute; z-index: 30; left: 50%; top: 40px; transform: translateX(-50%); width: 300px; padding: 22px 20px 16px; border-radius: 14px; background: #2B2F45; color: #F4F2EE; text-align: center; box-shadow: 0 0 0 .5px rgba(0,0,0,.6), 0 24px 60px -10px rgba(0,0,0,.6); font: 400 13px/1.4 var(--sf); }
+.touchid .fp { width: 56px; height: 56px; margin: 0 auto 12px; }
+.touchid b { display: block; font-weight: 700; margin-bottom: 4px; }
+.touchid .small { font-size: 12px; color: #C9C8CF; margin-top: 6px; }
+.touchid .btns { display: flex; gap: 8px; margin-top: 16px; }
+.touchid .btns span { flex: 1; height: 28px; border-radius: 7px; display: grid; place-items: center; background: rgba(255,255,255,.14); font-weight: 500; }
+
+/* review */
+.review { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.rv-top { display: flex; align-items: center; gap: 10px; padding: 14px 32px 0; }
+.rv-top .chips { border: 0; padding: 0; }
+.rv-top .done { margin-left: auto; }
+.rv-card { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 820px; margin: 0 auto; width: 100%; padding: 0 20px; }
+.rv-card .where { font: 500 13px/1 var(--sf); color: var(--p-ink-3); display: flex; align-items: center; gap: 10px; }
+.rv-card blockquote { font: 400 38px/1.32 var(--ny); letter-spacing: -0.5px; color: var(--p-ink); margin: 22px 0 26px; padding-left: 24px; border-left: 3px solid #F6E65C; }
+.rv-card .rnote { font: 400 17px/1.55 var(--sf); color: var(--p-ink); max-width: 640px; padding-left: 27px; }
+.rv-card .rnote small { display: block; font: 600 12px/1 var(--sf); color: var(--p-ink-3); margin-bottom: 8px; }
+.rv-card .row2 { display: flex; gap: 8px; margin-top: 30px; padding-left: 27px; }
+.tone-night .pbtn { background: transparent; }
+.rv-nav { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 0 30px; font: 500 13px/1 var(--sf); color: var(--p-ink-3); }
+.rv-nav .arrow { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--p-rule); color: var(--p-ink); }
+.rv-nav .of { font: 500 15px/1 var(--sf); color: var(--p-ink); min-width: 70px; text-align: center; }
+.rv-nav .dots { display: flex; gap: 5px; }
+.rv-nav .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--p-rule); }
+.rv-nav .dots i.done { background: var(--p-ink-3); }
+.rv-nav .dots i.on { background: #F2B544; width: 18px; border-radius: 3px; }
+.keys { position: absolute; right: 32px; bottom: 34px; font: 400 12px/1.8 var(--sf); color: var(--p-ink-3); text-align: right; }
+.keys kbd { font: 600 11px/1 var(--sf); padding: 2px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--p-rule); color: var(--p-ink); }
+
+/* import panel */
+.imp { position: absolute; z-index: 20; top: 50px; right: 18px; width: 440px; border-radius: 12px; background: var(--raised); color: var(--ink); box-shadow: 0 0 0 .5px rgba(28,35,72,.25), 0 22px 50px -12px rgba(28,35,72,.45); }
+.imp::before { content: ""; position: absolute; top: -7px; right: 44px; width: 14px; height: 14px; background: var(--raised); transform: rotate(45deg); box-shadow: -.5px -.5px 0 rgba(28,35,72,.25); }
+.imp h4 { font: 600 15px/1 var(--sf); padding: 18px 18px 4px; }
+.imp .sum { font: 400 13px/1.4 var(--sf); color: var(--ink-3); padding: 0 18px 12px; border-bottom: 1px solid var(--rule); }
+.irow { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 11px 18px; border-bottom: 1px solid var(--rule); font: 400 13px/1.35 var(--sf); }
+.irow .st { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+.irow .st.ok { color: var(--ink-2); }
+.irow .st.bad { background: #F7DCD3; color: #8E2A17; }
+.irow .st.info { background: var(--field); color: var(--ink-2); }
+.irow .fn { font-weight: 500; }
+.irow .why { color: var(--ink-2); margin-top: 2px; }
+.irow .lnk { font-weight: 600; color: var(--ink); margin-top: 6px; display: inline-block; }
+.irow .prog { height: 4px; border-radius: 2px; background: var(--field); margin-top: 7px; position: relative; overflow: hidden; }
+.irow .prog b { position: absolute; inset: 0 auto 0 0; width: 64%; background: var(--sun); }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--ink); }
+.imp .foot { display: flex; align-items: center; padding: 12px 18px; font: 400 12px/1.3 var(--sf); color: var(--ink-3); }
+.imp .foot .tb { margin-left: auto; }
+
+/* sheets board */
+.board2 { background: var(--land); --ground: var(--land); padding: 34px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 34px; align-content: start; }
+.board2 .cap { font: 600 12px/1 var(--sf); color: var(--ink-3); margin-bottom: 10px; display: flex; gap: 8px; }
+.sh { border-radius: 12px; background: var(--raised); box-shadow: 0 0 0 .5px rgba(28,35,72,.22), 0 18px 40px -14px rgba(28,35,72,.4); padding: 20px 22px 18px; color: var(--ink); font: 400 13px/1.4 var(--sf); }
+.sh h3 { font: 600 15px/1.2 var(--sf); margin-bottom: 14px; }
+.sh .fld { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+.sh .fld label { color: var(--ink-2); text-align: right; }
+.sh .in { height: 28px; border-radius: 6px; background: var(--land); box-shadow: inset 0 0 0 1px var(--rule); display: flex; align-items: center; padding: 0 9px; }
+.sh .in.focus { box-shadow: inset 0 0 0 1px var(--ink-3), 0 0 0 3px rgba(28,35,72,.16); }
+.sh .btns { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.sh .btns .grow { flex: 1; }
+.sbtn { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 7px; font: 500 13px/1 var(--sf); color: var(--ink); background: var(--land); box-shadow: inset 0 0 0 1px var(--rule); }
+.sbtn.pri { background: var(--sun); color: var(--on-sun); box-shadow: none; font-weight: 600; }
+.sbtn.red { background: #B23A2B; color: #fff; box-shadow: none; font-weight: 600; }
+.sbtn.ghost-red { background: none; box-shadow: none; color: #A8321F; padding-left: 0; }
+.mlist { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--rule); margin: 4px 0 8px; }
+.mlist .mi2 { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--rule); }
+.mlist .mi2:first-child { border-top: 0; }
+.mlist .mi2 img, .mlist .mi2 .tsq { width: 22px; height: 33px; border-radius: 2px; display: block; }
+.mlist .mi2 .tsq { background: #3C4A63; }
+.mlist .mi2 .x { margin-left: auto; color: var(--ink-3); }
+.mlist .mi2 small { color: var(--ink-3); margin-left: 6px; font-size: 12px; }
+.alert { width: 300px; margin: 0 auto; text-align: center; padding: 22px 20px 16px; }
+.alert .ic { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 15px; overflow: hidden; position: relative; }
+.alert b { display: block; font: 700 14px/1.3 var(--sf); margin-bottom: 6px; }
+.alert .btns { flex-direction: column; gap: 8px; }
+.alert .btns .sbtn { width: 100%; justify-content: center; }
+.radio { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.radio i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ink-3); display: grid; place-items: center; }
+.radio.on i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.md { font: 400 12px/1.55 var(--sf-mono); background: var(--land); border-radius: 8px; padding: 10px 12px; box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink-2); white-space: pre-wrap; margin-top: 6px; }
+.fine2 { font: 400 12px/1.4 var(--sf); color: var(--ink-3); margin-top: 8px; }
+
+/* opening / missing */
+.center-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding-bottom: 50px; position: relative; }
+.center-state h2 { font: 400 32px/1.2 var(--ny); letter-spacing: -0.4px; color: var(--p-ink); max-width: 640px; }
+.center-state p { font: 400 15px/1.55 var(--sf); color: var(--p-ink); max-width: 520px; }
+.center-state .meta2 { font: 400 13px/1.4 var(--sf); color: var(--p-ink-3); }
+.center-state .bigbar { width: 360px; height: 4px; border-radius: 2px; background: var(--p-rule); position: relative; margin-top: 8px; }
+.center-state .bigbar b { position: absolute; inset: 0 auto 0 0; width: 38%; background: var(--p-ink); border-radius: 2px; }
+.center-state .row2 { display: flex; gap: 8px; margin-top: 10px; }
+.skel { width: 300px; height: 390px; background: #FDFCF9; box-shadow: 0 0 0 1px var(--p-rule), 0 14px 30px -14px rgba(46,39,23,.45); padding: 36px 32px; margin-bottom: 18px; }
+.skel b { display: block; height: 7px; border-radius: 2px; background: rgba(46,39,23,.1); margin-bottom: 11px; }
+.skel b.h { height: 12px; width: 60%; margin-bottom: 20px; background: rgba(46,39,23,.16); }
+.warnmark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #F7DCD3; color: #8E2A17; margin-bottom: 6px; }
+.warnmark .ico { width: 30px; height: 30px; }
+.path { font: 400 12px/1 var(--sf-mono); color: var(--p-ink); background: var(--p-rule); padding: 6px 10px; border-radius: 6px; }
+
+/* increase contrast */
+.hc { --ink-3: #2E3560; --ink-2: #1C2348; --rule: rgba(28,35,72,.55); --select: rgba(28,35,72,.16); --field: rgba(28,35,72,.1); }
+.hc .rail { box-shadow: inset -1px 0 0 var(--ink); }
+.hc .row.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.hc .book .cv { box-shadow: 0 0 0 1px var(--ink); }
+.hc .book .bar3 { background: rgba(28,35,72,.3); } .hc .book .bar3 b { background: var(--ink); }
+.hc .cta { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.hc .search { box-shadow: inset 0 0 0 1px var(--ink-3); }
+.hc .tb.solid { box-shadow: inset 0 0 0 1px var(--ink-3); }
+.hc .horizon { opacity: 1; background: var(--ink); }
+.hc .sky .sun { box-shadow: inset 0 0 0 2px var(--ink); }
+.hc .book.hover .cv { box-shadow: 0 0 0 2px var(--land), 0 0 0 5px var(--ink); }
+
+/* bigger text (iPad Dynamic Type, accessibility size) */
+.bigtype .row { height: 60px; font-size: 22px; }
+.bigtype .row .n { font-size: 19px; }
+.bigtype .rail h4 { font-size: 16px; }
+.bigtype .bar .crumb { font-size: 19px; }
+.bigtype .sky { height: 360px; }
+.bigtype .sky h1 { font-size: 64px; }
+.bigtype .by { font-size: 26px; }
+.bigtype .line { font-size: 21px; max-width: 520px; }
+.bigtype .cta { font-size: 20px; height: 56px; border-radius: 28px; }
+.bigtype .ghost { font-size: 20px; }
+.bigtype .sky .copy { max-width: 560px; }
+.bigtype .sky .sun { width: 230px; height: 230px; top: 160px; right: 40px; }
+.bigtype .sky .now { width: 100px; right: 105px; }
+.bigtype .shelf { grid-template-columns: repeat(3, 1fr); gap: 20px 34px; }
+.bigtype .book { display: grid; grid-template-columns: 84px 1fr; gap: 0 16px; align-items: start; }
+.bigtype .book .cv { grid-row: span 4; }
+.bigtype .book .bar3 { grid-column: 2; margin-top: 4px; }
+.bigtype .book .t { font-size: 22px; margin-top: 8px; -webkit-line-clamp: 3; }
+.bigtype .book .a { font-size: 18px; }
+.bigtype .book .st { font-size: 18px; }
+.bigtype .shelf-head h3 { font-size: 30px; }
+.bigtype .rail .wordmark { font-size: 34px; }
+.bigtype .search { font-size: 18px; width: 320px; }
+.bigtype .typeset { padding: 8px 7px; } .bigtype .typeset .tt { font-size: 12px; } .bigtype .typeset .ta { display: none; } .bigtype .typeset .tf { font-size: 11px; }
+
+/* states sheet */
+.states { background: var(--land); --ground: var(--land); padding: 28px 36px; display: grid; grid-template-columns: 150px 1fr 1fr; gap: 0 26px; align-content: start; }
+.states .hd { font: 600 13px/1 var(--sf); color: var(--ink-3); padding-bottom: 14px; }
+.states .rl { font: 600 13px/1.3 var(--sf); color: var(--ink); padding-top: 14px; border-top: 1px solid var(--rule); }
+.states .cellx { padding: 14px; border-top: 1px solid var(--rule); border-radius: 0; }
+.states .day-cell { background: var(--sky); }
+.states .night-cell { background: var(--sky); color: var(--ink); }
+.states .lineup { display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: flex-end; }
+.states .it { display: flex; flex-direction: column; gap: 7px; font: 400 11px/1 var(--sf); color: var(--ink-3); }
+.states .cellx.railcell { background: var(--rail); }
+.states .row { width: 172px; background: transparent; }
+.states .row.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.states .row.is-hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.states .row.is-press { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.states .row.is-focus { box-shadow: 0 0 0 2px var(--rail), 0 0 0 4px var(--ink); }
+.states .row.is-drop { box-shadow: inset 0 0 0 2px var(--ink); background: color-mix(in srgb, var(--sun) 35%, transparent); color: var(--ink); font-weight: 600; }
+.states .tb { box-shadow: none; }
+.states .tb.is-hover { background: var(--field); }
+.states .tb.is-press { background: var(--select); }
+.states .tb.is-on { background: var(--select); color: var(--ink); }
+.states .tb.is-off { opacity: .4; }
+.states .tb.is-focus { box-shadow: 0 0 0 2px var(--sky), 0 0 0 4px var(--ink); }
+.states .cta { height: 36px; font-size: 14px; padding: 0 16px; }
+.states .cta.is-hover { filter: brightness(1.05); box-shadow: 0 4px 10px -4px rgba(28,35,72,.35); }
+.states .cta.is-press { filter: brightness(.92); transform: scale(.97); }
+.states .cta.is-focus { box-shadow: 0 0 0 2px var(--sky), 0 0 0 4px var(--ink); }
+.states .cta.is-off { background: var(--field); color: var(--ink-2); }
+.states .book { width: 84px; }
+.states .book .t { font-size: 13px; }
+.states .book.is-focus .cv { box-shadow: 0 0 0 2px var(--sky), 0 0 0 4px var(--ink); }
+.states .book.is-press { transform: scale(.97); }
+.states .book.is-drag { transform: rotate(-4deg) translateY(-6px); }
+.states .book.is-drag .cv { box-shadow: 0 18px 24px -10px rgba(20,24,52,.55); }
+.states .book.is-drag .badge { position: absolute; right: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%; background: #C4342B; color: #fff; display: grid; place-items: center; font: 700 12px/1 var(--sf); z-index: 2; }
+.states .book.hover { transform: translateY(-4px); }
+.states .book.hover .cv { box-shadow: 0 0 0 2px var(--sky), 0 0 0 4px var(--ink), 0 14px 22px -10px rgba(20,24,52,.45); }
+.states .night-cell .book.hover .cv, .states .night-cell .book.is-focus .cv { box-shadow: 0 0 0 2px var(--sky), 0 0 0 4px var(--ink); }
+.states .foot-note { grid-column: 1 / -1; font: 400 13px/1.5 var(--sf); color: var(--ink-2); padding-top: 16px; border-top: 1px solid var(--rule); }
+
+/* focus mode */
+.focus-page { flex: 1; display: flex; flex-direction: column; padding: 46px 150px 26px; min-height: 0; }
+.focus-page .cols { font-size: 21px; column-gap: 110px; }
+.focus-line { height: 2px; background: var(--p-rule); position: relative; margin-top: 18px; }
+.focus-line b { position: absolute; inset: 0 auto 0 0; width: 62%; background: var(--p-ink-3); }
+.ghosthint { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 18px; background: rgba(46,39,23,.82); color: #F8F1E3; font: 500 13px/1 var(--sf); z-index: 5; }
+.ghosthint kbd { font: 600 11px/1 var(--sf); padding: 3px 6px; border-radius: 4px; background: rgba(248,241,227,.18); }
+
+/* book detail */
+.detail-top { position: relative; flex: none; height: 430px; padding: 24px 48px 0; display: grid; grid-template-columns: 300px 1fr; gap: 56px; overflow: hidden; }
+.detail-top .sunbox { position: relative; height: 100%; }
+.detail-top .sunbox .sun { width: 300px; height: 300px; left: 0; bottom: -120px; }
+.detail-top .sunbox img { position: absolute; left: 60px; bottom: 0; width: 180px; border-radius: 3px 3px 0 0; }
+.detail-top .info { padding-top: 22px; }
+.detail-top h1 { font: 400 62px/1 var(--ny); letter-spacing: -1.4px; margin: 8px 0 10px; }
+.detail-top .facts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; font: 400 13px/1 var(--sf); color: var(--ink-2); }
+.detail-top .facts span { padding: 6px 10px; border-radius: 13px; background: var(--field); }
+.detail-top .desc { font: 400 15px/1.6 var(--sf); color: var(--ink-2); max-width: 600px; margin-top: 18px; }
+.detail-low { flex: 1; display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; padding: 24px 48px; min-height: 0; overflow: hidden; }
+.detail-low h3 { font: 400 22px/1 var(--ny); display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.detail-low h3 span { font: 400 13px/1 var(--sf); color: var(--ink-3); }
+.detail-low h3 .lnk { margin-left: auto; font-weight: 600; color: var(--ink); }
+.dh { display: grid; grid-template-columns: 10px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.dh .dot { margin-top: 7px; }
+.dh q { quotes: none; font: 400 16px/1.45 var(--ny); }
+.dh .meta { font: 400 12px/1 var(--sf); color: var(--ink-3); margin-top: 6px; }
+.sess { display: flex; justify-content: space-between; padding: 11px 0; border-top: 1px solid var(--rule); font: 400 14px/1.3 var(--sf); }
+.sess span:last-child { color: var(--ink-3); }
+.inchips { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.inchips span { font: 500 13px/1 var(--sf); padding: 7px 12px; border-radius: 15px; box-shadow: inset 0 0 0 1px var(--rule); }
+
+/* collections overview */
+.colgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 30px; padding: 8px 48px; }
+.ctile .mos { aspect-ratio: 1; border-radius: 14px; background: var(--raised); padding: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: relative; overflow: hidden; }
+.ctile .mos img, .ctile .mos .tsq { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; display: block; }
+.ctile .mos .tsq { background: var(--field); }
+
+.ctile .mos .lk { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink); }
+.ctile .mos .lk i { width: 56px; height: 56px; border-radius: 50%; background: var(--sky); display: grid; place-items: center; }
+.ctile .nm { font: 400 20px/1.2 var(--ny); margin-top: 12px; }
+.ctile .ct { font: 400 13px/1.3 var(--sf); color: var(--ink-3); margin-top: 4px; }
+.ctile.new .mos { background: none; box-shadow: inset 0 0 0 2px var(--rule); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: 500 14px/1 var(--sf); color: var(--ink-2); }
+
+/* iPad split */
+.splitv { flex: 1; display: grid; grid-template-columns: 1fr 10px 380px; min-height: 0; background: #0E0E10; padding-top: 32px; }
+.splitv > .pane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
+.splitv .grip { display: grid; place-items: center; }
+.splitv .grip i { width: 4px; height: 48px; border-radius: 2px; background: #6B6B70; }
+.splitv .pane.left { background: var(--page); border-radius: 0 0 0 20px; }
+.splitv .pane.right { background: var(--land); color: var(--ink); border-radius: 0 0 20px 0; }
+.splitv .page { padding: 10px 48px 28px; }
+.splitv .cols { column-count: 1; font-size: 18px; }
+.npane-h { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; font: 600 17px/1 var(--sf); }
+.npane-h small { font: 400 13px/1 var(--sf); color: var(--ink-3); }
+.npane-h .tb { margin-left: auto; height: 36px; }
+.ncard { margin: 0 14px 10px; padding: 14px; border-radius: 12px; background: var(--raised); box-shadow: 0 0 0 1px var(--rule); }
+.ncard q { quotes: none; display: block; font: 400 16px/1.45 var(--ny); padding-left: 10px; border-left: 3px solid #F6E65C; }
+.ncard .nt { font: 400 15px/1.45 var(--sf); margin-top: 10px; color: var(--ink); }
+.ncard .meta { font: 400 12px/1 var(--sf); color: var(--ink-3); margin-top: 10px; }
+.ncard.dropz { box-shadow: inset 0 0 0 2px var(--ink); background: color-mix(in srgb, var(--raised), var(--sun) 22%); }
+.ncard.dropz .dz { font: 600 14px/1.3 var(--sf); text-align: center; padding: 18px 0; color: var(--ink); }
+.dragchip { position: absolute; z-index: 30; padding: 10px 14px; max-width: 300px; border-radius: 10px; background: var(--raised); box-shadow: 0 18px 30px -10px rgba(20,24,52,.55); font: 400 15px/1.4 var(--ny); color: var(--ink); transform: rotate(-3deg); border-left: 3px solid #F6E65C; }
+
+/* iPhone */
+.phone .ph-head { padding: 62px 20px 0; position: relative; }
+.phone .ph-head .tl { display: flex; align-items: center; }
+.phone .ph-head .tl .wordmark { padding-left: 0; font-size: 28px; }
+.phone .ph-head .tl .av { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--field); color: var(--ink); }
+.phone .ph-sky { position: relative; height: 330px; padding: 18px 20px 0; overflow: hidden; flex: none; }
+.phone .ph-sky .sun { width: 220px; height: 220px; right: -30px; top: 140px; }
+.phone .ph-sky .now { position: absolute; z-index: 2; width: 96px; right: 32px; bottom: 0; border-radius: 3px 3px 0 0; }
+.phone .ph-sky h1 { font: 400 40px/1.02 var(--ny); letter-spacing: -0.9px; margin: 8px 0 6px; max-width: 220px; position: relative; z-index: 3; }
+.phone .ph-sky .by { font-size: 16px; position: relative; z-index: 3; max-width: 220px; }
+.phone .ph-sky .line { font-size: 14px; margin-top: 12px; max-width: 210px; position: relative; z-index: 3; }
+.phone .ph-sky .cta { height: 44px; margin-top: 16px; font-size: 15px; position: relative; z-index: 3; }
+.phone .ph-land { flex: 1; background: var(--land); padding: 18px 20px 0; min-height: 0; overflow: hidden; }
+.phone .ph-land h3 { font: 400 22px/1 var(--ny); margin-bottom: 14px; }
+.phone .ph-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 14px; }
+.phone .ph-grid .book .t { font-size: 13px; }
+.phone .ph-grid .book .a { font-size: 11px; }
+.tabbar { position: absolute; left: 20px; right: 20px; bottom: 28px; height: 62px; border-radius: 31px; display: flex; align-items: center; justify-content: space-around; padding: 0 8px; background: color-mix(in srgb, var(--raised) 88%, transparent); box-shadow: 0 0 0 .5px rgba(28,35,72,.2), 0 10px 30px -8px rgba(28,35,72,.35); z-index: 20; }
+.tabbar span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 500 11px/1 var(--sf); color: var(--ink-2); padding: 7px 18px; border-radius: 22px; }
+.tabbar span.on { background: var(--select); color: var(--ink); font-weight: 600; }
+.tabbar .ico { width: 22px; height: 22px; }
+.ph-reader { flex: 1; display: flex; flex-direction: column; padding: 118px 26px 40px; min-height: 0; }
+.ph-reader .rhead { padding-bottom: 18px; font-size: 12px; }
+.ph-reader .cols { column-count: 1; font-size: 18px; line-height: 1.58; }
+.ph-reader .cols h2 { font-size: 26px; }
+.ph-reader .rfoot { padding-top: 14px; font-size: 12px; }
+.ph-chrome { position: absolute; left: 14px; right: 14px; top: 56px; height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: color-mix(in srgb, var(--p-raised) 92%, transparent); box-shadow: 0 0 0 .5px rgba(46,39,23,.25), 0 10px 24px -8px rgba(46,39,23,.35); z-index: 20; color: var(--p-ink); font: 500 15px/1 var(--sf); }
+.ph-chrome .b { width: 40px; height: 36px; border-radius: 18px; display: grid; place-items: center; }
+.ph-chrome .b .aa { font: 500 17px/1 var(--ny); }
+.ph-chrome .sp { flex: 1; }
+.ph-bottom { position: absolute; left: 14px; right: 14px; bottom: 26px; padding: 12px 18px; border-radius: 24px; background: color-mix(in srgb, var(--p-raised) 92%, transparent); box-shadow: 0 0 0 .5px rgba(46,39,23,.25), 0 10px 24px -8px rgba(46,39,23,.35); z-index: 20; font: 500 13px/1 var(--sf); color: var(--p-ink-3); }
+.ph-bottom .track { height: 4px; border-radius: 2px; background: var(--p-rule); position: relative; margin: 10px 0 0; }
+.ph-bottom .track b { position: absolute; inset: 0 auto 0 0; width: 62%; background: var(--p-ink-3); border-radius: 2px; }
+.ph-bottom .track i { position: absolute; left: 62%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #F2B544; box-shadow: 0 0 0 2px var(--p-raised); }
+.ph-bottom .r { display: flex; justify-content: space-between; }
+.ph-bottom .r b { color: var(--p-ink); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header class="sheet-head">
+  <h1>Varq v2 · Blue hour · part 2</h1>
+  <p>Everything else, in the same Blue hour design: (1) features that are built but weren't redesigned yet, (2) states that test the design, (3) interaction states and motion, (4) ideas outside the MVP, which need your OK on scope. Red pins work the same way as in part 1. Tags: <b>built</b> = exists in the app today, <b>state</b> = edge or accessibility state, <b>polish</b>, <b>v1.1+</b> / <b>v1.4</b> = proposal, not in MVP.</p>
+</header>
+<nav class="toc-nav">
+  <a href="mockup.html">← Part 1</a>
+  <a href="#cbz">Comic</a><a href="#pdf">PDF</a><a href="#locked">Private</a><a href="#review">Review</a><a href="#import">Import</a><a href="#sheets">Sheets</a>
+  <a href="#search">Search</a><a href="#nores">No results</a><a href="#big">1,284 books</a><a href="#opening">Opening</a><a href="#missing">Missing file</a><a href="#contrast">Contrast</a><a href="#bigtext">Large text</a><a href="#reduced">Reduce Motion</a>
+  <a href="#states">States</a><a href="motion.html" style="font-weight:600">Motion (animated) →</a>
+  <a href="#focus">Focus mode</a><a href="#detail">Book detail</a><a href="#collections">Collections</a><a href="#ipad-split">iPad split</a><a href="#iphone-lib">iPhone</a>
+</nav>
+
+<div id="screens"></div>
+
+<script src="blue-hour.js"></script>
+<script>
+const G1 = "built", G2 = "state", G3 = "polish", G4 = "prop";
+const groupHead = (id, title, text) => ({ id, title, text, group: true });
+const GROUPS = [];
+
+/* ---------------------------------------------------------------- shared bits */
+function shell({ on = "all", counts = {}, week = true, bar = "", body = "", extra = "", cls = "" } = {}) {
+  return `<div class="app">${rail({ on, counts, week })}
+  <main class="lib ${cls}">${bar}${body}${extra}</main></div>`;
+}
+const libBar = ({ crumb = "All books", n = "14", search = "", sort = "Recently read", focus = false } = {}) => `<div class="bar">
+  <span class="crumb">${crumb}<span class="tnum">${n}</span></span>
+  ${focus ? `<div class="search focus">${ico("search","sm")}${search}<span class="caret" data-system></span><span class="x">${ico("x","sm")}</span></div>` : `<div class="search">${ico("search","sm")}Search titles and authors</div>`}
+  <span class="tb">${ico("sort","sm")}${sort}</span>
+  <span class="tb solid">${ico("plus","sm")}Add${ico("chev","sm")}</span></div>`;
+const coverImg = (slug) => `<img src="covers/${slug}.svg" alt="">`;
+const typeset = (t, a, f = "EPUB", cls = "") => `<div class="typeset ${cls}"><div class="tt">${t}</div><div class="ta">${a}</div><div class="tf">${f}</div></div>`;
+function card2({ slug, t, a, st = "", pct = 0, cv = "", cls = "", cvcls = "", badge = "", title = "" }) {
+  return `<div class="book ${cls}"${title ? ` title="${title}"` : ""}>
+    <div class="cv ${cvcls}">${cv || coverImg(slug)}${badge}</div>
+    <div class="bar3"><b style="width:${pct}%"></b></div>
+    <div class="t">${t}</div><div class="a">${a}</div>${st}</div>`;
+}
+
+/* ---------------------------------------------------------------- comic art (original, abstract) */
+const BIRD = (x, y, s, c) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-40 0 Q-20 -18 0 -4 Q20 -18 40 0 Q20 -6 6 2 L0 12 L-6 2 Q-20 -6 -40 0Z" fill="${c}"/>`;
+const BAL = (x, y, w, h, txt, tx, ty) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#F7F1E1" stroke="#141414" stroke-width="2.5"/><path d="M${tx} ${y + h - 2} l${ty} 22 l12 -24" fill="#F7F1E1" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/><rect x="${tx - 3}" y="${y + h - 6}" width="22" height="6" fill="#F7F1E1"/><text x="${x + w / 2}" y="${y + h / 2 + 6}" text-anchor="middle" font-family="SF Pro Rounded, system-ui" font-weight="700" font-size="17" fill="#141414">${txt}</text></g>`;
+const CAP = (x, y, w, txt) => `<g><rect x="${x}" y="${y}" width="${w}" height="34" fill="#F3C969" stroke="#141414" stroke-width="2.5"/><text x="${x + 12}" y="${y + 22}" font-family="SF Pro, system-ui" font-weight="700" font-size="14" letter-spacing=".6" fill="#141414">${txt}</text></g>`;
+const WINDOWS = (x, y, cols, rows, lit) => { let o = ""; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) o += `<rect x="${x + i * 22}" y="${y + j * 26}" width="12" height="15" fill="${(i * 3 + j * 5) % 7 < lit ? "#F3C969" : "#2A356B"}"/>`; return o; };
+const PANEL = (x, y, w, h, inner, id) => `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">${inner}</g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#141414" stroke-width="4"/>`;
+function comicL() {
+  return `<svg viewBox="0 0 600 900" data-system xmlns="http://www.w3.org/2000/svg"><rect width="600" height="900" fill="#F7F1E1"/>
+  ${PANEL(24, 24, 552, 300, `<rect x="24" y="24" width="552" height="300" fill="#E8A15A"/><circle cx="420" cy="250" r="90" fill="#F3C969"/>
+    <path d="M24 324 V230 h70 v-30 h50 v50 h40 v-80 h60 v60 h50 v-40 h80 v70 h40 v-50 h70 v40 h92 v94Z" fill="#1E2A5A"/>${WINDOWS(220, 200, 2, 3, 3)}${WINDOWS(380, 230, 2, 2, 2)}
+    ${CAP(24, 24, 360, "EVERY EVENING THE BIRDS CAME BACK.")}`, "c1")}
+  ${PANEL(24, 340, 268, 290, `<rect x="24" y="340" width="268" height="290" fill="#1E2A5A"/><path d="M24 470 Q160 440 292 480" stroke="#141414" stroke-width="3" fill="none"/>${BIRD(150, 452, 1.1, "#0F1430")}<circle cx="246" cy="390" r="18" fill="#F7F1E1"/>`, "c2")}
+  ${PANEL(308, 340, 268, 290, `<rect x="308" y="340" width="268" height="290" fill="#2F6B6B"/><rect x="350" y="400" width="140" height="190" fill="#F3C969"/><rect x="350" y="400" width="140" height="190" fill="none" stroke="#141414" stroke-width="6"/><path d="M420 400v190M350 495h140" stroke="#141414" stroke-width="5"/>
+    <circle cx="452" cy="470" r="20" fill="#141414"/><rect x="430" y="490" width="44" height="100" rx="10" fill="#141414"/>${BAL(318, 352, 236, 40, "There! Did you hear it?", 430, -8)}`, "c3")}
+  ${PANEL(24, 646, 552, 230, `<rect x="24" y="646" width="552" height="230" fill="#0F1430"/>${[[80,690],[150,740],[260,700],[330,770],[470,690],[520,760],[400,720],[200,820],[540,840]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#F7F1E1"/>`).join("")}${BIRD(300, 770, 3, "#E8A15A")}`, "c4")}
+  <text x="300" y="895" text-anchor="middle" font-family="SF Pro, system-ui" font-size="11" fill="#141414">12</text></svg>`;
+}
+function comicR() {
+  return `<svg viewBox="0 0 600 900" data-system xmlns="http://www.w3.org/2000/svg"><rect width="600" height="900" fill="#F7F1E1"/>
+  ${PANEL(24, 24, 340, 330, `<rect x="24" y="24" width="340" height="330" fill="#1E2A5A"/><path d="M24 300 L364 260 V354 H24Z" fill="#0F1430"/>
+    <circle cx="120" cy="214" r="22" fill="#141414"/><rect x="96" y="236" width="48" height="70" rx="12" fill="#141414"/><circle cx="210" cy="206" r="18" fill="#141414"/><rect x="190" y="224" width="40" height="66" rx="10" fill="#141414"/>
+    ${BAL(40, 44, 306, 44, "It's a nightjar. It only sings", 130, 4)}${BAL(70, 98, 250, 40, "when it's properly dark.", 200, 4)}`, "d1")}
+  ${PANEL(380, 24, 196, 330, `<rect x="380" y="24" width="196" height="330" fill="#E8A15A"/><circle cx="478" cy="190" r="70" fill="#5A3A1E"/><circle cx="478" cy="190" r="34" fill="#F3C969"/><circle cx="478" cy="190" r="14" fill="#141414"/><circle cx="486" cy="182" r="5" fill="#F7F1E1"/>`, "d2")}
+  ${PANEL(24, 370, 552, 220, `<rect x="24" y="370" width="552" height="220" fill="#2A356B"/><rect x="24" y="500" width="552" height="90" fill="#141936"/>${WINDOWS(40, 420, 24, 6, 2)}`, "d3")}
+  ${PANEL(24, 606, 552, 270, `<rect x="24" y="606" width="552" height="270" fill="#1E2A5A"/><circle cx="430" cy="720" r="80" fill="#F7F1E1"/>${BIRD(410, 720, 1.4, "#141414")}<path d="M24 840 h552" stroke="#0F1430" stroke-width="70"/>${CAP(40, 820, 420, "NOBODY ELSE ON THE STREET LOOKED UP.")}`, "d4")}
+  <text x="300" y="895" text-anchor="middle" font-family="SF Pro, system-ui" font-size="11" fill="#141414">13</text></svg>`;
+}
+
+/* ================================================================ GROUP 1 · built, not yet redesigned */
+GROUPS.push(groupHead("g1", "1 · Built features, now redesigned", "These all exist in the current build (CBZ and PDF renderers, private books with Touch ID, annotation review, import, and the small sheets). Each one gets the same tokens, type and one-accent rule as part 1."));
+
+frame({
+  id: "cbz", dense: true, title: "Comic reader · Blue hour, two-page spread, page options open", sub: "Mac · 1440 × 900",
+  cls: "win night", html: `<div class="rtop">${traffic}<span class="back">${ico("back","sm")}Library</span><span class="title">Nightjar · Issue 01</span>
+    <div class="tools"><span class="tool" title="Pages">${ico("grid")}</span><span class="tool on"><span class="lbl2">Spread · Left to right</span>${ico("chev","sm")}</span><span class="vsep"></span><span class="tool"><span class="lbl2">Fit height</span>${ico("chev","sm")}</span></div></div>
+    <div class="comic-stage">
+      <div class="spread">${comicL()}${comicR()}</div>
+      <div class="strip tnum"><span>Pages 12–13 of 32</span>
+        <div class="thumbs">${Array.from({ length: 17 }, (_, i) => `<i class="th${i === 6 ? " on pair" : ""}${i === 7 ? " on" : ""}"></i>`).join("")}</div>
+        <span>41% · about 9 min left</span></div>
+    </div>
+    <div class="cpop" data-float style="right:196px">
+      <div class="lbl">Pages</div><div class="seg2"><span>Single</span><span class="on">Two-page spread</span></div>
+      <div class="lbl">Reading direction</div><div class="seg2"><span class="on">Left to right</span><span>Right to left</span></div>
+      <div class="lbl">Cover</div><div class="seg2"><span class="on">Cover on its own</span><span>Pair from page 1</span></div>
+      <div class="fine">Saved for this comic. Manga and right-to-left books remember their direction.</div>
+    </div>`,
+  pins: [[75.8, 3.2, 1], [82.5, 5.5, 2], [50, 95, 3], [50.5, 50, 4]],
+  fixes: [
+    [G1, "Comic", "Comics get <b>their own toolbar</b>: one menu for pages and direction, one for fit. The text tools (Aa, highlight) are hidden because they don't apply to images."],
+    [G1, "Comic", "Single page, spread and <b>right-to-left</b> in one popover, saved per comic. This replaces the separate ComicReadingControls strip."],
+    [G1, "Comic", "<b>Page strip</b> with the current spread outlined in the sun colour, plus page count and time left. Click a thumbnail to jump, or use ← →."],
+    [G1, "Comic", "A dark surround (Blue hour's deepest blue) so the art is what you see. The pages are shown at their own colours, untinted."],
+  ],
+});
+
+frame({
+  id: "pdf", dense: true, title: "PDF reader · Day, thumbnails, a saved highlight and a new selection", sub: "Mac · 1440 × 900",
+  cls: "win reader day tone-paper", html: `<div class="rtop">${traffic}<span class="back">${ico("back","sm")}Library</span><span class="title">Western Ghats Rainfall, 1901–2020</span>
+    <div class="tools"><span class="tool on" title="Thumbnails">${ico("sidebar")}</span><span class="pgfield tnum"><b>14</b>of 212</span><span class="vsep"></span>
+      <span class="zoom tnum"><span>−</span><span>125%</span><span>+</span></span><span class="tool"><span class="lbl2">Fit width</span>${ico("chev","sm")}</span><span class="vsep"></span><span class="tool" title="Highlight">${ico("pen")}</span><span class="tool">${ico("assist")}Assistant</span></div></div>
+    <div class="pdfbody">
+      <aside class="thumbs-col tnum">${[12, 13, 14, 15, 16].map((n) => `<div class="tp${n === 14 ? " on" : ""}"><i>${"<b></b>".repeat(n === 14 ? 9 : 12)}</i>${n}</div>`).join("")}</aside>
+      <div class="pdfwrap">
+        <div class="pdfpage" data-system>
+          <div class="rh"><span>Kulkarni &amp; Iyer</span><span>Chapter 3 · Onset and withdrawal</span></div>
+          <h3>3.2 Onset of the south-west monsoon</h3>
+          <p>The date of onset over Kerala is the conventional marker for the arrival of the south-west monsoon over the subcontinent. <span class="hl">Across the 120-year record the mean onset date is 1 June, with a standard deviation of a little over seven days.</span><span class="margin-note" style="top:54px">1</span> Early onsets cluster in years with a warm Arabian Sea in May; late onsets are more varied in their causes.</p>
+          <p>Along the Ghats the advance is not uniform. <span class="sel2">The northward progress stalls for several days between Goa and Ratnagiri in roughly one year in three,</span> a pattern that the station records below make visible.</p>
+          <table class="tnum"><tr><th>Station</th><th>Mean onset</th><th>Earliest</th><th>Latest</th></tr>
+            <tr><td>Thiruvananthapuram</td><td>1 Jun</td><td>11 May</td><td>18 Jun</td></tr><tr><td>Mangaluru</td><td>4 Jun</td><td>15 May</td><td>21 Jun</td></tr>
+            <tr><td>Panaji</td><td>7 Jun</td><td>19 May</td><td>25 Jun</td></tr><tr><td>Ratnagiri</td><td>9 Jun</td><td>22 May</td><td>28 Jun</td></tr><tr><td>Mumbai</td><td>11 Jun</td><td>24 May</td><td>2 Jul</td></tr></table>
+          <div class="cap">Table 3.2. Onset dates by station, 1901–2020.</div>
+          <p>Withdrawal follows the reverse path, beginning in the north-west in early September. Its timing has shifted later by about a week over the record, which lengthens the season at the southern stations.</p>
+        </div>
+        <div class="selbar" data-float data-system style="left:700px; top:248px"><span class="c"><i style="background:#F6E65C"></i></span><span class="c"><i style="background:#E6AA5A"></i></span><span class="c"><i style="background:#92E66B"></i></span><span class="c"><i style="background:#FF7EB6"></i></span><span class="div"></span><span class="l">${ico("note","sm")}Note</span><span class="l">${ico("copy","sm")}Copy</span><span class="l">${ico("assist","sm")}Explain</span></div>
+      </div>
+    </div>`,
+  pins: [[66, 7.8, 1], [11.6, 47.7, 2], [30.3, 32, 3], [86, 32.5, 4]],
+  fixes: [
+    [G1, "PDF", "PDFs get <b>page tools instead of type tools</b>: page field (⌘⌥G), zoom with −/+ and Fit width or Fit page. Aa is hidden because a PDF's text can't be reflowed."],
+    [G1, "PDF", "<b>Thumbnails</b> in the sidebar, with the current page ringed in ink."],
+    [G1, "PDF", "Highlights on a fixed layout are <b>rectangles over the text</b>. A numbered marker sits in the margin when there's a note."],
+    [G1, "PDF", "Selecting text shows the same <b>floating palette</b> as EPUB and iPad: four colours, Note, Copy, Explain."],
+  ],
+});
+
+frame({
+  id: "locked", title: "Private collection · Blue hour, locked, Touch ID asked", sub: "Mac · 1440 × 900",
+  cls: "win night", html: shell({ on: "private", bar: `<div class="bar"><span class="crumb">${ico("lock","sm")} Private<span class="tnum">2</span></span><span class="tb solid" style="margin-left:auto">${ico("plus","sm")}Add${ico("chev","sm")}</span></div>`,
+    body: `<div class="lockwrap"><div class="locksun"><i>${ico("lock")}</i><b></b></div>
+      <h2>Private books are locked</h2>
+      <p>2 books are in here. They're also hidden from All books, search, the hero and Recently read until you open them with Touch ID.</p>
+      <div class="acts"><span class="cta">Show with Touch ID</span><span class="ghost">Use password</span></div></div>`,
+    extra: `<div class="scrim" data-float style="background:rgba(10,12,28,.35)"></div>
+      <div class="touchid" data-float data-system>
+        <svg class="fp" viewBox="0 0 56 56" fill="none" stroke="#FF3B5C" stroke-width="2.4" stroke-linecap="round"><path d="M14 22a15 15 0 0 1 28 0M10 30a19 19 0 0 1 2-10M46 20a19 19 0 0 1 1 14M19 40c-2-4-3-8-3-12a12 12 0 0 1 24 0v3M28 28v6c0 5 2 9 5 12M22 44c-1-3-2-7-2-12a8 8 0 0 1 16 0M40 36c0 3-1 6-2 8M33 30v2"/></svg>
+        <b>Varq</b>Varq wants to show your private books.<div class="small">Touch ID or enter your password to allow this.</div>
+        <div class="btns"><span>Use Password…</span><span>Cancel</span></div></div>` }),
+  pins: [[14.5, 50.5, 1], [76, 50.8, 2], [61.5, 10.5, 3]],
+  fixes: [
+    [G1, "Private", "Private sits in Collections with a lock. When locked, its count shows but its <b>books don't appear anywhere else</b> (search, hero, Recently read)."],
+    [G1, "Private", "A calm locked state in the app's own language: the sun with a lock, a plain sentence about what's hidden, and one action."],
+    [G1, "Private", "Uses the <b>system Touch ID sheet</b> (LocalAuthentication), with the app's reason string written as a sentence. Varq locks again after 5 minutes in the background (Settings › General)."],
+  ],
+});
+
+frame({
+  id: "review", title: "Review highlights one at a time · Blue hour, night page", sub: "Mac · 1440 × 900",
+  cls: "win reader night tone-night", html: `<div class="rtop">${traffic}<span class="back">${ico("back","sm")}Back to reading</span><span class="title">Reviewing 9 highlights · The Salt Road</span><div class="tools"><span class="tool"><span class="lbl2">Done</span></span></div></div>
+    <div class="review">
+      <div class="rv-top"><div class="chips" data-system><span class="chip on">All 9</span><span class="chip"><i data-system class="dot y"></i>Yellow</span><span class="chip"><i data-system class="dot s"></i>Saffron</span><span class="chip"><i data-system class="dot g"></i>Green</span><span class="chip"><i data-system class="dot p"></i>Pink</span><span class="chip">With notes 3</span></div></div>
+      <div class="rv-card">
+        <div class="where tnum"><i data-system class="dot y"></i>Chapter 11 · The harbour road · Page 214 · Today, 21:31</div>
+        <blockquote>the boats were coming in on the evening tide, their sails the colour of weak tea.</blockquote>
+        <div class="rnote"><small>Your note</small>Tea-coloured sails again, the same image as the prologue. Is the sea the thing being described all along?</div>
+        <div class="row2"><span class="pbtn">${ico("book","sm")}Go to page 214</span><span class="pbtn">${ico("note","sm")}Edit note</span><span class="pbtn">Colour ${ico("chev","sm")}</span><span class="pbtn" style="color:#F2A493">Delete</span></div>
+      </div>
+      <div class="rv-nav tnum"><span class="arrow">${ico("back")}</span><span class="of">3 of 9</span><span class="arrow">${ico("right")}</span><span class="dots" style="margin-left:14px"><i class="done"></i><i class="done"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div class="keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>E</kbd> edit note · <kbd>⏎</kbd> go to page · <kbd>⌫</kbd> delete</div>
+    </div>`,
+  pins: [[8, 5.5, 1], [26.5, 12, 2], [74, 41.5, 3], [62, 91, 4]],
+  fixes: [
+    [G1, "P1-15", "Review is a <b>mode of the reader window</b> (Back to reading / Done), not a sheet with its own back chevron. This also fixes AnnotationReplayView's hard-coded parchment (P0-2)."],
+    [G1, "Review", "The same colour and note <b>filters</b> as the sidebar."],
+    [G1, "Review", "One highlight at a time, set large in the book's typeface, with its note and four plain actions."],
+    [G1, "Review", "Progress as <b>3 of 9</b> plus dots, ← → to move, and keyboard hints that stay out of the way."],
+  ],
+});
+
+frame({
+  id: "import", title: "Importing 6 files · Day, with a damaged EPUB and a MOBI", sub: "Mac · 1440 × 900",
+  cls: "win day", html: library({ extra: `<div class="imp" data-float>
+    <h4>Adding 6 files</h4><div class="sum">3 added · 1 copying · 2 couldn't be added</div>
+    <div class="irow"><span class="st ok">${ico("check","sm")}</span><div><div class="fn">Salt and Stone.epub</div><div class="why">Added to All books</div></div></div>
+    <div class="irow"><span class="st ok">${ico("check","sm")}</span><div><div class="fn">Field Atlas.pdf · Nightjar 02.cbz</div><div class="why">Added to All books</div></div></div>
+    <div class="irow"><span class="st"><span class="spin"></span></span><div><div class="fn">Rivers of the Deccan.pdf</div><div class="why tnum">Copying into your library… 64% of 310 MB</div><div class="prog"><b></b></div></div></div>
+    <div class="irow"><span class="st bad">${ico("warn","sm")}</span><div><div class="fn">Monsoon Letters.epub</div><div class="why">This file is damaged, so Varq couldn't read it. Try downloading it again.</div><span class="lnk">Show in Finder</span></div></div>
+    <div class="irow"><span class="st info">${ico("x","sm")}</span><div><div class="fn">The Tin Roofs.mobi</div><div class="why">MOBI isn't supported. Varq reads EPUB, PDF and CBZ.</div></div></div>
+    <div class="foot">Originals stay where they are.<span class="tb solid">Hide</span></div></div>` }),
+  pins: [[66.5, 10.5, 1], [96.5, 30.3, 2], [96.5, 38.5, 3], [96.5, 48.7, 4]],
+  fixes: [
+    [G1, "Import", "Import progress lives in a <b>popover under Add</b>, with a one-line summary. You can keep using the library, and it closes itself when everything has been added."],
+    [G1, "Import", "Big files show <b>real progress</b> (copied into Varq's library, which keeps the sandbox happy)."],
+    [G1, "Import", "Failures say <b>what happened and what to do</b>, with Show in Finder. No error codes."],
+    [G1, "Scope", "MOBI gets the <b>clear “unsupported format”</b> message AGENTS.md asks for, not partial support."],
+  ],
+});
+
+frame({
+  id: "sheets", dense: true, title: "Small sheets · collection editor, edit details, delete, Obsidian export", sub: "Day · sheet components at 1:1",
+  cls: "win day board2", html: `
+  <div><div class="cap">Collection editor (⌥⌘N, or right-click a collection)</div><div class="sh">
+    <h3>Edit collection</h3>
+    <div class="fld"><label>Name</label><div class="in focus">Monsoon reading<span class="caret" data-system style="display:inline-block;width:1.5px;height:15px;background:#3A66D9;margin-left:1px"></span></div></div>
+    <div class="fld" style="align-items:start"><label style="padding-top:8px">Books</label><div><div class="mlist" data-system>
+      <div class="mi2"><img src="covers/monsoon.svg" alt="">Notes on a Monsoon<small>Ila Deshmukh</small><span class="x">${ico("x","sm")}</span></div>
+      <div class="mi2"><img src="covers/collected-weather.svg" alt="">Collected Weather<small>Hana Suzuki</small><span class="x">${ico("x","sm")}</span></div>
+      <div class="mi2"><span class="tsq"></span>Western Ghats Rainfall<small>PDF</small><span class="x">${ico("x","sm")}</span></div></div>
+      <span class="sbtn">${ico("plus","sm")}Add books…</span></div></div>
+    <div class="btns"><span class="sbtn ghost-red" data-system>Delete collection…</span><span class="grow"></span><span class="sbtn">Cancel</span><span class="sbtn pri">Save</span></div></div></div>
+  <div><div class="cap">Edit title and author (right-click a book)</div><div class="sh">
+    <h3>Edit details</h3>
+    <div style="display:grid;grid-template-columns:92px 1fr;gap:10px">
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><div data-system style="width:72px;aspect-ratio:2/3;border-radius:3px;overflow:hidden">${typeset("Western Ghats Rainfall", "", "PDF", "sm")}</div><span class="sbtn" style="height:24px;font-size:12px;padding:0 8px">Change…</span></div>
+      <div><div class="fld" style="grid-template-columns:56px 1fr"><label>Title</label><div class="in">Western Ghats Rainfall, 1901–2020</div></div>
+      <div class="fld" style="grid-template-columns:56px 1fr"><label>Author</label><div class="in">S. Kulkarni and R. Iyer</div></div>
+      <div class="fine2" style="margin-left:66px">The file's own details: “WG_rain_final_v3.pdf”, no author. <b style="color:var(--ink)">Reset to file's details</b></div></div></div>
+    <div class="btns"><span class="grow"></span><span class="sbtn">Cancel</span><span class="sbtn pri">Save</span></div></div></div>
+  <div><div class="cap">Delete a book (⌫ on a selected book)</div><div class="sh alert">
+    <div class="ic"><div style="transform:scale(.125);transform-origin:0 0;position:absolute"><div class="icon-art" style="box-shadow:none"><div class="s"></div><div class="land"></div><div class="pg l"></div><div class="pg r"></div><div class="gut"></div></div></div></div>
+    <b>Delete “Nightjar”?</b>Its 4 highlights and 2 notes are deleted too. The original file on your Mac isn't touched.
+    <div class="btns"><span class="sbtn red" data-system>Delete book</span><span class="sbtn">Cancel</span></div></div></div>
+  <div><div class="cap">Export highlights to Obsidian (⇧⌘E)</div><div class="sh">
+    <h3>Export highlights to Obsidian</h3>
+    <div class="fld"><label>Vault folder</label><div style="display:flex;gap:8px"><div class="in" style="flex:1">~/Notes/Reading</div><span class="sbtn">Choose…</span></div></div>
+    <div class="fld" style="align-items:start"><label>Books</label><div><div class="radio on"><i></i>The Salt Road · 9 highlights</div><div class="radio"><i></i>All books · 41 highlights</div></div></div>
+    <div class="fld" style="align-items:start"><label style="padding-top:8px">Preview</label><div class="md">## The Salt Road
+&gt; the boats were coming in on the evening tide, their sails the colour of weak tea.
+— p. 214 · Chapter 11 · #yellow
+Tea-coloured sails again…</div></div>
+    <div class="fine2" style="margin-left:102px">One file per book, updated in place next time.</div>
+    <div class="btns"><span class="grow"></span><span class="sbtn">Cancel</span><span class="sbtn pri">Export 9 highlights</span></div></div></div>`,
+  pins: [[47, 9.6, 1], [95, 9.6, 2], [3, 54, 3], [51.5, 54, 4]],
+  fixes: [
+    [G1, "P1-10", "Collection editor: a real form with the book list inline (remove ×, Add books…). <b>Delete is separated</b> on the left; built-in shelves never show this sheet (P0-7)."],
+    [G1, "Edit", "Edit details shows what the file itself says, so a bad title is easy to understand and to <b>reset</b>."],
+    [G1, "Delete", "A standard alert that says exactly <b>what's lost</b> (highlights, notes) and what isn't (the original file)."],
+    [G1, "Export", "Obsidian export with the folder picked through the system panel (sandbox-safe), a scope choice and a <b>live Markdown preview</b>."],
+  ],
+});
+
+/* ================================================================ GROUP 2 · states */
+GROUPS.push(groupHead("g2", "2 · States that test the design", "Search, nothing found, a big library with messy files, a slow PDF, a missing file, and the three accessibility settings: Increase Contrast, larger text, and Reduce Motion."));
+
+frame({
+  id: "search", title: "Search · Day, typing “salt”", sub: "Mac · 1440 × 900",
+  cls: "win day", html: shell({ bar: libBar({ search: "salt", focus: true, crumb: "Search", n: "3" }),
+    body: `<div class="landpart full" style="background:var(--land)"><div class="results">
+      <div class="rgroup">TITLES · 2</div>
+      <div class="rhit on"><div class="cv">${coverImg("salt-road")}</div><div><div class="t">The <u>Salt</u> Road</div><div class="a">Nadia Farouk, translated by Leila Haddad</div></div><span class="st tnum">62% · page 214</span></div>
+      <div class="rhit"><div class="cv">${typeset("Salt and Stone", "", "EPUB", "alt")}</div><div><div class="t"><u>Salt</u> and Stone</div><div class="a">Ruth Abernethy</div></div><span class="st" style="color:var(--accent-ink);font-weight:600">New</span></div>
+      <div class="rgroup">AUTHORS · 1</div>
+      <div class="rhit"><div class="cv">${typeset("Rivers of the Deccan", "", "PDF", "alt2")}</div><div><div class="t">Rivers of the Deccan</div><div class="a">Jonah <u>Salt</u>er</div></div><span class="st tnum">8%</span></div>
+      <div class="hint">${ico("lock","sm")}1 match is in Private and isn't shown.<span class="lnk">Show with Touch ID</span></div>
+    </div></div>` }),
+  pins: [[62, 3.2, 1], [27.5, 8.8, 2], [86, 16, 3], [44, 53, 4]],
+  fixes: [
+    [G2, "P1-6", "Search filters <b>as you type</b> (⌘F focuses it, Esc clears). The hero steps aside while there's a query."],
+    [G2, "Search", "Results are grouped into <b>Titles</b> and <b>Authors</b>, with the match marked in a light sun tint. ↑↓ and ⏎ open the top hit."],
+    [G2, "Search", "Each result keeps its <b>status</b>: where you are, or New."],
+    [G2, "Private", "Private books stay out of results, but a <b>quiet hint</b> says one matched, so search never seems broken."],
+  ],
+});
+
+frame({
+  id: "nores", title: "Search · Day, nothing found", sub: "Mac · 1440 × 900",
+  cls: "win day", html: shell({ bar: libBar({ search: "ghazal", focus: true, crumb: "Search", n: "0" }),
+    body: `<div class="landpart full" style="background:var(--land)"><div class="empty"><div class="glyph"><i></i><b></b></div>
+      <div class="big">No books match “ghazal”</div>
+      <p>Search looks at titles and authors in your library. Check the spelling, or try an author's surname.</p>
+      <div class="acts"><span class="cta">Clear search</span><span class="ghost">Add books… <span style="color:var(--ink-3)">⌘O</span></span></div></div></div>` }),
+  pins: [[73, 48, 1], [67, 63.5, 2]],
+  fixes: [
+    [G2, "Empty", "A short headline in the book face that <b>repeats the query</b>, the sunset glyph, and one line on what search covers."],
+    [G2, "Empty", "Two ways out: <b>Clear search</b> or <b>Add books</b>."],
+  ],
+});
+
+const BIG_A = [
+  { slug: "small-machines", t: "A Grammar of Small Machines", a: "O. V. Lindqvist", pct: 33, st: `<div class="st tnum">33%</div>` },
+  { t: "A Remarkable and Wholly…", title: "A Remarkable and Wholly Unexpected Account of the Lighthouse Keeper's Third Daughter, and of the Winter She Kept the Light Alone", a: "Margaret Ellison-Coombe", cv: typeset("A Remarkable and Wholly Unexpected…", "", "EPUB", "alt sm"), st: `<div class="st new">New</div>` },
+  { slug: "indigo-alphabet", t: "An Indigo Alphabet", a: "Meera Joshi", pct: 100, st: `<div class="st">Finished</div>` },
+  { t: "a scan 0042", a: `Unknown author · <span class="fix">Add details</span>`, cv: typeset("a scan 0042", "", "PDF", "unk"), st: `<div class="st new">New</div>` },
+  { t: "Anthology of Rain", a: "ed. P. Menon", cv: typeset("Anthology of Rain", "", "EPUB", "alt2"), pct: 12, st: `<div class="st tnum">12%</div>` },
+  { t: "Atlas of Small Islands", a: "Clara Vos", cv: typeset("Atlas of Small Islands", "", "EPUB"), cvcls: "missing", badge: `<span class="warnbadge"><i>${ico("warn","sm")}</i>File missing</span>`, st: `<div class="st" style="color:var(--accent-ink);font-weight:600">Locate…</div>` },
+  { slug: "long-afternoon", t: "Afternoons", a: "Sofia Marchetti", st: `<div class="st new">New</div>` },
+  { slug: "jali", t: "Arches and Screens", a: "Priya Raghunathan", pct: 54, st: `<div class="st tnum">54%</div>` },
+];
+const BIG_B = [
+  { slug: "cold-coast", t: "Between Two Tides", a: "Ewan MacLeod", pct: 88, st: `<div class="st tnum">88%</div>` },
+  { slug: "ninth-gate", t: "Beyond the Ninth Gate", a: "Reza Mirza", st: `<div class="st new">New</div>` },
+  { slug: "monsoon", t: "Bhatt's Field Notes", a: "D. K. Bhatt", pct: 5, st: `<div class="st tnum">5%</div>` },
+  { slug: "collected-weather", t: "Blue Weather", a: "Hana Suzuki", pct: 100, st: `<div class="st">Finished</div>` },
+  { slug: "paper-lanterns", t: "Bridges of Paper", a: "Kenji Watanabe", st: `<div class="st new">New</div>` },
+  { slug: "weight-of-water", t: "Brine", a: "Amara Okonkwo", pct: 21, st: `<div class="st tnum">21%</div>` },
+  { slug: "cartographer", t: "By Compass Alone", a: "Tomás Ferreira", st: `<div class="st new">New</div>` },
+  { slug: "nightjar", t: "Birdsong After Dark", a: "D. K. Bhatt", pct: 64, st: `<div class="st tnum">64%</div>` },
+];
+frame({
+  id: "big", title: "A library of 1,284 books · Blue hour, sorted by title, with messy files", sub: "Mac · 1440 × 900",
+  cls: "win night", html: shell({ counts: { all: "1,284", reading: 23, notstarted: "1,031", finished: 230, monsoon: 18, comics: 64, research: 112, private: 9 },
+    bar: libBar({ n: "1,284", sort: "Title A–Z" }),
+    body: `<div class="cbar"><span class="mini-cv">${coverImg("salt-road")}</span><span class="t">The Salt Road</span><span class="m tnum">Chapter 11 · page 214 · 62%</span><span class="cta">${ico("book","sm")}Continue</span></div>
+      <div class="landpart full" style="background:var(--land);overflow:hidden" data-scrolls>
+        <div class="sec-h"><h3>A</h3><span class="tnum">96 books</span></div>
+        <div class="grid8">${BIG_A.map(card2).join("")}</div>
+        <div class="sec-h" style="padding-top:26px"><h3>B</h3><span class="tnum">71 books</span></div>
+        <div class="grid8">${BIG_B.map(card2).join("")}</div>
+      </div>
+      <div class="az" data-system>${"ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map((l) => l === "A" ? `<b>A</b>` : `<span>${l}</span>`).join("")}</div>` }),
+  pins: [[52, 9, 1], [96.5, 22, 2], [37.5, 19.5, 3], [56.5, 19.5, 4], [75.5, 19.5, 5]],
+  fixes: [
+    [G2, "Scale", "With any sort other than Recently read, the hero shrinks to a <b>one-line Continue strip</b>, so the shelf gets the space."],
+    [G2, "Scale", "Section letters and an <b>A–Z index</b> on the edge (click or type a letter to jump). Sorting ignores “A”, “An” and “The”."],
+    [G2, "Edge", "<b>Long titles</b> clamp to two lines; the full title is in the tooltip and on the book's detail page."],
+    [G2, "Edge", "<b>No metadata</b>: the file name, cleaned up, with an Add details link that opens Edit details."],
+    [G2, "Edge", "<b>Missing file</b>: a greyed cover, a clear badge, and Locate…. Highlights are kept."],
+  ],
+});
+
+frame({
+  id: "opening", title: "Opening a large scanned PDF · Day", sub: "Mac · 1440 × 900",
+  cls: "win reader day tone-paper", html: `<div class="rtop">${traffic}<span class="back">${ico("back","sm")}Library</span><span class="title">Survey of the Konkan Coast, 1889</span></div>
+    <div class="center-state"><div class="skel"><b class="h"></b>${"<b></b>".repeat(14)}</div>
+      <h2>Opening Survey of the Konkan Coast</h2>
+      <div class="meta2 tnum">1,204 scanned pages · 480 MB · preparing page 1</div>
+      <div class="bigbar"><b></b></div>
+      <p style="color:var(--p-ink-3);font-size:13px;margin-top:6px">Large scans take a moment the first time. Next time it opens straight to your page.</p>
+      <div class="row2"><span class="pbtn">Cancel</span></div></div>`,
+  pins: [[60.5, 23, 1], [63.5, 71, 2]],
+  fixes: [
+    [G2, "Loading", "A <b>page-shaped placeholder</b> instead of a spinner on a blank window: you can see it's a book loading."],
+    [G2, "Loading", "Says <b>why it's slow</b> and that it's a one-time cost. A real progress bar, plus Cancel."],
+  ],
+});
+
+frame({
+  id: "missing", title: "The book's file is missing · Day, sepia", sub: "Mac · 1440 × 900",
+  cls: "win reader day tone-sepia", html: `<div class="rtop">${traffic}<span class="back">${ico("back","sm")}Library</span><span class="title">Atlas of Small Islands</span></div>
+    <div class="center-state"><div class="warnmark">${ico("warn")}</div>
+      <h2>Varq can't find this book's file</h2>
+      <p>It may have been moved or deleted outside Varq. Your <b>12 highlights and 3 notes are safe</b>; they come back as soon as the file does.</p>
+      <div class="path">Last seen at ~/Library/Containers/…/Books/atlas-of-small-islands.epub</div>
+      <div class="row2"><span class="pbtn pri">Locate file…</span><span class="pbtn">Remove from library…</span></div></div>`,
+  pins: [[67.5, 46.5, 1], [70.5, 52.5, 2], [38.5, 63.2, 3]],
+  fixes: [
+    [G2, "Missing", "A plain headline instead of an error code."],
+    [G2, "Missing", "Says first what <b>isn't</b> lost: highlights and notes."],
+    [G2, "Missing", "<b>Locate file…</b> opens the system panel (sandbox-safe) and re-links. Remove asks for confirmation."],
+  ],
+});
+
+frame({
+  id: "contrast", title: "Increase Contrast on · library, Day", sub: "Mac · 1440 × 900 · System Settings › Accessibility › Display",
+  cls: "win day hc", html: library({ hover: 1 }),
+  pins: [[17.5, 50, 1], [33, 64, 2], [27.5, 46, 3], [40, 95, 4]],
+  fixes: [
+    [G2, "A11y", "With Increase Contrast, the rail gets a <b>solid edge</b> and the selection gets an outline, not just a tint."],
+    [G2, "A11y", "Covers and inputs get <b>1 pt ink borders</b>, and the focus ring thickens to 3 pt."],
+    [G2, "A11y", "Secondary text steps up to near-ink (12:1). The <b>sun keeps its colour</b> but the button gains an ink outline."],
+    [G2, "A11y", "Progress bars become <b>ink, not saffron</b>, so they read without colour."],
+  ],
+});
+
+frame({
+  id: "bigtext", title: "iPad · larger accessibility text size · library, Day", sub: "iPad Pro 11″ · 1210 × 834",
+  cls: "pad day bigtype", html: library(), status: false,
+  pins: [[13, 30, 1], [41, 38, 2], [71, 82, 3]],
+  fixes: [
+    [G2, "A11y", "Every SF text style scales with <b>Dynamic Type</b>; rail rows grow to 60 pt and counts stay right-aligned."],
+    [G2, "A11y", "The 68 pt display title holds its size (it's already large), while the sentence and the button grow."],
+    [G2, "A11y", "At accessibility sizes the shelf switches from cover grid to <b>cover + text rows</b> in three columns, so titles never clip."],
+  ],
+});
+
+frame({
+  id: "reduced", title: "Reduce Motion on · the same open and turn, as cross-fades", sub: "Storyboard · 1440 × 900",
+  cls: "win board", html: `<h2>Reduce Motion<small>When the system setting is on, nothing zooms, lifts or slides. Opening a book cross-fades from the shelf to the page in 180 ms, and page turns cross-fade in 120 ms with no edge shadow. Haptics stay. The sun's height still changes, but without animating.</small></h2>
+    <div class="cell"><div class="mframe" data-mini="r-lib"></div><div class="cap"><b>1 · Rest.</b> Identical to the normal library.</div></div>
+    <div class="cell"><div class="mframe" data-mini="r-fade"></div><div class="cap"><b>2 · 90 ms.</b> The shelf and the page are both half visible. The cover doesn't move.</div></div>
+    <div class="cell"><div class="mframe" data-mini="r-page"></div><div class="cap"><b>3 · 180 ms.</b> The page is in. The running head and page number appear with it, not after.</div></div>
+    <div class="cell"><div class="mframe" data-mini="r-turn"></div><div class="cap"><b>4 · Page turn.</b> The next spread fades in over 120 ms. No warm edge shadow and no curl.</div></div>`,
+  pins: [[50, 60, 1]],
+  fixes: [[G2, "A11y", "Every transition has a <b>Reduce Motion version</b>: <code>@Environment(\\.accessibilityReduceMotion)</code> swaps zoom and slide for opacity."]],
+});
+
+/* ================================================================ GROUP 3 · polish */
+GROUPS.push(groupHead("g3", "3 · Interaction states and motion", "What every control looks like on hover, press, focus and drag, in both modes. The open-a-book and page-turn motion is a separate animated page: <a href=\"motion.html\">motion.html</a>."));
+
+const sRow = (cls, label, inner) => `<div class="it"><div class="row ${cls}">${inner}</div>${label}</div>`;
+const sTb = (cls, label) => `<div class="it"><span class="tb ${cls}">${ico("sort","sm")}Sort</span>${label}</div>`;
+const sCta = (cls, label) => `<div class="it"><span class="cta ${cls}">${ico("book","sm")}Continue</span>${label}</div>`;
+const sBook = (cls, label, slug, extra = "") => `<div class="it"><div class="book ${cls}">${extra}<div class="cv"><img src="covers/${slug}.svg" alt=""></div><div class="bar3"><b style="width:40%"></b></div><div class="t">Paper Lanterns</div></div>${label}</div>`;
+const stateCell = (mode) => `
+  <div class="cellx railcell ${mode}-cell"><div class="lineup">${sRow("", "Rest", `${ico("clock","sm")}Reading <span class="n">8</span>`)}${sRow("is-hover", "Hover", `${ico("clock","sm")}Reading <span class="n">8</span>`)}${sRow("is-press", "Pressed", `${ico("clock","sm")}Reading <span class="n">8</span>`)}${sRow("on", "Selected", `${ico("clock","sm")}Reading <span class="n">8</span>`)}${sRow("is-focus", "Keyboard focus", `${ico("clock","sm")}Reading <span class="n">8</span>`)}${sRow("is-drop", "Drop a book here", `Comics <span class="n">+1</span>`)}</div></div>`;
+const stateCell2 = (mode) => `<div class="cellx ${mode}-cell"><div class="lineup">${sTb("", "Rest")}${sTb("is-hover", "Hover")}${sTb("is-press", "Pressed")}${sTb("is-on", "On")}${sTb("is-off", "Disabled")}${sTb("is-focus", "Focus")}</div></div>`;
+const stateCell3 = (mode) => `<div class="cellx ${mode}-cell"><div class="lineup">${sCta("", "Rest")}${sCta("is-hover", "Hover")}${sCta("is-press", "Pressed")}${sCta("is-focus", "Focus")}${sCta("is-off", "Disabled")}</div></div>`;
+const stateCell4 = (mode) => `<div class="cellx ${mode}-cell"><div class="lineup" style="gap:12px 22px">${sBook("", "Rest", "paper-lanterns")}${sBook("hover", "Hover", "paper-lanterns")}${sBook("is-focus", "Focus", "paper-lanterns")}${sBook("is-press", "Pressed", "paper-lanterns")}${sBook("is-drag", "Dragging 2", "paper-lanterns", `<span class="badge" data-system>2</span>`)}</div></div>`;
+frame({
+  id: "states", dense: true, title: "Interaction states · rail, toolbar, primary button, book card, in Day and Blue hour", sub: "Component sheet · 1440 × 900",
+  cls: "win day states", html: `<div class="hd"></div><div class="hd">Day (light mode)</div><div class="hd">Blue hour (dark mode)</div>
+    <div class="rl">Rail row</div>${stateCell("day")}<div class="night" style="display:contents">${stateCell("night")}</div>
+    <div class="rl">Toolbar button</div>${stateCell2("day")}<div class="night" style="display:contents">${stateCell2("night")}</div>
+    <div class="rl">Primary (sun)</div>${stateCell3("day")}<div class="night" style="display:contents">${stateCell3("night")}</div>
+    <div class="rl">Book card</div>${stateCell4("day")}<div class="night" style="display:contents">${stateCell4("night")}</div>
+    <div class="foot-note">Hover is a 5% ink tint, pressed 14%, selected 9% plus semibold. Focus is always a 2 pt <b>ink ring</b> with a 2 pt gap, never the accent, so it's visible on the sun button too. Cards lift 4 pt on hover with a warm shadow; dragging tilts 4° and shows a count. Every change animates with the same 0.2 s spring, or instantly with Reduce Motion.</div>`,
+  pins: [[50, 14, 1], [97, 14, 2], [55, 85, 3]],
+  fixes: [
+    [G3, "P1-7", "One <b>tint scale</b> for every control: hover 5%, selected 9%, pressed 14%. It's the same in both modes, so they feel like one app."],
+    [G3, "Drop", "Dropping a book on a collection lights the row in the sun colour with “+1”, matching the first-run drop zone."],
+    [G3, "P1-7/8", "Focus rings are <b>ink, not accent</b>, so they show on the sun button. Every control can be reached with Tab (full keyboard access)."],
+  ],
+});
+
+/* ================================================================ GROUP 4 · proposals */
+GROUPS.push(groupHead("g4", "4 · Ideas outside the MVP", "None of these are in PRD §7. They're drawn so you can decide. Focus mode, Book detail and Collections mosaics would be v1.1+; iPad split view and iPhone are v1.4 (PRD §8). Nothing here gets built without your OK."));
+
+frame({
+  id: "focus", title: "Focus mode · full screen, sepia, chrome hidden", sub: "Mac · 1440 × 900 · v1.1+ proposal",
+  cls: "win reader day tone-sepia", html: `<div class="ghosthint" data-float>Focus · move the pointer to the top for controls <kbd>Esc</kbd> to leave</div>
+    <div class="focus-page"><div class="cols tnum" data-scrolls data-bleed>${TEXT_A}${TEXT_B}</div><div class="focus-line"><b></b></div></div>`,
+  pins: [[50, 8, 1], [50, 95.5, 2]],
+  fixes: [
+    [G4, "v1.1+", "⌃⌘F enters <b>full screen with no chrome at all</b>; the hint fades after 2 s. The toolbar slides in only when the pointer reaches the top edge."],
+    [G4, "v1.1+", "The only thing left is a 2 pt <b>progress line</b>. Swipe, Space and arrow keys still turn pages."],
+  ],
+});
+
+frame({
+  id: "detail", title: "Book detail · Day (Space or ⌘I on a book)", sub: "Mac · 1440 × 900 · v1.1+ proposal",
+  cls: "win day", html: shell({ bar: `<div class="bar"><span class="tb">${ico("back","sm")}All books</span><span class="tb solid" style="margin-left:auto">${ico("note","sm")}Export highlights</span></div>`,
+    body: `<section class="detail-top" style="background:var(--sky)"><div class="sunbox"><div class="sun"></div><img src="covers/salt-road.svg" alt=""></div>
+      <div class="info"><div class="when">Reading · last opened yesterday at 23:04</div><h1>The Salt Road</h1><div class="by">Nadia Farouk, translated by Leila Haddad</div>
+        <div class="facts tnum"><span>EPUB</span><span>346 pages</span><span>62% · page 214</span><span>Added 2 Dec</span></div>
+        <p class="desc">A boy travels with his uncle's salt caravan along the coast road in the last season before the salt comes by sea. A short novel about the end of a trade, told in the order he remembers it.</p>
+        <div class="acts"><span class="cta">${ico("book","sm")}Continue on page 214</span><span class="ghost">Contents</span><span class="ghost">Add to collection…</span></div></div></section>
+      <div class="horizon"></div>
+      <div class="detail-low" style="background:var(--land)">
+        <div><h3>Your highlights <span>9</span><span class="lnk">Review</span></h3>
+          <div class="dh"><i data-system class="dot y"></i><div><q>the boats were coming in on the evening tide, their sails the colour of weak tea.</q><div class="meta tnum">Page 214 · with a note</div></div></div>
+          <div class="dh"><i data-system class="dot s"></i><div><q>The road was older than the salt it carried, and it remembered every cart.</q><div class="meta tnum">Page 209</div></div></div></div>
+        <div><h3>Reading</h3>
+          <div class="sess tnum"><span>Yesterday · pages 198–214</span><span>42 min</span></div>
+          <div class="sess tnum"><span>Sat 19 Dec · pages 176–198</span><span>55 min</span></div>
+          <div class="sess tnum"><span>Thu 17 Dec · pages 150–176</span><span>1 h 05 m</span></div>
+          <div class="inchips"><span>Monsoon reading</span><span>+ Add to collection</span></div></div>
+      </div>` }),
+  pins: [[34, 44, 1], [74, 27.7, 2], [55.5, 58, 3], [73.5, 57.8, 4]],
+  fixes: [
+    [G4, "v1.1+", "A <b>detail page</b> per book: the cover on its own sun, the full title, and real facts."],
+    [G4, "v1.1+", "The book's description, from the EPUB's metadata when there is one."],
+    [G4, "v1.1+", "That book's <b>highlights</b>, with a jump into Review."],
+    [G4, "v1.1+", "A plain <b>reading history</b> as a list (no charts), plus collections. Sessions are already recorded locally for the weekly stat."],
+  ],
+});
+
+const mos = (slugs) => slugs.map((s) => s ? `<img src="covers/${s}.svg" alt="">` : `<span class="tsq"></span>`).join("");
+frame({
+  id: "collections", title: "Collections overview · Blue hour, cover mosaics", sub: "Mac · 1440 × 900 · v1.1+ proposal",
+  cls: "win night", html: shell({ on: "none", bar: `<div class="bar"><span class="crumb">Collections<span class="tnum">4</span></span><span class="tb solid" style="margin-left:auto">${ico("plus","sm")}New collection</span></div>`,
+    body: `<div class="landpart full" style="background:var(--land);padding-top:26px"><div class="colgrid">
+      <div class="ctile"><div class="mos">${mos(["monsoon", "collected-weather", null, "weight-of-water"])}</div><div class="nm">Monsoon reading</div><div class="ct">3 books · 1 reading</div></div>
+      <div class="ctile"><div class="mos">${mos(["nightjar", "jali", "ninth-gate", "indigo-alphabet"])}</div><div class="nm">Comics</div><div class="ct">2 books</div></div>
+      <div class="ctile"><div class="mos">${mos([null, "small-machines", "cartographer", "cold-coast"])}</div><div class="nm">Research</div><div class="ct">4 books · 2 reading</div></div>
+      <div class="ctile"><div class="mos locked">${mos([null, null, null, null])}<span class="lk"><i>${ico("lock")}</i></span></div><div class="nm">Private</div><div class="ct">2 books · locked</div></div>
+      <div class="ctile new"><div class="mos">${ico("plus","lg")}New collection</div></div>
+    </div></div>` }),
+  pins: [[26, 3.2, 1], [92.5, 30, 2], [36.5, 10.5, 3]],
+  fixes: [
+    [G4, "v1.1+", "Clicking the Collections header opens an <b>overview</b>: each collection is a 2×2 mosaic of its first covers."],
+    [G4, "v1.1+", "Private's mosaic shows <b>blank tiles under the lock</b> until you open it with Touch ID, so no cover leaks."],
+    [G4, "v1.1+", "Drag books onto a tile to add them; the tile shows the same drop state as the rail row."],
+  ],
+});
+
+frame({
+  id: "ipad-split", darkTop: true, title: "iPad · split view, the book next to its notes", sub: "iPad Pro 11″ · 1210 × 834 · v1.4 proposal",
+  cls: "pad day tone-sepia", html: `<div class="splitv">
+    <div class="pane left reader tone-sepia" style="color:var(--p-ink)"><div class="rtop" style="margin-top:0"><span class="back">${ico("back","sm")}Library</span><span class="title">The Salt Road</span><div class="tools"><span class="tool">${ico("sidebar")}</span><span class="tool"><span class="aa">Aa</span></span></div></div>
+      ${readerPage({ one: true, fit: true })}</div>
+    <div class="grip"><i></i></div>
+    <div class="pane right"><div class="npane-h">Notes <small>The Salt Road · 3</small><span class="tb solid">${ico("plus","sm")}</span></div>
+      <div class="ncard dropz"><div class="dz">Drop to add a note for this passage</div></div>
+      <div class="ncard"><q>the boats were coming in on the evening tide, their sails the colour of weak tea.</q><div class="nt">Tea-coloured sails again, the same image as the prologue.</div><div class="meta tnum">Page 214</div></div>
+      <div class="ncard"><q>She counted the coins twice, the second time out loud…</q><div class="nt">Counting as ritual. Compare with Okonkwo, ch. 4.</div><div class="meta tnum">Page 181</div></div></div>
+    </div>
+    <div class="dragchip" data-float style="left:600px; top:150px">“Keep to the inside,” his uncle said, without turning.</div>`,
+  status: false,
+  pins: [[66, 50, 1], [83, 21, 2]],
+  fixes: [
+    [G4, "v1.4", "<b>Two Varq windows side by side</b>: the book and its Notes scene. Drag the divider to resize."],
+    [G4, "v1.4", "Drag a passage from the page onto the Notes side to <b>start a note</b> with the quote already filled in."],
+  ],
+});
+
+frame({
+  id: "iphone-lib", title: "iPhone · library, Day", sub: "iPhone 17 Pro · 402 × 874 · v1.4 proposal",
+  cls: "phone day", phone: true, html: `<div class="ph-head" style="background:var(--sky)"><div class="tl"><div class="wordmark">Varq</div><span class="av">${ico("plus","sm")}</span></div></div>
+    <section class="ph-sky" style="background:var(--sky)"><div class="sun"></div><div class="when">Last read yesterday</div><h1>The Salt Road</h1><div class="by">Nadia Farouk</div><p class="line tnum">Page 214 of 346 · 62%</p><span class="cta">${ico("book","sm")}Continue</span><img class="now" src="covers/salt-road.svg" alt=""></section>
+    <div class="horizon"></div>
+    <div class="ph-land"><h3>On the shelf</h3><div class="ph-grid" data-scrolls>${BOOKS.slice(0, 6).map((b, i) => card(b, i)).join("")}</div></div>
+    <div class="tabbar" data-float><span class="on">${ico("book")}Library</span><span>${ico("grid")}Collections</span><span>${ico("search")}Search</span></div>`,
+  pins: [[50, 30, 1], [50, 94, 2]],
+  fixes: [
+    [G4, "v1.4", "The same hero, compressed: the title on the left, the cover on its sun at the right edge, and <b>one Continue button</b> in thumb reach."],
+    [G4, "v1.4", "A floating iOS 26 <b>tab bar</b> replaces the rail: Library, Collections, Search."],
+  ],
+});
+
+frame({
+  id: "iphone-rd", title: "iPhone · reader, sepia, controls shown after a tap", sub: "iPhone 17 Pro · 402 × 874 · v1.4 proposal",
+  cls: "phone reader day tone-sepia", phone: true, html: `<div class="ph-chrome" data-float><span class="b">${ico("back")}</span><span class="sp"></span><span class="b">${ico("sidebar")}</span><span class="b"><span class="aa">Aa</span></span><span class="b">${ico("pen")}</span><span class="b">${ico("assist")}</span></div>
+    <div class="ph-reader"><div class="cols" data-scrolls data-bleed>${TEXT_A}</div></div>
+    <div class="ph-bottom tnum" data-float><div class="r"><b>Chapter 11 · The harbour road</b><span>214 of 346</span></div><div class="track"><b></b><i></i></div></div>`,
+  pins: [[50, 9, 1], [50, 93, 2]],
+  fixes: [
+    [G4, "v1.4", "One tap shows <b>floating controls</b> over the page; they hide again when you turn a page."],
+    [G4, "v1.4", "Scrub the progress bar with your thumb to jump through the book, with the chapter shown as you go."],
+  ],
+});
+
+/* ---------------------------------------------------------------- render (with group headers) */
+const host = document.getElementById("screens");
+const order = ["g1", "cbz", "pdf", "locked", "review", "import", "sheets", "g2", "search", "nores", "big", "opening", "missing", "contrast", "bigtext", "reduced", "g3", "states", "g4", "focus", "detail", "collections", "ipad-split", "iphone-lib", "iphone-rd"];
+const all = [...FRAMES];
+FRAMES.length = 0;
+for (const id of order) {
+  const g = GROUPS.find((x) => x.id === id);
+  if (g) {
+    if (!navigator.webdriver) host.insertAdjacentHTML("beforeend", `<div class="group-head" id="${g.id}"><h2>${g.title}</h2><p>${g.text}</p></div>`);
+    continue;
+  }
+  FRAMES.push(all.find((f) => f.id === id));
+  renderFrames(host);
+  FRAMES.length = 0;
+}
+
+fillMinis({
+  "r-lib": `<div class="mini day" style="background:var(--sky)">${library()}</div>`,
+  "r-fade": `<div class="mini day" style="background:var(--sky)">${library()}<div class="reader tone-sepia" style="position:absolute;inset:0;opacity:.5;background:var(--page);color:var(--p-ink);display:flex;flex-direction:column">${reader({ tone: "sepia" })}</div></div>`,
+  "r-page": `<div class="mini reader day tone-sepia" style="background:var(--page);color:var(--p-ink)">${reader({ tone: "sepia" })}</div>`,
+  "r-turn": `<div class="mini reader day tone-sepia" style="background:var(--page);color:var(--p-ink)">${reader({ tone: "sepia" })}<div style="position:absolute;inset:52px 0 0 0;background:var(--page);opacity:.55"></div></div>`,
+});
+finishPage();
+</script>
+</body>
+</html>

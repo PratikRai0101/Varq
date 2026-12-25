@@ -1,0 +1,104 @@
+[
+  {
+    "name": "a-lending-room",
+    "fails": [
+      "Contrast below WCAG on solid ground: 3.99:1 11px \"Shelves\"; 3.40:1 12px \"14\"; 3.99:1 12px \"5\"; 3.99:1 12px \"2\"; 3.99:1 12px \"4\""
+    ],
+    "warns": [
+      "9 distinct text sizes. A type scale has 5 to 7 steps: 30, 26, 16.5, 15, 13.5, 13, 12.5, 12, 11",
+      "Em dash in visible copy. Usually a period or colon reads cleaner.",
+      "13 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 37,
+        "New York": 9
+      },
+      "sizes": [
+        30,
+        26,
+        16.5,
+        15,
+        13.5,
+        13,
+        12.5,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "b-conservators-bench",
+    "fails": [
+      "Contrast below WCAG on solid ground: 4.25:1 11px \"Benches\"; 3.31:1 12px \"14\"; 3.08:1 12px \"5\"; 3.08:1 12px \"2\"; 3.08:1 11px \"Papers\""
+    ],
+    "warns": [
+      "7 gradients. Gradients are a seasoning, not a surface treatment.",
+      "11 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 24,
+        "New York": 1
+      },
+      "sizes": [
+        34,
+        16.5,
+        13.5,
+        12.5,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700",
+        "850"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24,
+        48
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "c-cover-world",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {
+        "SF Pro": 6
+      },
+      "sizes": [
+        64,
+        15,
+        14,
+        13.5,
+        12.5,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "850"
+      ],
+      "leftEdges": 0,
+      "accentHues": [
+        48
+      ],
+      "cards": 0
+    }
+  }
+]

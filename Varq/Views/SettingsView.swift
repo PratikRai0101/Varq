@@ -1,402 +1,278 @@
 import SwiftUI
 
+/// The Settings window (⌘,).
 struct SettingsView: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.varqDarkTheme) private var darkTheme
+    @Environment(\.varqPalette) private var palette
+    @Environment(\.varqDarkTheme) private var nightStyle
+    #if os(iOS)
     @Environment(\.dismiss) private var dismiss
-    @State private var viewModel: SettingsViewModel
-    @State private var isRestoreDefaultsConfirmationPresented = false
-
-    init() {
-        _viewModel = State(initialValue: SettingsViewModel())
-    }
+    #endif
+    @State private var model = SettingsViewModel()
+    @State private var isRestoreConfirmed = false
 
     var body: some View {
-        VStack(spacing: VarqSpacing.large) {
-            settingsHeader
-            SettingsTabPicker(selectedTab: $viewModel.selectedTab)
-
+        VStack(spacing: 0) {
+            header
             ScrollView {
-                selectedTabContent
-                    .frame(maxWidth: VarqLayout.settingsContentMaximumWidth)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, VarqSpacing.regular)
+                VStack(alignment: .leading, spacing: VarqSpacing.roomy) {
+                    switch model.selectedTab {
+                    case .general: general
+                    case .reading: reading
+                    case .library: library
+                    case .advanced: advanced
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(VarqSettingsLayout.bodyPadding)
             }
-
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(VarqSpacing.large)
-        .frame(width: VarqLayout.settingsWindowWidth, height: VarqLayout.settingsWindowHeight)
-        .background(backgroundColor)
-        .tint(colorScheme == .dark ? darkTheme.accent : Color.varqSaffron)
-        .alert("Restore default settings?", isPresented: $isRestoreDefaultsConfirmationPresented) {
-            Button("Cancel", role: .cancel) { }
-            Button("Restore defaults", role: .destructive) {
-                viewModel.restoreDefaults()
+        .ignoresSafeArea(edges: .top)
+        .frame(width: VarqSettingsLayout.width, height: VarqSettingsLayout.height)
+        .background(palette.land)
+        #if os(macOS)
+        // The band draws its own title over the rail colour.
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        #else
+        .presentationSizing(.fitted)
+        .presentationBackground {
+            // The sheet is a little taller than its content, so the bar's color carries on above it.
+            VStack(spacing: 0) {
+                palette.rail.frame(height: VarqControlSize.bar)
+                palette.land
             }
+        }
+        #endif
+        .alert("Restore the default settings?", isPresented: $isRestoreConfirmed) {
+            Button("Restore defaults", role: .destructive, action: model.restoreDefaults)
+            Button("Cancel", role: .cancel) { }
         } message: {
-            Text("This restores the appearance, library display, and new-reader defaults. It does not change your books, highlights, or notes.")
+            Text("Appearance, reading defaults and library display go back to how they started. Your books, highlights and notes stay as they are.")
         }
     }
 
-    private var settingsHeader: some View {
-        HStack {
-            Spacer()
-            Button("Done", action: dismiss.callAsFunction)
-                .keyboardShortcut(.cancelAction)
+    private var header: some View {
+        VStack(spacing: VarqSpacing.small) {
+            Text(model.selectedTab.title).font(VarqTypography.controlStrong).accessibilityHidden(true)
+                #if os(iOS)
+                .frame(maxWidth: .infinity, minHeight: VarqControlSize.bar)
+                .overlay(alignment: .trailing) {
+                    Button("Done") { dismiss() }.buttonStyle(VarqBarButtonStyle(isFilled: true)).keyboardShortcut(.cancelAction)
+                }
+                #endif
+            HStack(spacing: VarqSpacing.tight) {
+                ForEach(SettingsViewModel.Tab.allCases) { tab in
+                    Button { model.selectedTab = tab } label: {
+                        VStack(spacing: VarqSpacing.snug) {
+                            Image(systemName: tab.symbolName).font(VarqTypography.lead).scaledFrame(height: VarqSettingsLayout.tabSymbolHeight)
+                            Text(tab.title)
+                        }
+                    }
+                    .buttonStyle(SettingsTabStyle(isOn: tab == model.selectedTab))
+                }
+            }
         }
-        .overlay {
-            Text(viewModel.selectedTab.title)
-                .font(VarqTypography.uiMedium(.title2))
-                .foregroundStyle(primaryTextColor)
+        .frame(maxWidth: .infinity)
+        .padding(VarqSettingsLayout.headerPadding)
+        .background(palette.rail)
+        .varqDivider(.bottom)
+    }
+
+    // MARK: Tabs
+
+    @ViewBuilder
+    private var general: some View {
+        SettingsGroup("Appearance") {
+            SettingsRow("Look", detail: "Blue hour, Black and Monochrome keep Varq dark whatever your \(VarqDevice.name) does.") {
+                SettingsPopup("Look", selection: Binding(get: { model.settings.appearance }, set: model.setAppearance), options: AppAppearance.allCases.map { ($0, $0.displayName) })
+            }
+        }
+        SettingsGroup("Reading time") {
+            SettingsRow("Daily goal", detail: "The sun in the library sets when you've read your week's worth.") {
+                SettingsPopup(
+                    "Daily goal", selection: Binding(get: { model.dailyGoalMinutes }, set: model.setDailyGoal),
+                    options: choices(SettingsViewModel.goalChoices, including: model.dailyGoalMinutes).map { ($0, $0 == 0 ? "No goal" : Self.duration($0)) }
+                )
+            }
+        }
+        SettingsGroup("Private books") {
+            SettingsRow("Lock again", detail: "After you leave Varq for another app.") {
+                SettingsPopup(
+                    "Lock again", selection: Binding(get: { model.settings.privateShelfLockMinutes }, set: model.setPrivateShelfLockMinutes),
+                    options: choices(SettingsViewModel.lockChoices, including: model.settings.privateShelfLockMinutes)
+                        .map { ($0, $0 == 0 ? "Right away" : "After \(Self.duration($0))") }
+                )
+            }
         }
     }
 
     @ViewBuilder
-    private var selectedTabContent: some View {
-        switch viewModel.selectedTab {
-        case .general:
-            generalSettings
-        case .reading:
-            readingSettings
-        case .library:
-            librarySettings
-        case .advanced:
-            advancedSettings
-        }
-    }
-
-    private var generalSettings: some View {
-        VStack(spacing: VarqSpacing.large) {
-            SettingsSection("Appearance") {
-                SettingsRow(
-                    title: "App appearance",
-                    detail: "Choose a system appearance, light mode, or one of three dark themes."
-                ) {
-                    Picker("App appearance", selection: appearanceBinding) {
-                        ForEach(AppAppearance.allCases, id: \.self) { appearance in
-                            Text(appearance.displayName).tag(appearance)
+    private var reading: some View {
+        SettingsGroup("Default page for new books") {
+            SettingsRow("Page tone", detail: "Night follows your dark style.") {
+                HStack(spacing: VarqSpacing.cozy) {
+                    ForEach(ReaderPageTone.displayOrder, id: \.self) { tone in
+                        Button { reading(\.pageTone).wrappedValue = tone } label: {
+                            PageToneCircle(
+                                tone: tone, nightStyle: nightStyle, size: VarqSettingsLayout.toneCircle,
+                                isSelected: tone == model.settings.defaultReadingAppearance.pageTone
+                            )
+                            .contentShape(Circle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tone.displayName)
+                        .accessibilityAddTraits(tone == model.settings.defaultReadingAppearance.pageTone ? .isSelected : [])
+                        .help(tone.displayName)
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("App appearance")
                 }
             }
-
-            SettingsSection("Reading defaults") {
-                SettingsRow(
-                    title: "New readers",
-                    detail: "Choose the page style used when you open a book. You can always change it from the reader toolbar."
-                ) {
-                    Button("Adjust reading defaults") {
-                        viewModel.selectedTab = .reading
-                    }
-                    .buttonStyle(.bordered)
-                }
+            SettingsRow("Typeface") {
+                SettingsPopup("Typeface", selection: reading(\.fontFamily), options: ReadingFontFamily.displayOrder.map { ($0, $0.displayName) })
             }
-        }
-    }
-
-    private var readingSettings: some View {
-        VStack(spacing: VarqSpacing.large) {
-            SettingsSection("Text books") {
-                SettingsRow(
-                    title: "Page tone",
-                    detail: "The default background for EPUB and PDF pages."
-                ) {
-                    Picker("Page tone", selection: readingBinding(\.pageTone)) {
-                        ForEach(ReaderPageTone.allCases, id: \.self) { pageTone in
-                            Text(pageTone.displayName).tag(pageTone)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default page tone")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Font",
-                    detail: "The serif family used for new EPUB readers."
-                ) {
-                    Picker("Font", selection: readingBinding(\.fontFamily)) {
-                        ForEach(ReadingFontFamily.allCases, id: \.self) { fontFamily in
-                            Text(fontFamily.displayName).tag(fontFamily)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default reading font")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Text size",
-                    detail: "The default type size for new EPUB readers."
-                ) {
-                    Stepper(
-                        "\(Int(viewModel.settings.defaultReadingAppearance.fontSize)) pt",
-                        value: readingBinding(\.fontSize),
-                        in: ReadingAppearance.minimumFontSize...ReadingAppearance.maximumFontSize,
-                        step: ReadingAppearance.fontSizeStep
-                    )
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default text size")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Line height",
-                    detail: "The default spacing between lines in new EPUB readers."
-                ) {
-                    Picker("Line height", selection: readingBinding(\.lineHeight)) {
-                        ForEach(ReadingAppearance.lineHeights, id: \.self) { lineHeight in
-                            Text("\(lineHeight, format: .number.precision(.fractionLength(1)))").tag(lineHeight)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default line height")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Page margins",
-                    detail: "The horizontal margin for new EPUB readers."
-                ) {
-                    Stepper(
-                        "\(Int(viewModel.settings.defaultReadingAppearance.horizontalMargin)) pt",
-                        value: readingBinding(\.horizontalMargin),
-                        in: ReadingAppearance.minimumHorizontalMargin...ReadingAppearance.maximumHorizontalMargin,
-                        step: ReadingAppearance.horizontalMarginStep
-                    )
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default page margins")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "EPUB layout",
-                    detail: "Use a single page or a two-page spread by default."
-                ) {
-                    Picker("EPUB layout", selection: readingBinding(\.epubPageLayout)) {
-                        ForEach(EpubPageLayout.allCases, id: \.self) { pageLayout in
-                            Text(pageLayout.displayName).tag(pageLayout)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default EPUB layout")
-                }
-            }
-
-            SettingsSection("Comics") {
-                SettingsRow(
-                    title: "Reading direction",
-                    detail: "Set the default direction for CBZ comics and manga."
-                ) {
-                    Picker("Comic reading direction", selection: readingBinding(\.comicReadingDirection)) {
-                        ForEach(ComicReadingDirection.allCases, id: \.self) { readingDirection in
-                            Text(readingDirection.displayName).tag(readingDirection)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default comic reading direction")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Page layout",
-                    detail: "Choose single pages or two-page spreads by default."
-                ) {
-                    Picker("Comic page layout", selection: readingBinding(\.comicPageLayout)) {
-                        ForEach(ComicPageLayout.allCases, id: \.self) { pageLayout in
-                            Text(pageLayout.displayName).tag(pageLayout)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default comic page layout")
-                }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Page fit",
-                    detail: "Choose how comic pages fit in a new reader."
-                ) {
-                    Picker("Comic page fit", selection: readingBinding(\.comicPageFit)) {
-                        ForEach(ComicPageFit.allCases, id: \.self) { pageFit in
-                            Text(pageFit.displayName).tag(pageFit)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: VarqLayout.settingsControlMaximumWidth)
-                    .accessibilityLabel("Default comic page fit")
-                }
-            }
-        }
-    }
-
-    private var librarySettings: some View {
-        VStack(spacing: VarqSpacing.large) {
-            SettingsSection("Book cards") {
-                SettingsRow(
-                    title: "Show reading progress",
-                    detail: "Display each started book's completion percentage in the library."
-                ) {
-                    Toggle("Show reading progress", isOn: showsReadingProgressBinding)
+            SettingsRow("Text size") {
+                HStack(spacing: VarqSpacing.compact) {
+                    Text("A").font(VarqTypography.sizeSmall).accessibilityHidden(true)
+                    Slider(value: reading(\.fontSize, step: ReadingAppearance.fontSizeStep), in: ReadingAppearance.minimumFontSize...ReadingAppearance.maximumFontSize) { Text("Text size") }
                         .labelsHidden()
-                        .accessibilityLabel("Show reading progress")
+                        .accessibilityValue("\(Int(model.settings.defaultReadingAppearance.fontSize)) points")
+                    Text("A").font(VarqTypography.sizeLarge).accessibilityHidden(true)
                 }
-
-                SettingsDivider()
-
-                SettingsRow(
-                    title: "Show private-book badges",
-                    detail: "Display a lock badge on books protected by Touch ID."
-                ) {
-                    Toggle("Show private-book badges", isOn: showsPrivateBookBadgesBinding)
+                .scaledFrame(width: VarqSettingsLayout.sliderWidth)
+                .help("\(Int(model.settings.defaultReadingAppearance.fontSize)) pt")
+            }
+            SettingsRow("Line spacing") {
+                segments("Line spacing", Binding(
+                    get: { model.settings.defaultReadingAppearance.lineSpacing },
+                    set: { reading(\.lineHeight).wrappedValue = $0.lineHeight }
+                ), ReadingLineSpacing.allCases.map { ($0, $0.displayName) })
+            }
+            SettingsRow("Margins") {
+                HStack(spacing: VarqSpacing.compact) {
+                    Text("Narrow").accessibilityHidden(true)
+                    Slider(
+                        value: reading(\.horizontalMargin, step: ReadingAppearance.horizontalMarginStep),
+                        in: ReadingAppearance.minimumHorizontalMargin...ReadingAppearance.maximumHorizontalMargin
+                    ) { Text("Margins") }
                         .labelsHidden()
-                        .accessibilityLabel("Show private-book badges")
+                        .accessibilityValue(ReadingMargin.nearest(to: model.settings.defaultReadingAppearance.horizontalMargin).displayName)
+                    Text("Wide").accessibilityHidden(true)
                 }
+                .font(VarqTypography.caption)
+                .foregroundStyle(palette.inkSecondary)
+                .scaledFrame(width: VarqSettingsLayout.sliderWidth)
+            }
+            SettingsRow("Layout") {
+                segments("Layout", reading(\.epubPageLayout), [(.singlePage, "Single page"), (.twoPageSpread, "Two-page spread")])
+            }
+        }
+        SettingsGroup("Comics") {
+            SettingsRow("Reading direction") {
+                segments("Reading direction", reading(\.comicReadingDirection), ComicReadingDirection.allCases.map { ($0, $0.displayName) })
+            }
+            SettingsRow("Pages") {
+                segments("Pages", reading(\.comicPageLayout), [(.singlePage, "Single"), (.dualPage, "Two-page spread")])
+            }
+            SettingsRow("Fit") {
+                SettingsPopup("Fit", selection: reading(\.comicPageFit), options: ComicPageFit.allCases.map { ($0, $0.displayName) })
+            }
+        }
+        SettingsGroup("PDFs") {
+            SettingsRow("Fit") {
+                SettingsPopup("Fit", selection: reading(\.pdfPageFit), options: PDFPageFit.allCases.map { ($0, $0.displayName) })
+            }
+        }
+        Text("Books you've already changed keep their own page settings.")
+            .font(VarqTypography.caption)
+            .foregroundStyle(palette.inkSecondary)
+    }
+
+    private var library: some View {
+        SettingsGroup("On the shelf") {
+            SettingsRow("Show how far you've read") {
+                toggle("Show how far you've read", Binding(get: { model.settings.showsReadingProgress }, set: model.setShowsReadingProgress))
+            }
+            SettingsRow("Mark private books with a lock") {
+                toggle("Mark private books with a lock", Binding(get: { model.settings.showsPrivateBookBadges }, set: model.setShowsPrivateBookBadges))
             }
         }
     }
 
-    private var advancedSettings: some View {
-        VStack(spacing: VarqSpacing.large) {
-            SettingsSection("Defaults") {
-                SettingsRow(
-                    title: "Restore default settings",
-                    detail: "Restore the original appearance, library display, and new-reader defaults."
-                ) {
-                    Button("Restore defaults", role: .destructive) {
-                        isRestoreDefaultsConfirmationPresented = true
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(colorScheme == .dark ? darkTheme.destructiveAccent : Color.varqMaroon)
-                }
+    @ViewBuilder
+    private var advanced: some View {
+        SettingsGroup("Defaults") {
+            SettingsRow("Restore default settings", detail: "Your books, highlights and notes stay as they are.") {
+                Button("Restore…") { isRestoreConfirmed = true }.buttonStyle(VarqOutlineButtonStyle())
             }
-
-            SettingsSection("About Varq") {
-                SettingsRow(
-                    title: "Native macOS reader",
-                    detail: "Varq supports EPUB, PDF, and CBZ files. Your library, highlights, and notes stay on this Mac."
-                ) {
-                    EmptyView()
-                }
-            }
+        }
+        SettingsGroup("About") {
+            SettingsRow("Formats", detail: "EPUB, PDF and CBZ.") { EmptyView() }
+            SettingsRow("Privacy", detail: "Your library, highlights and notes stay on this \(VarqDevice.name).") { EmptyView() }
         }
     }
 
-    private var appearanceBinding: Binding<AppAppearance> {
-        Binding(
-            get: { viewModel.settings.appearance },
-            set: viewModel.setAppearance
-        )
+    // MARK: Controls
+
+    private func segments<Value: Hashable>(_ title: String, _ selection: Binding<Value>, _ options: [(Value, String)]) -> some View {
+        VarqSegmentedPicker(title: title, selection: selection, options: options.map { (value: $0.0, label: $0.1) }, labelPadding: VarqSpacing.small)
+            .fixedSize()
     }
 
-    private var showsReadingProgressBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.settings.showsReadingProgress },
-            set: viewModel.setShowsReadingProgress
-        )
+    private func toggle(_ title: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(VarqDevice.pick(mac: .small, pad: .regular))
     }
 
-    private var showsPrivateBookBadgesBinding: Binding<Bool> {
+    private func reading<Value>(_ keyPath: WritableKeyPath<ReadingAppearance, Value>) -> Binding<Value> {
         Binding(
-            get: { viewModel.settings.showsPrivateBookBadges },
-            set: viewModel.setShowsPrivateBookBadges
-        )
-    }
-
-    private func readingBinding<Value>(_ keyPath: WritableKeyPath<ReadingAppearance, Value>) -> Binding<Value> {
-        Binding(
-            get: { viewModel.settings.defaultReadingAppearance[keyPath: keyPath] },
+            get: { model.settings.defaultReadingAppearance[keyPath: keyPath] },
             set: { value in
-                var readingAppearance = viewModel.settings.defaultReadingAppearance
-                readingAppearance[keyPath: keyPath] = value
-                viewModel.setDefaultReadingAppearance(readingAppearance)
+                var appearance = model.settings.defaultReadingAppearance
+                appearance[keyPath: keyPath] = value
+                model.setDefaultReadingAppearance(appearance)
             }
         )
     }
 
-    private var backgroundColor: Color {
-        colorScheme == .dark ? darkTheme.background : Color.varqParchment
+    /// Sliders without tick marks still stop at whole steps.
+    private func reading(_ keyPath: WritableKeyPath<ReadingAppearance, Double>, step: Double) -> Binding<Double> {
+        let value = reading(keyPath)
+        return Binding(get: { value.wrappedValue }, set: { value.wrappedValue = ($0 / step).rounded() * step })
     }
 
-    private var primaryTextColor: Color {
-        colorScheme == .dark ? darkTheme.primaryText : Color.varqInkLight
-    }
-}
-
-private struct SettingsTabPicker: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.varqDarkTheme) private var darkTheme
-    @Binding var selectedTab: SettingsViewModel.Tab
-
-    var body: some View {
-        HStack(spacing: VarqSpacing.regular) {
-            ForEach(SettingsViewModel.Tab.allCases) { tab in
-                Button {
-                    selectedTab = tab
-                } label: {
-                    VStack(spacing: VarqSpacing.compact) {
-                        Image(systemName: tab.symbolName)
-                            .font(VarqTypography.ui(.title2))
-                        Text(tab.title)
-                            .font(VarqTypography.uiMedium(.subheadline))
-                    }
-                    .frame(width: VarqLayout.settingsTabWidth, height: VarqLayout.settingsTabHeight)
-                    .foregroundStyle(tab == selectedTab ? primaryTextColor : secondaryTextColor)
-                    .background {
-                        RoundedRectangle(cornerRadius: VarqSpacing.compact)
-                            .fill(tab == selectedTab ? selectedBackgroundColor : Color.clear)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: VarqSpacing.compact)
-                            .stroke(tab == selectedTab ? (colorScheme == .dark ? darkTheme.accent : Color.varqSaffron).opacity(VarqOpacity.settingsTabBorder) : Color.clear)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == selectedTab ? .isSelected : [])
-            }
-        }
+    /// A value set by an earlier version still shows in its list.
+    private func choices(_ choices: [Int], including value: Int) -> [Int] {
+        choices.contains(value) ? choices : (choices + [value]).sorted()
     }
 
-    private var selectedBackgroundColor: Color {
-        colorScheme == .dark ? darkTheme.surface : Color.varqParchmentDeep
-    }
-
-    private var primaryTextColor: Color {
-        colorScheme == .dark ? darkTheme.primaryText : Color.varqInkLight
-    }
-
-    private var secondaryTextColor: Color {
-        primaryTextColor.opacity(VarqOpacity.settingsSecondaryText)
+    private static func duration(_ minutes: Int) -> String {
+        minutes == 60 ? "1 hour" : minutes == 1 ? "1 minute" : "\(minutes) minutes"
     }
 }
 
-private struct SettingsSection<Content: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.varqDarkTheme) private var darkTheme
+private struct SettingsTabStyle: ButtonStyle {
+    @Environment(\.varqPalette) private var palette
+    @State private var isHovered = false
+    let isOn: Bool
 
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(isOn ? VarqTypography.captionStrong : VarqTypography.captionMedium)
+            .foregroundStyle(isOn ? palette.ink : palette.inkSecondary)
+            .padding(.vertical, VarqSpacing.snug)
+            .scaledFrame(width: VarqSettingsLayout.tabWidth)
+            .background(
+                configuration.isPressed ? palette.pressed : isOn ? palette.selection : isHovered ? palette.hover : .clear,
+                in: RoundedRectangle(cornerRadius: VarqRadius.control)
+            )
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Rows that belong together, in one box.
+private struct SettingsGroup<Content: View>: View {
+    @Environment(\.varqPalette) private var palette
     let title: String
     @ViewBuilder let content: Content
 
@@ -408,81 +284,89 @@ private struct SettingsSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: VarqSpacing.compact) {
             Text(title)
-                .font(VarqTypography.uiMedium(.headline))
-                .foregroundStyle(primaryTextColor)
-
+                .font(VarqTypography.controlStrong)
+                .padding(.leading, VarqSpacing.micro)
+                .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                content
+                Group(subviews: content) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id { palette.rule.frame(height: VarqSpacing.hairline) }
+                        row
+                    }
+                }
             }
-            .background(surfaceColor)
-            .clipShape(RoundedRectangle(cornerRadius: VarqSpacing.compact))
+            .background(palette.raised, in: RoundedRectangle(cornerRadius: VarqRadius.panel))
+            .overlay { RoundedRectangle(cornerRadius: VarqRadius.panel).strokeBorder(palette.rule) }
         }
-    }
-
-    private var surfaceColor: Color {
-        colorScheme == .dark ? darkTheme.surface : Color.varqParchmentDeep
-    }
-
-    private var primaryTextColor: Color {
-        colorScheme == .dark ? darkTheme.primaryText : Color.varqInkLight
     }
 }
 
 private struct SettingsRow<Control: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.varqDarkTheme) private var darkTheme
-
+    @Environment(\.varqPalette) private var palette
+    @Environment(\.varqTextScale) private var textScale
     let title: String
-    let detail: String
+    let detail: String?
     @ViewBuilder let control: Control
 
-    init(
-        title: String,
-        detail: String,
-        @ViewBuilder control: () -> Control
-    ) {
+    init(_ title: String, detail: String? = nil, @ViewBuilder control: () -> Control) {
         self.title = title
         self.detail = detail
         self.control = control()
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: VarqSpacing.regular) {
-            VStack(alignment: .leading, spacing: VarqSpacing.compact) {
-                Text(title)
-                    .font(VarqTypography.uiMedium(.body))
-                    .foregroundStyle(primaryTextColor)
-
-                Text(detail)
-                    .font(VarqTypography.ui(.caption))
-                    .foregroundStyle(secondaryTextColor)
-                    .fixedSize(horizontal: false, vertical: true)
+        let layout = textScale.isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: VarqSpacing.small))
+            : AnyLayout(HStackLayout(spacing: VarqSpacing.medium))
+        return layout {
+            VStack(alignment: .leading, spacing: VarqSpacing.micro) {
+                Text(title).font(VarqTypography.control)
+                if let detail {
+                    Text(detail).font(VarqTypography.caption).foregroundStyle(palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
-
-            Spacer(minLength: VarqSpacing.regular)
-
+            .frame(maxWidth: .infinity, alignment: .leading)
             control
-                .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(VarqSpacing.regular)
-    }
-
-    private var primaryTextColor: Color {
-        colorScheme == .dark ? darkTheme.primaryText : Color.varqInkLight
-    }
-
-    private var secondaryTextColor: Color {
-        primaryTextColor.opacity(VarqOpacity.settingsSecondaryText)
+        .padding(.horizontal, VarqSpacing.medium)
+        .padding(.vertical, VarqSpacing.compact)
+        .frame(minHeight: VarqSettingsLayout.rowMinimumHeight)
     }
 }
 
-private struct SettingsDivider: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.varqDarkTheme) private var darkTheme
+/// A pop-up button that shows the chosen value.
+private struct SettingsPopup<Value: Hashable>: View {
+    @Environment(\.varqPalette) private var palette
+    let title: String
+    @Binding var selection: Value
+    let options: [(value: Value, label: String)]
+
+    init(_ title: String, selection: Binding<Value>, options: [(Value, String)]) {
+        self.title = title
+        _selection = selection
+        self.options = options.map { (value: $0.0, label: $0.1) }
+    }
 
     var body: some View {
-        Rectangle()
-            .fill((colorScheme == .dark ? darkTheme.accent : Color.varqSaffron).opacity(colorScheme == .dark ? VarqOpacity.settingsDividerDark : VarqOpacity.settingsDividerLight))
-            .frame(height: VarqLayout.settingsDividerHeight)
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.label).tag($0.value) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: VarqSpacing.regular) {
+                Text(options.first { $0.value == selection }?.label ?? "")
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(VarqTypography.microStrong)
+            }
+            .frame(minWidth: VarqSettingsLayout.popupMinimumWidth)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(VarqOutlineButtonStyle())
+        .fixedSize()
+        .accessibilityLabel(title)
+        .accessibilityValue(options.first { $0.value == selection }?.label ?? "")
     }
 }

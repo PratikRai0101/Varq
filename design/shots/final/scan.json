@@ -1,0 +1,363 @@
+[
+  {
+    "name": "library-lamp",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner.",
+      "13 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 37,
+        "New York": 9
+      },
+      "sizes": [
+        28,
+        16.5,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24,
+        48
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "library-lamp-daylight",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner.",
+      "13 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 37,
+        "New York": 9
+      },
+      "sizes": [
+        28,
+        16.5,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24,
+        48
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "book-detail",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 18,
+        "New York": 10
+      },
+      "sizes": [
+        46,
+        16.5,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 3,
+      "accentHues": [
+        24
+      ],
+      "cards": 4
+    }
+  },
+  {
+    "name": "book-detail-daylight",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 18,
+        "New York": 10
+      },
+      "sizes": [
+        46,
+        16.5,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 3,
+      "accentHues": [
+        24
+      ],
+      "cards": 4
+    }
+  },
+  {
+    "name": "reader",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 3,
+        "New York": 5
+      },
+      "sizes": [
+        28,
+        16.5,
+        11
+      ],
+      "weights": [
+        "400",
+        "700"
+      ],
+      "leftEdges": 0,
+      "accentHues": [
+        24,
+        48
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "reader-daylight",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 3,
+        "New York": 5
+      },
+      "sizes": [
+        28,
+        16.5,
+        11
+      ],
+      "weights": [
+        "400",
+        "700"
+      ],
+      "leftEdges": 0,
+      "accentHues": [
+        24,
+        48
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "highlights",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 28,
+        "New York": 12
+      },
+      "sizes": [
+        28,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24,
+        264
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "highlights-daylight",
+    "fails": [],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 28,
+        "New York": 12
+      },
+      "sizes": [
+        28,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24,
+        264
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "first-run",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {
+        "New York": 1,
+        "SF Pro": 4
+      },
+      "sizes": [
+        34,
+        15,
+        13,
+        12
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 0,
+      "accentHues": [
+        24
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "first-run-daylight",
+    "fails": [],
+    "warns": [],
+    "facts": {
+      "fonts": {
+        "New York": 1,
+        "SF Pro": 4
+      },
+      "sizes": [
+        34,
+        15,
+        13,
+        12
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 0,
+      "accentHues": [
+        24
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "signature",
+    "fails": [],
+    "warns": [
+      "11 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 14,
+        "New York": 6
+      },
+      "sizes": [
+        34,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 3,
+      "accentHues": [
+        24
+      ],
+      "cards": 4
+    }
+  },
+  {
+    "name": "signature-daylight",
+    "fails": [],
+    "warns": [
+      "11 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 14,
+        "New York": 6
+      },
+      "sizes": [
+        34,
+        15,
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 3,
+      "accentHues": [
+        24,
+        48
+      ],
+      "cards": 4
+    }
+  }
+]

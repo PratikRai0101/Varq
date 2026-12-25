@@ -1,0 +1,58 @@
+[
+  {
+    "name": "before-library",
+    "fails": [
+      "Contrast below WCAG on solid ground: 3.04:1 11px \"Collections\"; 1.62:1 13px \"All\"; 4.42:1 12px \"Ila Deshmukh\"; 1.79:1 11px \"24% complete\"; 4.42:1 12px \"Kenji Watanabe\""
+    ],
+    "warns": [
+      "Only 3 text sizes across 31 text elements. Hierarchy is flat.",
+      "Largest text is 13px. No element owns the screen. (Mark data-dense if this is deliberate.)"
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 31
+      },
+      "sizes": [
+        13,
+        12,
+        11
+      ],
+      "weights": [
+        "400",
+        "600"
+      ],
+      "leftEdges": 1,
+      "accentHues": [
+        24
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "before-reader",
+    "fails": [
+      "Contrast below WCAG on solid ground: 3.11:1 12px \"THE SALT ROAD\"; 3.11:1 12px \"NADIA FAROUK\""
+    ],
+    "warns": [
+      "Em dash in visible copy. Usually a period or colon reads cleaner."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro": 2,
+        "Georgia": 4
+      },
+      "sizes": [
+        22,
+        17,
+        12
+      ],
+      "weights": [
+        "400",
+        "700"
+      ],
+      "leftEdges": 0,
+      "accentHues": [],
+      "cards": 0
+    }
+  }
+]

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PDFKit
 import WebKit
@@ -5,6 +6,23 @@ import WebKit
 @MainActor
 final class ReaderWebView: WKWebView {
     var varqContextMenuItemsProvider: (() -> [NSMenuItem])?
+    var selectionWillChange: (() -> Void)?
+    var selectionDidChange: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        selectionWillChange?()
+        super.mouseDown(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        selectionDidChange?()
+    }
+
+    override func keyUp(with event: NSEvent) {
+        super.keyUp(with: event)
+        if event.modifierFlags.contains(.shift) { selectionDidChange?() }
+    }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
@@ -25,6 +43,8 @@ final class ReaderWebView: WKWebView {
 @MainActor
 final class ReaderPDFView: PDFView {
     var varqContextMenuItemsProvider: (() -> [NSMenuItem])?
+    var selectionWillChange: (() -> Void)?
+    var selectionDidChange: (() -> Void)?
     var noteMarkerHandler: ((UUID) -> Void)?
     private var annotationHitObserver: NSObjectProtocol?
 
@@ -42,6 +62,13 @@ final class ReaderPDFView: PDFView {
         if let annotationHitObserver {
             NotificationCenter.default.removeObserver(annotationHitObserver)
         }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        selectionWillChange?()
+        // PDFView tracks the whole drag inside this call.
+        super.mouseDown(with: event)
+        selectionDidChange?()
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -78,3 +105,4 @@ final class ReaderPDFView: PDFView {
         }
     }
 }
+#endif

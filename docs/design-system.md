@@ -4,73 +4,133 @@ This is the single source of truth for all visual decisions in the app. Any agen
 
 ## Design philosophy
 
-Elegant restraint with a warm, distinctly Indian visual soul — inspired by two references: Sarvam AI's brand system (deep indigo, warm saffron/terracotta gradients, minimal geometric iconography, generous whitespace) and early-20th-century woodblock/oil paintings of Indian architecture and mythology (warm parchment tones, gold accents, rich but controlled color). The goal is a reading app that feels calm and premium in daily use, with moments of warmth and richness at emotionally appropriate points (splash screen, empty states, about page) — not a generically "clean minimalist" app, and not a maximalist/cluttered one either.
+**Blue hour.** The library is a landscape: a sky, a horizon and the land where the shelf stands. The book you are reading is the sun on that horizon, and it sinks as you get through the book. Light mode is day; dark mode is the blue hour after sunset. Inside a book the sky goes away and only the page is left.
 
-Rule of thumb: the UI chrome (navigation, buttons, controls) should be as restrained as Sarvam's site. The book itself, and a few key brand moments, are where richness lives.
+The warmth of the original brief stays (parchment, saffron sun, umber page-turn shadow), and so does the restraint. Controls are quiet; the book cover, the title set in New York and the one sun carry the richness.
 
 ## Color palette
 
-| Token name | Hex (approx) | Usage |
-|---|---|---|
-| `varqIndigo` | `#241F3D` | Primary surface for the Indigo dark appearance; reader chrome background and app icon base |
-| `varqIndigoLight` | `#3A3160` | Secondary surface, hover/pressed states in the Indigo appearance |
-| `varqBlack` | `#000000` | Primary surface for the Black and Monochrome dark appearances |
-| `varqBlackSurface` | `#121212` | Elevated surface for the Black appearance; brand accents remain visible |
-| `varqMonochromeSurface` | `#1C1C1E` | Elevated surface for the Monochrome appearance |
-| `varqMonochromeInk` | `#F5F5F7` | Primary text and sole UI accent for the Monochrome appearance |
-| `varqParchment` | `#F5EFE3` | Light mode background — never pure white |
-| `varqParchmentDeep` | `#EDE4D0` | Card surfaces in light mode |
-| `varqSepia` | `#F0E6D2` | Reader page background (both modes) — deliberately warmer than UI chrome |
-| `varqSaffron` | `#E6AA5A` | Primary accent — progress indicators, active states, highlights |
-| `varqTerracotta` | `#B5502A` | Secondary accent — icons, CTAs, brand mark stroke |
-| `varqMaroon` | `#7A2E1D` | Tertiary accent — reserved for a second highlight color option, error states |
-| `varqHighlightGreen` | `#92E66B` | Neon text-highlight option — translucent over book text |
-| `varqHighlightYellow` | `#F6E65C` | Neon text-highlight option — translucent over book text |
-| `varqHighlightRed` | `#FF6B6B` | Neon text-highlight option — translucent over book text |
-| `varqHighlightPink` | `#FF7EB6` | Neon text-highlight option — translucent over book text |
-| `varqInkLight` | `#2E2717` | Reading text color on sepia page |
-| `varqInkDark` | `#EDE4D0` | Reading text color when page is inverted to full dark mode |
+Views read semantic colors from `@Environment(\.varqPalette)`. `varqPalette()` on the window root picks the palette from the system appearance, the dark style in Settings and Increase Contrast. Never read `colorScheme` in a View to choose a color.
 
-Do not introduce new colors outside this table without updating this file first. Text highlights may use the three brand accents or the four dedicated neon highlight tokens above; use a translucent fill so selected text remains readable. If a new state (e.g., a warning banner) needs a color, derive it from the closest existing token rather than picking an arbitrary new hex.
+| Token | Day | Blue hour | Usage |
+|---|---|---|---|
+| `sky` | `#DCE6F1` | `#2F3F7E` | Hero, toolbar band, empty states |
+| `rail` | `#CFDBEA` | `#283673` | Shelf rail, settings tab strip |
+| `land` | `#F4EFE4` | `#24316A` | The shelf, sheets, settings rows |
+| `raised` | `#FBF8F1` | `#34458A` | Popovers and cards on `land` |
+| `ink` | `#1C2348` | `#F6F1E7` | Text and icons |
+| `inkSecondary` | `#3E4670` | `#D3D7EA` | Supporting text |
+| `inkTertiary` | `#4C547D` | `#B3B9D9` | Counts, captions |
+| `rule`, `field`, `hover`, `selection`, `pressed` | ink at 14/6/5/9/14% | ink at 16/8/5/12/14% | Dividers, inputs and states |
+| `sun` / `onSun` | `#F2B544` / `#1C2348` | `#F4BE4F` / `#1D2552` | **Fill only**: the current book and the primary action |
+| `accentInk` | `#8C4A0B` | `#F4BE4F` | Accent-colored text such as "New" |
+| `danger` | `#A8321F` | `#F2A493` | Destructive text |
+
+Black and Monochrome are complete palettes with the same tokens (`VarqPalette.night(_:)`), not Blue hour with a black background. `VarqPaletteTests` holds every text token to 4.5:1 on every ground.
+
+Rules:
+
+- The sun has one job. Do not use it for selection, focus, links or decoration, and never as a text color.
+- Light mode is never pure white.
+- Selection is ink at 9% plus semibold text. Focus is a 2 pt ink ring with a 2 pt gap.
+- Increase Contrast moves secondary text to full ink and gives covers, inputs and selections a 1 pt outline.
+
+Fixed colors, the same in every appearance, live in `Color+Varq.swift`: the error banner (`varqErrorSurface`, `varqErrorInk`), destructive buttons (`varqDestructive`), typeset covers (`varqTypesetCovers`), cover badges (`varqCoverBadge`), the comic stage (`varqComicStage`) and the text-selection bar (`varqSelectionBar`).
+
+Highlight colors offered in the reader are yellow `#F6E65C`, saffron `#E6AA5A`, green `#92E66B` and pink `#FF7EB6`. Terracotta, maroon and red highlights made earlier keep their color but are no longer offered.
+
+Do not introduce colors outside `DesignSystem/` without updating this file first.
 
 ## Typography
 
-- **UI chrome font:** System font (SF Pro) — keep navigation, buttons, and labels in the native system font. This is deliberate: it keeps the app feeling native and fast, and reserves the serif for the reading experience itself.
-- **Reading text font:** A warm serif — start with Georgia or New York (system-available) for MVP; consider a licensed literary serif later. Do not use a sans-serif for book body text under any circumstance.
-- **Weights:** Regular (400) and Medium (500) only in UI chrome. Avoid heavy/bold weights except for the app's wordmark.
-- Sentence case throughout the UI — no Title Case, no ALL CAPS, matching modern Apple HIG conventions.
+- **New York** (`.serif`) is for books: titles, authors, quotes, chapter and state headings, and the wordmark. **SF Pro** is for everything you operate.
+- **Weights:** Regular and Medium, with Semibold for the selected row, the primary button and small headers. Nothing heavier.
+- Views use the named tokens in `VarqTypography` (`heroTitle`, `sectionTitle`, `row`, `control`, `caption` …), never `.system(size:)`.
+- **Reading text** is Georgia or New York. Do not use a sans-serif for book text.
+- Sentence case throughout: no Title Case, no ALL CAPS, except the format mark on a typeset cover.
+
+## Controls and layout
+
+Measurements live in `VarqSpacing`, `VarqRadius`, `VarqStroke`, `VarqControlSize`, `VarqLibraryLayout`, `VarqReaderLayout` and `VarqSheetLayout`. Buttons come from `VarqControls.swift`:
+
+- `VarqSunButtonStyle` — the one primary action on a screen, a sun-filled capsule. Disabled, it falls back to `field` and `inkTertiary`.
+- `VarqGhostButtonStyle` — quiet text actions beside it.
+- `VarqBarButtonStyle` — toolbar buttons, 30 pt high.
+- `VarqSheetButtonStyle` — secondary, primary and destructive buttons on sheets. A destructive action that isn't the sheet's purpose sits alone at the left as danger-colored text.
+- `VarqSegmentedPicker`, `varqField()`, `varqFocusRing(_:)`, `varqSheet(width:)`.
+- `VarqRadioButton` — a choice where each option needs a line of explanation, as in the export sheet.
+- Popovers, sheets and menus from a book look the same in the library and in a book's own window; both use `LibrarySheets`.
+
+### iPad
+
+The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad:)` in the layout files.
+
+- **On its side** (at least 1000 pt wide): the rail stands beside the shelf, as on the Mac.
+- **Upright or narrow:** the rail becomes a drawer opened from the bar, and the sun stands under the text instead of beside it.
+- Bar controls are 36 pt in the library and 40 pt in the reader, and answer to a finger at 44 pt. Drawer rows are 44 pt.
+- The selection pill keeps 16 pt from the screen's edges.
+- The ground runs under the status bar, the home indicator and the keyboard, so a page never reflows while someone types.
+- The status bar hides with the reader's bar, and wherever its color can't be read on the page tone.
+- **Writing on the page:** the reader's bar swaps its tools for Undo, Redo and Done, and stays until Done. Pens, colors and the eraser come from the system's palette. Black ink turns white on the Night page. The sidebar's Writing tab lists the pages with writing on them; comics have the sidebar for this and their bookmarks.
+- **Note pages:** blank pages kept with the book, opened over the whole window from the writing bar or the Writing tab. They take the reader's own palette (`raised` paper, `rule` lines, `inkTertiary` dots), with rules 32 units apart on a page 768 units wide. The paper is plain, lined, dotted or grid, and new pages use the one picked last.
+- **Larger text:** `VarqTypography` tokens are `VarqFont`s, which grow with the iPad's text size, up to twice their drawn size. The Mac always gets the drawn size.
+  - Display titles from 24 pt and controls (`scaledFrame`) grow half as much. The sky's title and text drawn on covers and badges don't grow.
+  - From the first accessibility size (`VarqTextScale.isLarge`) the shelf lists 84 pt covers with their text beside them, in up to three columns, and settings rows put the control under its name.
+  - The sky lowers its horizon until its text fits (`HeroLayout.holding(copyHeight:)`).
+  - Bars and the selection pill stop at the first accessibility size (`varqBarTextSize`). Holding one of the reader's symbols shows its name large.
+- Say "Touch and hold" instead of "Right-click", and name the way in the device has: Face ID, Touch ID or passcode.
 
 ## Iconography and motifs
 
-- App mark: a minimal geometric compass/star shape (see mockup reference) in `varqTerracotta` or `varqSaffron` on `varqIndigo` — evokes a mandala/lotus without being a literal, potentially cliché rendering of either.
-- A thin gold-toned rule (`varqSaffron` at reduced opacity) may be used as a card or section divider accent — sparingly, not on every element.
+- App mark: a page with its corner turned, the same turn the reader makes. By day the page is sky `#DCE6F1` with a cream `#F4EFE4` back over indigo; by night the page is indigo with a sky back over cream. It fills the whole icon, in matte paper: no gold, metal, gloss or lettering, and no `sun`.
+  - `Varq/AppIcon.icon` (Icon Composer) holds both, for the Mac and the iPad. The system cuts the corners and swaps the two with its appearance.
+- Dividers are 1 pt `rule`. The horizon under the sky is the only decorative line in the library.
 - Do not use literal cultural iconography (flags, deities, literal lotus flowers, generic "ethnic pattern" borders). The Indian-ness of this design should live in color, warmth, and restraint — not in decorative motifs that read as costume.
-- System SF Symbols are fine for standard UI actions (search, settings, bookmark) — tint them with the palette above rather than default system colors.
+- **Bookmarks:** the bar's bookmark fills in on a marked page, and a small one in `sun` hangs beside the running head. The Contents tab offers Chapters and Bookmarks once there is a bookmark; comics list bookmarks alone. Each shows the first words of its page.
+- System SF Symbols are fine for standard UI actions (search, settings, bookmark) — tint them with `ink` tokens rather than the system accent.
 
 ## Motion and animation
 
-- Page-turn transitions should use a warm-toned shadow (derived from `varqTerracotta` at low opacity), not the default cold gray system shadow.
+- A page turns like paper, in every format. The sheet rolls around a cylinder (`PageCurl.metal`, `VarqLayout.pageTurnRoll`) that crosses it in 600 ms (`VarqMotion.pageTurn`), bottom corner first (`pageTurnLean`), and straightens on the way. Reading on lifts the page off the next one; reading back lays the page before down again.
+- The whole page moves: an EPUB's running head and footer go with the text, and only the paper of a PDF or comic turns, not the desk around it. The bar and the sidebar stay still.
+- The back of a single page is bare paper (`varqPaperBack`) with a trace of the print showing through. In a two-page spread only one half turns, with the next page printed on its back, and it lands flat on the other half. Comics that read from right to left turn the other way.
+- The shadow beside the sheet is umber (`varqTurnShadowDeep`), or near black where the page is dark (`varqTurnShadowNight`). It stays close to the paper and never tints the whole page.
+- Under a finger the same sheet follows it (`VarqMotion.pageFollow`) and leans toward the corner that was taken hold of. Letting go after 48 pt, or with a flick, turns the page; less than that, or a flick back, returns it (`VarqMotion.pageSettle`). A page zoomed wider than the screen scrolls, and turns with a swipe from its edge.
+- Asking for the next page while one is still moving hurries that one down (`VarqMotion.pageHurry`) and then turns the next. Several at once, as from a held arrow key, go over as one sheet.
 - Prefer spring animations (`'.spring(response:dampingFraction:)'`) over linear/ease-in-out for anything the user directly triggers (swipes, taps) — this is what makes SwiftUI feel "fluid" versus a web-wrapper.
-- Respect `reduceMotion` accessibility setting — provide a cross-fade fallback for the page-turn animation.
+- Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow, and waits for the finger to let go.
+- Opening a book lifts its cover 140 ms, then grows it into the page (`VarqMotion.open`); closing returns it to the shelf. The page's ground fills in behind it, and the shelf keeps its order until the cover has landed. With Reduce Motion both are a 180 ms cross-fade.
+- Hover lifts a cover 4 pt; other direct responses use `VarqMotion.direct`. All of them are instant with Reduce Motion.
 
 ## Settings / preferences
 
-- Preferences use a centered top icon-tab strip (General, Reading, Library, Advanced), followed by generously spaced section cards. This should feel like a focused native macOS preferences window, not a dense system `Form`.
-- Appearance choices are System, Light, Indigo, Black, and Monochrome. Indigo uses `varqIndigoLight` on `varqIndigo`; Black uses `varqBlackSurface` on `varqBlack` while retaining brand accents; Monochrome uses `varqMonochromeSurface` on `varqBlack` with only grayscale UI accents. Active tabs use the selected appearance’s restrained surface and accent.
-- Settings must be functional. Do not add controls for deferred features (such as cloud sync or reading goals) merely to fill the layout; use useful local preferences and defaults instead.
+- Settings are a standard macOS Settings window (⌘,) with a centered icon-tab strip (General, Reading, Library, Advanced) on `rail` and grouped rows on `land`.
+- Appearance choices are System, Light, Blue hour, Black and Monochrome.
+- Settings must be functional. Do not add controls for deferred features merely to fill the layout.
 
-## Light / dark / sepia modes
+## Reading page tones
 
-Varq has three reading-relevant states, not just two:
-1. **Light (library & UI):** `varqParchment` background, dark text, full color palette visible
-2. **Indigo (library & UI):** `varqIndigo` background, `varqSaffron`/light text, muted secondary colors
-3. **Black (library & UI):** `varqBlack` and `varqBlackSurface` backgrounds while retaining Varq accents and highlights
-4. **Monochrome (library & UI):** `varqBlack` and `varqMonochromeSurface` backgrounds with grayscale UI text and accents
-5. **Reading page tone (independent of UI mode):** the actual book page can be set to sepia (`varqSepia` background, `varqInkLight` text) regardless of whether the surrounding UI chrome is in light or dark mode — this mirrors what serious e-reader users expect (e.g., a sepia reading page at night with dark UI chrome around it) and should be a separate user setting, not tied 1:1 to system light/dark mode.
+The page tone is separate from the library's appearance, so a sepia page can be read at night:
+
+| Tone | Page | Ink | Secondary ink | Raised |
+|---|---|---|---|---|
+| Paper | `#F5EFE3` | `#2E2717` | `#6B5C42` | `#FBF8F1` |
+| Sepia | `#F0E6D2` | `#2E2717` | `#6E5A35` | `#F8F1E3` |
+| Night | `#1B2246` | `#E9E4D8` | `#BAC0DC` | `#252D57` |
+
+Night follows the dark style in Settings, so Black gives a true black page. The reader takes the whole window and the page tone runs edge to edge; panels use the tone's raised color.
+
+Inside the reader the shared controls take their colors from the page (`VarqPalette.reader(_:)`), so a bar, sheet or button never brings the library's blue onto a sepia page. Comics use `VarqPalette.comic(_:)`, a dark stage in both appearances. PDFs keep their own white pages: only `ReaderPalette.surround` around them follows the system appearance.
+
+Highlights are `HighlightColorTag.ink(onDarkPage:)`: a translucent fill that keeps the text on it above 4.5:1, plus a line under yellow on dark pages. A note is an ink circle with its number.
+
+The Pencil lays the same ink while it draws, snapped to whole words, and never the system's blue selection. A stroke that starts between two lines or in the margin belongs to the nearest line.
+
+On iPad a highlight's choices are a small bar: the colors, Note and More, which opens Explain, Copy and Delete in the same bar. After drawing it fades by itself (`VarqMotion.drawnHighlightChoicesLinger`), because the highlight is already saved. It stays after a tap on a highlight, after More, and always with VoiceOver.
 
 ## Reference mockup
 
-See `docs/assets/mockup-reference.png` (or the in-conversation visual reference) for the target look: cream/parchment library grid with indigo-and-saffron reader chrome, sepia page with terracotta highlight color. Any agent generating new screens should visually match this reference's warmth and restraint level before considering a screen "on-brand."
+The Blue hour screens (library, reader, comics, PDF, settings and edge states, in day and night) are the target look. Compare new screens with them before calling them done.
 
 ## Brand art assets — sourcing rules (important)
 
@@ -88,6 +148,6 @@ Three motifs were developed as legally clean, ownable brand marks — abstracted
 
 1. **Reduced-to-line arch** — a Mughal arch silhouette simplified to two nested outlines in gold/terracotta on indigo. Suitable for section dividers or a loading state.
 2. **Jali lattice texture** — repeating circular lattice pattern (inspired by jali screen architecture generally, not any specific historical structure) used as a subtle background texture, never as a foreground decorative element.
-3. **Compass mark** — the core app icon seed: an eight-point compass/star form in gold and terracotta outline on indigo, evoking a mandala/lotus form without literally rendering one. This is the primary candidate for the app icon and loading spinner.
+3. **Compass mark** — an eight-point compass/star form in gold and terracotta outline on indigo. It was the app icon until December 2026, when the turned corner replaced it (see "Iconography and motifs").
 
-See `docs/assets/motif-study.svg` (export the in-conversation SVG reference) for the source shapes. Any agent implementing the app icon or splash screen should start from the compass mark, not invent a new symbol.
+See `docs/assets/motif-study.svg` (export the in-conversation SVG reference) for the source shapes. Any agent working on the app icon or splash screen should start from the turned corner, not invent a new symbol.

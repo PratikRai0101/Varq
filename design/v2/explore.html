@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varq v2 — three directions</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+/* =====================================================================
+   A · PAPERBACK — Varq is a numbered paperback series.
+   light stock, Gill Sans, one saffron-orange band, shape (the band)
+   ===================================================================== */
+.A {
+  --ground: #F2EFE8; --ink: #1B1916; --ink-2: #48433D; --ink-3: #635D55;
+  --rule: #D8D2C6; --band: #E5772E; --on-band: #1B1916; --accent-ink: #A3440E;
+  font-family: var(--gill);
+}
+.A .app { flex: 1; display: grid; grid-template-columns: 252px 1fr; min-height: 0; }
+.A .rail {
+  background: var(--band); color: var(--on-band);
+  display: flex; flex-direction: column; padding: 18px 18px 22px;
+  border-right: 2px solid var(--ink);
+}
+.A .sys { height: 20px; margin-bottom: 26px; }
+.A .mark { font: 700 34px/1 var(--gill); letter-spacing: -0.5px; }
+.A .mark-sub { font: 400 13px/1.3 var(--gill); margin-top: 4px; letter-spacing: .2px; }
+.A .rail h4 { font: 600 12px/1 var(--gill); letter-spacing: 1.4px; text-transform: uppercase; margin: 30px 0 8px 10px; }
+.A .row { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; font: 400 16px/1 var(--gill); border-radius: 2px; }
+.A .row .n { margin-left: auto; font-size: 14px; }
+.A .row.on { background: var(--ink); color: var(--band); font-weight: 600; }
+.A .rail .stat { margin-top: auto; border-top: 2px solid var(--ink); padding-top: 14px; }
+.A .stat .k { font: 600 12px/1 var(--gill); letter-spacing: 1.4px; text-transform: uppercase; }
+.A .stat .v { font: 600 34px/1 var(--gill); letter-spacing: -0.6px; margin: 8px 0 4px; }
+.A .stat .s { font: 400 14px/1.35 var(--gill); }
+
+.A main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.A .bar { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 28px 0 44px; }
+.A .bar .crumb { font: 600 15px/1 var(--gill); color: var(--ink-2); }
+.A .search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 280px; height: 32px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 2px; color: var(--ink-3); font: 400 15px/1 var(--gill); }
+.A .btn { height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 2px; font: 600 15px/1 var(--gill); color: var(--ink); background: none; }
+.A .btn.solid { background: var(--ink); color: var(--ground); }
+
+.A .hero { display: grid; grid-template-columns: auto 1fr 300px; gap: 44px; padding: 30px 44px 36px; align-items: end; }
+.A .hero .cover { width: 228px; box-shadow: 10px 10px 0 var(--ink); }
+.A .hero .eyebrow { font: 600 13px/1 var(--gill); letter-spacing: 1.4px; text-transform: uppercase; color: var(--accent-ink); }
+.A .hero h1 { font: 600 80px/.95 var(--gill); letter-spacing: -2.4px; margin: 14px 0 12px; }
+.A .hero .by { font: 400 19px/1.35 var(--gill); color: var(--ink-2); }
+.A .meter { margin: 30px 0 14px; height: 14px; border: 2px solid var(--ink); position: relative; }
+.A .meter b { position: absolute; inset: 0 auto 0 0; width: 62%; background: var(--band); border-right: 2px solid var(--ink); }
+.A .meta { display: flex; align-items: baseline; gap: 22px; font: 400 16px/1 var(--gill); color: var(--ink-2); }
+.A .meta strong { font: 600 32px/1 var(--gill); color: var(--ink); letter-spacing: -0.6px; }
+.A .acts { display: flex; gap: 10px; margin-top: 26px; }
+.A .acts .btn { height: 40px; font-size: 16px; padding: 0 18px; }
+.A .quote { border-left: 6px solid var(--band); padding: 2px 0 2px 18px; align-self: end; }
+.A .quote q { display: block; font: italic 400 19px/1.45 var(--gill); quotes: none; }
+.A .quote .ref { font: 400 14px/1.3 var(--gill); color: var(--ink-3); margin-top: 10px; }
+
+.A .band-rule { height: 8px; background: var(--band); border-block: 2px solid var(--ink); margin: 0; flex: none; }
+.A .shelf-head { display: flex; align-items: baseline; gap: 14px; padding: 22px 44px 16px; }
+.A .shelf-head h3 { font: 600 24px/1 var(--gill); letter-spacing: -0.3px; }
+.A .shelf-head span { font: 400 15px/1 var(--gill); color: var(--ink-3); }
+.A .shelf-head .sort { margin-left: auto; font: 400 15px/1 var(--gill); color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
+.A .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 30px 26px; padding: 0 44px; overflow: hidden; flex: 1; align-content: start; }
+.A .book .cover { box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.A .book .prog { height: 5px; background: var(--rule); margin-top: 8px; }
+.A .book .prog b { display: block; height: 100%; background: var(--ink); }
+.A .book .t { font: 600 15px/1.2 var(--gill); margin-top: 9px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.A .book .a { font: 400 14px/1.3 var(--gill); color: var(--ink-3); margin-top: 3px; }
+.A .book .st { font: 600 13px/1 var(--gill); color: var(--accent-ink); margin-top: 6px; letter-spacing: .3px; }
+
+/* A on iPad */
+.pad.A .app { grid-template-columns: 280px 1fr; }
+.pad.A .rail { padding-top: 46px; }
+.pad.A .sys { display: none; }
+.pad.A .row { height: 44px; font-size: 17px; }
+.pad.A .bar { padding: 0 24px 0 36px; height: 60px; margin-top: 18px; }
+.pad.A .search { width: 220px; height: 38px; }
+.pad.A .btn { height: 38px; }
+.pad.A .hero { grid-template-columns: auto 1fr; padding: 18px 36px 30px; gap: 32px; }
+.pad.A .hero .quote { display: none; }
+.pad.A .hero .cover { width: 176px; }
+.pad.A .hero h1 { font-size: 60px; letter-spacing: -1.6px; }
+.pad.A .acts .btn { height: 44px; }
+.pad.A .shelf-head, .pad.A .shelf { padding-inline: 36px; }
+.pad.A .shelf { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+
+/* =====================================================================
+   B · BLUE HOUR — Varq is the sky at the hour you read.
+   flat colour field, New York, a saffron sun as the one accent
+   ===================================================================== */
+.B {
+  --ground: #2F3F7E; --deep: #24316A; --rail: #283673; --ink: #F6F1E7; --ink-2: #D3D7EA; --ink-3: #AEB5D6;
+  --rule: rgba(246,241,231,.18); --sun: #F4BE4F; --on-sun: #1D2552;
+  font-family: var(--sf);
+}
+.B .app { flex: 1; display: grid; grid-template-columns: 244px 1fr; min-height: 0; }
+.B .rail { background: var(--rail); display: flex; flex-direction: column; padding: 18px 14px 22px; }
+.B .sys { height: 20px; margin: 0 0 30px 4px; }
+.B .mark { font: italic 500 32px/1 var(--ny); letter-spacing: -0.4px; padding-left: 10px; }
+.B .rail h4 { font: 500 13px/1 var(--sf); color: var(--ink-3); margin: 28px 0 6px 10px; }
+.B .row { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; font: 400 14px/1 var(--sf); color: var(--ink-2); border-radius: 8px; }
+.B .row .n { margin-left: auto; font-size: 13px; color: var(--ink-3); }
+.B .row.on { background: rgba(246,241,231,.12); color: var(--ink); font-weight: 600; }
+.B .row.on .n { color: var(--ink-2); }
+.B .arc { margin-top: auto; padding: 0 10px; }
+.B .arc svg { display: block; width: 100%; height: 72px; }
+.B .arc .v { font: 400 26px/1 var(--ny); margin-top: 10px; letter-spacing: -0.3px; }
+.B .arc .s { font: 400 13px/1.4 var(--sf); color: var(--ink-3); margin-top: 6px; }
+
+.B main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.B .bar { height: 54px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 22px 0 48px; position: relative; z-index: 2; }
+.B .bar .crumb { font: 500 14px/1 var(--sf); color: var(--ink-3); }
+.B .search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 260px; height: 30px; padding: 0 10px; border-radius: 8px; background: rgba(246,241,231,.08); color: var(--ink-2); font: 400 13px/1 var(--sf); }
+.B .tbtn { height: 30px; width: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); }
+
+.B .sky { position: relative; height: 470px; flex: none; padding: 34px 48px 0; }
+.B .sun { position: absolute; width: 380px; height: 380px; border-radius: 50%; background: var(--sun); right: 140px; top: 170px; }
+.B .sky-text { position: relative; z-index: 2; max-width: 620px; }
+.B .sky-text .when { font: 400 15px/1 var(--sf); color: var(--ink-2); }
+.B .sky-text h1 { font: 400 96px/.98 var(--ny); letter-spacing: -2.6px; margin: 16px 0 14px; }
+.B .sky-text .by { font: italic 400 21px/1.35 var(--ny); color: var(--ink-2); }
+.B .sky-text .line { font: 400 16px/1.5 var(--sf); color: var(--ink); margin-top: 26px; max-width: 480px; }
+.B .sky-text .line em { font-style: normal; color: var(--sun); font-weight: 600; }
+.B .cta { margin-top: 26px; display: inline-flex; align-items: center; gap: 10px; height: 42px; padding: 0 20px; border-radius: 21px; background: var(--sun); color: var(--on-sun); font: 600 15px/1 var(--sf); }
+.B .cta + .ghost { margin-left: 14px; font: 500 15px/1 var(--sf); color: var(--ink); }
+.B .sky .cover-now { position: absolute; z-index: 3; width: 170px; right: 245px; bottom: 0; box-shadow: 0 -1px 0 rgba(255,255,255,.1); }
+.B .horizon { height: 1px; background: rgba(246,241,231,.45); flex: none; position: relative; z-index: 4; }
+.B .below { flex: 1; background: var(--deep); position: relative; z-index: 3; display: flex; flex-direction: column; min-height: 0; }
+.B .shelf-head { display: flex; align-items: baseline; gap: 12px; padding: 22px 48px 16px; }
+.B .shelf-head h3 { font: 400 24px/1 var(--ny); letter-spacing: -0.2px; }
+.B .shelf-head span { font: 400 13px/1 var(--sf); color: var(--ink-3); }
+.B .shelf-head .sort { margin-left: auto; font: 500 13px/1 var(--sf); color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
+.B .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 26px 24px; padding: 0 48px; overflow: hidden; flex: 1; align-content: start; }
+.B .book .cover { border-radius: 3px; }
+.B .book .t { font: 400 15px/1.32 var(--ny); padding-bottom: 1px; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.B .book .a { font: 400 12px/1.3 var(--sf); color: var(--ink-3); margin-top: 4px; }
+.B .book .st { font: 600 12px/1 var(--sf); color: var(--sun); margin-top: 6px; }
+.B .book .st.q { color: var(--ink-3); font-weight: 400; }
+
+.pad.B .app { grid-template-columns: 270px 1fr; }
+.pad.B .rail { padding-top: 50px; }
+.pad.B .sys { display: none; }
+.pad.B .row { height: 44px; font-size: 16px; }
+.pad.B .bar { margin-top: 22px; padding-left: 40px; height: 56px; }
+.pad.B .search { width: 200px; height: 36px; }
+.pad.B .tbtn { height: 36px; width: 40px; }
+.pad.B .sky { height: 420px; padding: 18px 40px 0; }
+.pad.B .sky-text h1 { font-size: 70px; letter-spacing: -1.8px; }
+.pad.B .sun { width: 300px; height: 300px; right: 40px; top: 160px; }
+.pad.B .sky .cover-now { width: 132px; right: 110px; }
+.pad.B .sky-text { max-width: 460px; }
+.pad.B .sky-text .line { max-width: 400px; }
+.pad.B .cta { height: 48px; border-radius: 24px; }
+.pad.B .shelf-head, .pad.B .shelf { padding-inline: 40px; }
+.pad.B .shelf { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 26px 20px; }
+
+/* =====================================================================
+   C · POP-UP — Varq is a pop-up book.
+   dark stage, SF Rounded, paper planes that stand up, one pink
+   ===================================================================== */
+.C {
+  --ground: #1A1614; --raised: #241E1B; --ink: #FBF3EA; --ink-2: #D6CABD; --ink-3: #AB9E91;
+  --rule: #3A322C; --pink: #FF7EB6; --on-pink: #2A0E1B;
+  --paper: #F3E9DA; --paper-2: #E6D8C2; --kraft: #C9A57A; --terra: #B5502A; --indigo: #3A3160;
+  font-family: var(--sf-rounded);
+}
+.C .app { flex: 1; display: grid; grid-template-columns: 236px 1fr; min-height: 0; }
+.C .rail { display: flex; flex-direction: column; padding: 18px 14px 22px; border-right: 1px solid var(--rule); }
+.C .sys { height: 20px; margin: 0 0 28px 6px; }
+.C .mark { font: 800 30px/1 var(--sf-rounded); letter-spacing: -0.6px; padding-left: 10px; }
+.C .rail h4 { font: 600 13px/1 var(--sf-rounded); color: var(--ink-3); margin: 26px 0 8px 12px; }
+.C .row { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; font: 500 15px/1 var(--sf-rounded); color: var(--ink-2); border-radius: 18px; }
+.C .row .n { margin-left: auto; font-size: 13px; color: var(--ink-3); }
+.C .row.on { background: var(--pink); color: var(--on-pink); font-weight: 700; }
+.C .row.on .n { color: var(--on-pink); }
+.C .rail .stat { margin-top: auto; background: var(--raised); border-radius: 16px; padding: 14px; }
+.C .stat .v { font: 800 28px/1 var(--sf-rounded); letter-spacing: -0.6px; }
+.C .stat .s { font: 500 13px/1.35 var(--sf-rounded); color: var(--ink-3); margin-top: 6px; }
+
+.C main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.C .bar { height: 54px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 22px 0 40px; }
+.C .bar .crumb { font: 600 14px/1 var(--sf-rounded); color: var(--ink-3); }
+.C .search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 260px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--raised); color: var(--ink-3); font: 500 14px/1 var(--sf-rounded); }
+.C .pill { height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border-radius: 16px; background: var(--raised); color: var(--ink); font: 600 14px/1 var(--sf-rounded); }
+
+.C .stage { display: grid; grid-template-columns: 560px 1fr; gap: 40px; padding: 10px 40px 0; height: 430px; flex: none; align-items: center; }
+.C .popup { position: relative; height: 400px; perspective: 1100px; }
+.C .spread { position: absolute; left: 10px; right: 10px; bottom: 26px; height: 210px; transform: rotateX(58deg); transform-origin: 50% 100%; display: flex; }
+.C .spread i { flex: 1; background: var(--paper); display: block; }
+.C .spread i:first-child { border-radius: 6px 0 0 6px; background: linear-gradient(90deg, var(--paper) 80%, var(--paper-2)); }
+.C .spread i:last-child { border-radius: 0 6px 6px 0; background: linear-gradient(270deg, var(--paper) 80%, var(--paper-2)); }
+.C .flat { position: absolute; bottom: 100px; transform-origin: 50% 100%; }
+.C .flat.hill { left: 40px; width: 220px; height: 120px; background: var(--terra); border-radius: 110px 110px 0 0; }
+.C .flat.sunp { left: 300px; bottom: 190px; width: 150px; height: 150px; border-radius: 50%; background: var(--kraft); box-shadow: 8px 8px 0 rgba(0,0,0,.28); }
+.C .flat.wave { right: 30px; width: 200px; height: 80px; background: var(--indigo); border-radius: 40px 40px 0 0; }
+.C .popup .cover { position: absolute; width: 168px; left: 196px; bottom: 98px; border-radius: 4px; box-shadow: 12px 12px 0 rgba(0,0,0,.35); }
+.C .popup .shadow { position: absolute; left: 40px; right: 40px; bottom: 14px; height: 14px; border-radius: 50%; background: #0E0B0A; }
+.C .now .eyebrow { font: 600 15px/1 var(--sf-rounded); color: var(--pink); }
+.C .now h1 { font: 800 76px/.95 var(--sf-rounded); letter-spacing: -2.4px; margin: 14px 0 10px; }
+.C .now .by { font: 500 19px/1.35 var(--sf-rounded); color: var(--ink-2); }
+.C .track { display: flex; gap: 4px; margin: 30px 0 12px; max-width: 460px; }
+.C .track i { flex: 1; height: 12px; border-radius: 6px; background: var(--raised); display: block; }
+.C .track i.f { background: var(--pink); }
+.C .now .meta { font: 500 16px/1.4 var(--sf-rounded); color: var(--ink-2); }
+.C .now .meta b { color: var(--ink); font-weight: 700; }
+.C .go { display: inline-flex; align-items: center; gap: 10px; margin-top: 26px; height: 50px; padding: 0 24px; border-radius: 25px; background: var(--pink); color: var(--on-pink); font: 700 17px/1 var(--sf-rounded); box-shadow: 0 5px 0 #B94C7E; }
+
+.C .ledge-head { display: flex; align-items: baseline; gap: 12px; padding: 20px 40px 18px; border-top: 1px solid var(--rule); }
+.C .ledge-head h3 { font: 700 22px/1 var(--sf-rounded); letter-spacing: -0.3px; }
+.C .ledge-head span { font: 500 14px/1 var(--sf-rounded); color: var(--ink-3); }
+.C .ledge-head .sort { margin-left: auto; }
+.C .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 28px 26px; padding: 0 40px; overflow: hidden; flex: 1; align-content: start; }
+.C .book .cover { border-radius: 8px; box-shadow: 6px 6px 0 rgba(0,0,0,.45); }
+.C .book .t { font: 600 15px/1.2 var(--sf-rounded); margin-top: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.C .book .a { font: 500 13px/1.3 var(--sf-rounded); color: var(--ink-3); margin-top: 3px; }
+.C .book .st { display: inline-block; margin-top: 7px; font: 700 12px/1 var(--sf-rounded); color: var(--ink); background: var(--raised); padding: 5px 8px; border-radius: 10px; }
+.C .book .st.new { background: var(--pink); color: var(--on-pink); }
+
+.pad.C .app { grid-template-columns: 264px 1fr; }
+.pad.C .rail { padding-top: 50px; }
+.pad.C .sys { display: none; }
+.pad.C .row { height: 44px; font-size: 16px; border-radius: 22px; }
+.pad.C .bar { margin-top: 22px; padding-left: 32px; height: 56px; }
+.pad.C .search { width: 190px; height: 38px; border-radius: 19px; }
+.pad.C .pill { height: 38px; border-radius: 19px; }
+.pad.C .stage { grid-template-columns: 400px 1fr; padding: 0 32px; gap: 22px; height: 380px; }
+.pad.C .popup { transform: scale(.74); transform-origin: 0 60%; width: 540px; }
+.pad.C .now h1 { font-size: 56px; letter-spacing: -1.6px; }
+.pad.C .ledge-head, .pad.C .shelf { padding-inline: 32px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H5zM19 5h-4a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h4z"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9.5 5v14"/></symbol>
+</svg>
+
+<header class="sheet-head">
+  <h1>Varq, three new directions</h1>
+  <p>Each direction is shown on the library, the screen you open every day, as a Mac window and an iPad in landscape. The content is the same in all three: you are 62% into The Salt Road, with 13 more books on the shelf.</p>
+</header>
+
+<!-- ============================== A ============================== -->
+<template id="tpl-A">
+  <div class="app">
+    <aside class="rail">
+      <div class="sys"></div>
+      <div class="mark">Varq</div>
+      <div class="mark-sub">14 books, 2 of them private</div>
+      <h4>Shelves</h4>
+      <div class="row on">All books <span class="n tnum">14</span></div>
+      <div class="row">In progress <span class="n tnum">8</span></div>
+      <div class="row">Not started <span class="n tnum">4</span></div>
+      <div class="row">Finished <span class="n tnum">2</span></div>
+      <h4>Collections</h4>
+      <div class="row">Monsoon reading <span class="n tnum">3</span></div>
+      <div class="row">Comics <span class="n tnum">2</span></div>
+      <div class="row">Research <span class="n tnum">4</span></div>
+      <div class="row"><svg class="ico sm"><use href="#i-lock"/></svg>Private <span class="n tnum">2</span></div>
+      <div class="stat">
+        <div class="k">This week</div>
+        <div class="v tnum">4 h 12 m</div>
+        <div class="s">96 pages across 5 books</div>
+      </div>
+    </aside>
+    <main>
+      <div class="bar">
+        <span class="crumb">All books</span>
+        <div class="search"><svg class="ico sm"><use href="#i-search"/></svg>Title, author or highlight</div>
+        <span class="btn solid"><svg class="ico sm"><use href="#i-plus"/></svg>Add books</span>
+      </div>
+      <section class="hero">
+        <img class="cover" src="covers/salt-road.svg" alt="">
+        <div>
+          <div class="eyebrow">Chapter 11 · The harbour road</div>
+          <h1>The Salt Road</h1>
+          <div class="by">Nadia Farouk, translated by Leila Haddad</div>
+          <div class="meter"><b></b></div>
+          <div class="meta tnum"><strong>62%</strong><span>Page 214 of 346</span><span>About 3 h 40 m left</span></div>
+          <div class="acts"><span class="btn solid">Resume page 214</span><span class="btn">Contents</span></div>
+        </div>
+        <blockquote class="quote">
+          <q>The road was older than the salt it carried, and it remembered every cart.</q>
+          <div class="ref">Your last highlight, page 209 · Tuesday</div>
+        </blockquote>
+      </section>
+      <hr class="band-rule">
+      <div class="shelf-head"><h3>On the shelf</h3><span class="tnum">13 more</span><span class="sort">Recently read<svg class="ico sm"><use href="#i-chev"/></svg></span></div>
+      <div class="shelf" data-shelf="A" data-scrolls></div>
+    </main>
+  </div>
+</template>
+
+<!-- ============================== B ============================== -->
+<template id="tpl-B">
+  <div class="app">
+    <aside class="rail">
+      <div class="sys"></div>
+      <div class="mark">Varq</div>
+      <h4>Shelves</h4>
+      <div class="row on">All books <span class="n tnum">14</span></div>
+      <div class="row">In progress <span class="n tnum">8</span></div>
+      <div class="row">Not started <span class="n tnum">4</span></div>
+      <div class="row">Finished <span class="n tnum">2</span></div>
+      <h4>Collections</h4>
+      <div class="row">Monsoon reading <span class="n tnum">3</span></div>
+      <div class="row">Comics <span class="n tnum">2</span></div>
+      <div class="row">Research <span class="n tnum">4</span></div>
+      <div class="row"><svg class="ico sm"><use href="#i-lock"/></svg>Private <span class="n tnum">2</span></div>
+      <div class="arc">
+        <svg viewBox="0 0 200 72" aria-hidden="true">
+          <path d="M8 68 A92 92 0 0 1 192 68" fill="none" stroke="rgba(246,241,231,.28)" stroke-width="1.5" stroke-dasharray="2 5"/>
+          <path d="M8 68 A92 92 0 0 1 150 18" fill="none" stroke="#F4BE4F" stroke-width="2"/>
+          <circle cx="150" cy="18" r="7" fill="#F4BE4F"/>
+          <path d="M0 68 H200" stroke="rgba(246,241,231,.4)"/>
+        </svg>
+        <div class="v tnum">4 h 12 m</div>
+        <div class="s">read this week, mostly after dark. 96 pages across 5 books.</div>
+      </div>
+    </aside>
+    <main>
+      <div class="bar">
+        <span class="crumb">All books · 14</span>
+        <div class="search"><svg class="ico sm"><use href="#i-search"/></svg>Title, author or highlight</div>
+        <span class="tbtn"><svg class="ico"><use href="#i-plus"/></svg></span>
+      </div>
+      <section class="sky">
+        <div class="sun"></div>
+        <div class="sky-text">
+          <div class="when">Last read yesterday at 23:04</div>
+          <h1>The Salt Road</h1>
+          <div class="by">Nadia Farouk, translated by Leila Haddad</div>
+          <p class="line">Chapter 11, The harbour road. Page 214 of 346, <em>62% read</em>, about 3 h 40 m left.</p>
+          <span class="cta"><svg class="ico sm"><use href="#i-play"/></svg>Continue on page 214</span><span class="ghost">Contents</span>
+        </div>
+        <img class="cover cover-now" src="covers/salt-road.svg" alt="">
+      </section>
+      <div class="horizon"></div>
+      <div class="below">
+        <div class="shelf-head"><h3>On the shelf</h3><span class="tnum">13 more</span><span class="sort">Recently read<svg class="ico sm"><use href="#i-chev"/></svg></span></div>
+        <div class="shelf" data-shelf="B" data-scrolls></div>
+      </div>
+    </main>
+  </div>
+</template>
+
+<!-- ============================== C ============================== -->
+<template id="tpl-C">
+  <div class="app">
+    <aside class="rail">
+      <div class="sys"></div>
+      <div class="mark">varq</div>
+      <h4>Shelves</h4>
+      <div class="row on">All books <span class="n tnum">14</span></div>
+      <div class="row">In progress <span class="n tnum">8</span></div>
+      <div class="row">Not started <span class="n tnum">4</span></div>
+      <div class="row">Finished <span class="n tnum">2</span></div>
+      <h4>Collections</h4>
+      <div class="row">Monsoon reading <span class="n tnum">3</span></div>
+      <div class="row">Comics <span class="n tnum">2</span></div>
+      <div class="row">Research <span class="n tnum">4</span></div>
+      <div class="row"><svg class="ico sm"><use href="#i-lock"/></svg>Private <span class="n tnum">2</span></div>
+      <div class="stat">
+        <div class="v tnum">4 h 12 m</div>
+        <div class="s">read this week, 96 pages across 5 books</div>
+      </div>
+    </aside>
+    <main>
+      <div class="bar">
+        <span class="crumb">All books</span>
+        <div class="search"><svg class="ico sm"><use href="#i-search"/></svg>Title, author or highlight</div>
+        <span class="pill"><svg class="ico sm"><use href="#i-plus"/></svg>Add</span>
+      </div>
+      <section class="stage">
+        <div class="popup" aria-hidden="true">
+          <div class="shadow"></div>
+          <div class="spread"><i></i><i></i></div>
+          <div class="flat sunp"></div>
+          <div class="flat hill"></div>
+          <div class="flat wave"></div>
+          <img class="cover" src="covers/salt-road.svg" alt="">
+        </div>
+        <div class="now">
+          <div class="eyebrow">Chapter 11 · The harbour road</div>
+          <h1>The Salt Road</h1>
+          <div class="by">Nadia Farouk, translated by Leila Haddad</div>
+          <div class="track" title="11 of 18 chapters"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="meta tnum"><b>Chapter 11 of 18</b> · page 214 · about 3 h 40 m left</div>
+          <span class="go">Keep reading</span>
+        </div>
+      </section>
+      <div class="ledge-head"><h3>On the shelf</h3><span class="tnum">13 more</span><span class="pill sort">Recently read<svg class="ico sm"><use href="#i-chev"/></svg></span></div>
+      <div class="shelf" data-shelf="C" data-scrolls></div>
+    </main>
+  </div>
+</template>
+
+<section class="dir">
+  <div class="dir-head">
+    <div class="letter">A</div>
+    <h2>Paperback: Varq is a numbered paperback series</h2>
+    <p>The window is laid out like a mid-century paperback cover, with one strong colour band, Gill Sans and hard black rules. The sidebar is the coloured spine. The book you're reading sits under a heavy progress bar, with your last highlight beside it. Everything is flat and printed, with no glass and no soft shadows.</p>
+  </div>
+  <div class="frames">
+    <div><div class="frame-label">Mac · 1440 × 900</div><section class="screen win A" data-name="a-paperback-mac" data-chrome="none" data-tpl="A"></section></div>
+    <div><div class="frame-label">iPad Pro 11″ · landscape</div><section class="screen pad A" data-name="a-paperback-ipad" data-chrome="none" data-tpl="A"></section></div>
+  </div>
+</section>
+
+<section class="dir">
+  <div class="dir-head">
+    <div class="letter">B</div>
+    <h2>Blue hour: Varq is the sky at the hour you read</h2>
+    <p>The whole library is one flat field of colour that follows the time of day: dawn, daylight, blue hour and night. Light and dark mode come from the system. The saffron sun is the only accent. It marks the book you're reading and sinks lower the further into the book you are. The shelf sits below the horizon line and the type is New York.</p>
+  </div>
+  <div class="frames">
+    <div><div class="frame-label">Mac · 1440 × 900</div><section class="screen win B" data-name="b-blue-hour-mac" data-chrome="none" data-tpl="B"></section></div>
+    <div><div class="frame-label">iPad Pro 11″ · landscape</div><section class="screen pad B" data-name="b-blue-hour-ipad" data-chrome="none" data-tpl="B"></section></div>
+  </div>
+</section>
+
+<section class="dir">
+  <div class="dir-head">
+    <div class="letter">C</div>
+    <h2>Pop-up: Varq is a pop-up book</h2>
+    <p>A dark stage where the book you're reading stands up from an open spread, with flat paper cut-outs behind it, the way a pop-up book does. Chunky SF Rounded type, hard offset shadows, buttons you can press in, and one pink taken from the highlighter palette. This is the most playful of the three and suits the comics side of the library best.</p>
+  </div>
+  <div class="frames">
+    <div><div class="frame-label">Mac · 1440 × 900</div><section class="screen win C" data-name="c-pop-up-mac" data-chrome="none" data-tpl="C"></section></div>
+    <div><div class="frame-label">iPad Pro 11″ · landscape</div><section class="screen pad C" data-name="c-pop-up-ipad" data-chrome="none" data-tpl="C"></section></div>
+  </div>
+</section>
+
+<script>
+const BOOKS = [
+  ["monsoon", "Notes on a Monsoon", "Ila Deshmukh", 24, true],
+  ["cartographer", "The Compass and the Cartographer", "Tomás Ferreira", 41],
+  ["paper-lanterns", "Paper Lanterns", "Kenji Watanabe", 73],
+  ["weight-of-water", "The Weight of Water", "Amara Okonkwo", "done"],
+  ["cold-coast", "Field Notes from a Cold Coast", "Ewan MacLeod", 88],
+  ["small-machines", "A Grammar of Small Machines", "O. V. Lindqvist", 33],
+  ["jali", "Jali", "Priya Raghunathan", "new"],
+  ["nightjar", "Nightjar", "D. K. Bhatt", 55],
+  ["collected-weather", "Collected Weather", "Hana Suzuki", 12],
+  ["long-afternoon", "The Long Afternoon", "Sofia Marchetti", "new"],
+  ["ninth-gate", "The Ninth Gate of the Garden", "Reza Mirza", "new"],
+  ["indigo-alphabet", "An Indigo Alphabet", "Meera Joshi", "done"],
+  ["tin-roofs", "Tin Roofs, Blue Hour", "Rui Almeida", "new"],
+];
+const lock = '<svg class="ico sm" style="vertical-align:-2px;margin-right:4px"><use href="#i-lock"/></svg>';
+const status = (p, dir) => {
+  if (p === "new") return dir === "C" ? '<span class="st new">New</span>' : '<div class="st">New</div>';
+  if (p === "done") return dir === "C" ? '<span class="st">Finished</span>' : `<div class="st${dir === "B" ? " q" : ""}">Finished</div>`;
+  if (dir === "A") return `<div class="st tnum">${p}%</div>`;
+  if (dir === "C") return `<span class="st tnum">${p}%</span>`;
+  return `<div class="st tnum">${p}% read</div>`;
+};
+const item = ([slug, t, a, p, priv], dir) => `
+  <div class="book">
+    <img class="cover" src="covers/${slug}.svg" alt="">
+    ${dir === "A" ? `<div class="prog"><b style="width:${p === "done" ? 100 : p === "new" ? 0 : p}%"></b></div>` : ""}
+    <div class="t">${t}</div>
+    <div class="a">${priv ? lock : ""}${a}</div>
+    ${status(p, dir)}
+  </div>`;
+
+const traffic = '<div class="traffic" data-system><i></i><i></i><i></i></div>';
+const statusbar = `<div class="statusbar" data-system><span class="tnum">Mon 21 Dec&nbsp;&nbsp;23:12</span><span class="sb-right">
+  <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.2c2.4 0 4.6.9 6.2 2.5l1.1-1.1A10.2 10.2 0 0 0 8.5.6 10.2 10.2 0 0 0 1.2 3.6l1.1 1.1A8.6 8.6 0 0 1 8.5 2.2Zm0 3.3c1.5 0 2.9.6 3.9 1.6l1.1-1.1a7 7 0 0 0-10 0l1.1 1.1c1-1 2.4-1.6 3.9-1.6Zm0 3.3c.6 0 1.2.2 1.6.7L8.5 11 6.9 9.5c.4-.5 1-.7 1.6-.7Z" fill="currentColor"/></svg>
+  <span class="tnum" style="font-size:13px">82%</span>
+  <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" fill="currentColor" opacity=".5"/></svg>
+</span></div><div class="home-bar" data-system></div>`;
+
+for (const s of document.querySelectorAll(".screen[data-tpl]")) {
+  const dir = s.dataset.tpl;
+  s.append(document.getElementById("tpl-" + dir).content.cloneNode(true));
+  if (s.classList.contains("win")) s.querySelector(".sys").innerHTML = traffic;
+  else { s.insertAdjacentHTML("afterbegin", statusbar); s.querySelector(".statusbar").style.cssText += ";position:absolute;inset:0 0 auto 0"; }
+  s.querySelector("[data-shelf]").innerHTML = BOOKS.map((b) => item(b, dir)).join("");
+}
+
+/* In Gui / a normal browser, scale frames to fit; the shooter (webdriver) sees native size. */
+if (!navigator.webdriver) {
+  const fit = () => {
+    const avail = document.documentElement.clientWidth - 96;
+    for (const s of document.querySelectorAll(".screen")) {
+      const w = s.offsetWidth + (s.classList.contains("pad") ? 56 : 0);
+      s.style.zoom = Math.min(1, avail / w);
+    }
+  };
+  addEventListener("resize", fit); fit();
+}
+</script>
+</body>
+</html>

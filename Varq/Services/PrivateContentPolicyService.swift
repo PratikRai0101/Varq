@@ -32,7 +32,7 @@ protocol PrivateCloudComputeConsentStoring {
 final class UserDefaultsPrivateCloudComputeConsentStore: PrivateCloudComputeConsentStoring {
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppEnvironment.defaults) {
         self.defaults = defaults
     }
 

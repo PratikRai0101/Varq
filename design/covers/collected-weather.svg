@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#5C6B3F"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#F1EAD8" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 360) scale(.7) translate(-200 -300)"><path d="M60 240 q35 -34 70 0 t70 0 t70 0 t70 0" fill="none" stroke="#F1EAD8" stroke-width="10" stroke-linecap="round" opacity="1"/><path d="M60 280 q35 -34 70 0 t70 0 t70 0 t70 0" fill="none" stroke="#5C6B3F" stroke-width="10" stroke-linecap="round" opacity="0.88"/><path d="M60 320 q35 -34 70 0 t70 0 t70 0 t70 0" fill="none" stroke="#F1EAD8" stroke-width="10" stroke-linecap="round" opacity="0.76"/><path d="M60 360 q35 -34 70 0 t70 0 t70 0 t70 0" fill="none" stroke="#5C6B3F" stroke-width="10" stroke-linecap="round" opacity="0.64"/><path d="M60 400 q35 -34 70 0 t70 0 t70 0 t70 0" fill="none" stroke="#F1EAD8" stroke-width="10" stroke-linecap="round" opacity="0.52"/></g>
+  
+    <rect x="0" y="0" width="400" height="178" fill="#5C6B3F" opacity=".9"/>
+    <text x="40" y="60" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#F1EAD8" letter-spacing="-0.6"><tspan x="40" dy="0">Collected</tspan><tspan x="40" dy="40">Weather</tspan></text>
+    <text x="40" y="166" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#F1EAD8" opacity=".72" letter-spacing="0.4">Hana Suzuki</text>
+</svg>

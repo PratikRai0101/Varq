@@ -13,6 +13,8 @@ struct AppSettingsStoreTests {
             comicReadingDirection: .rightToLeft,
             comicPageLayout: .dualPage,
             comicPageFit: .actualSize,
+            comicCoverOnItsOwn: false,
+            pdfPageFit: .fitWidth,
             epubPageLayout: .twoPageSpread,
             fontFamily: .newYork,
             fontSize: 22,

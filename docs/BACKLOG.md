@@ -102,5 +102,24 @@ See `docs/ROADMAP.md` for the approved release sequence and `docs/adr/0009-keep-
 - [x] Add Notion-ready Markdown export profile (direct Notion integration remains later)
 - [x] Add annotation replay, local reading goals/streaks, reading-session timer, and estimated time remaining
 
+## iPad app (brought forward from v1.4)
+
+See `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`.
+
+- [x] Build the app for iPadOS from the shared target
+- [x] Library, reader and settings laid out for touch, upright and on their side
+- [x] Read by tap, swipe, held selection and Pencil
+- [x] Write on EPUB, PDF and comic pages (`docs/adr/0014-store-page-writing-beside-the-book.md`)
+- [x] List the pages with writing on them in the sidebar
+- [x] Add blank note pages to a book (`docs/adr/0015-keep-a-notebook-with-each-book.md`)
+- [x] Bookmark pages, on the Mac too
+- [x] Turn pages under the finger
+- [x] Turn pages like paper, in every format
+- [x] Highlight with ink that follows the Pencil
+- [x] Replace the compass icon with a turned page corner, by day and by night, on the Mac too
+- [x] Offer a drawn highlight's choices in a small bar that leaves by itself
+- [ ] Check the Pencil, Face ID and Touch ID on a real iPad
+- [x] Follow the system's larger text sizes, with the list layout from `design/v2`
+
 ## Deferred beyond Phase 10
-CBR support (unless `docs/PRD.md`'s CBR deferral decision has been revisited), MOBI/AZW3/FB2 conversion, metadata auto-scraper, CloudKit sync/Handoff, bionic reading/RSVP, OPDS, Siri/Shortcuts/App Intents, and the iOS app remain planned for later releases in `docs/ROADMAP.md`. Do not pull them into the active backlog without completing their listed prerequisites.
+CBR support (unless `docs/PRD.md`'s CBR deferral decision has been revisited), MOBI/AZW3/FB2 conversion, metadata auto-scraper, CloudKit sync/Handoff, bionic reading/RSVP, OPDS, Siri/Shortcuts/App Intents, and the iPhone app remain planned for later releases in `docs/ROADMAP.md`. Do not pull them into the active backlog without completing their listed prerequisites.

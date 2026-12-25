@@ -47,6 +47,36 @@ struct PrivateBookViewModelTests {
         try fixture.expectEncryptedContents()
     }
 
+    @Test func cancellingTouchIDWhileUnmarkingChangesNothing() throws {
+        let fixture = try PrivateBookFixture(isPrivate: true)
+        defer { fixture.cleanup() }
+        let viewModel = PrivateBookViewModel(protectionService: fixture.protector)
+        viewModel.recoverInterruptedChanges(using: fixture.context, managedLibraryDirectory: fixture.directory)
+        fixture.keyStore.retrievalError = PrivateBookKeyStoreError.authenticationCancelled
+
+        viewModel.unmarkPrivate(book: fixture.book, managedFileURL: fixture.fileURL, using: fixture.context)
+
+        #expect(viewModel.isRecoveryComplete)
+        #expect(viewModel.errorMessage == nil)
+        #expect(fixture.book.isPrivate)
+        fixture.keyStore.retrievalError = nil
+        try fixture.expectEncryptedContents()
+    }
+
+    @Test func aMissingKeyIsExplainedWithoutBlockingTheLibrary() throws {
+        let fixture = try PrivateBookFixture(isPrivate: true)
+        defer { fixture.cleanup() }
+        let viewModel = PrivateBookViewModel(protectionService: fixture.protector)
+        viewModel.recoverInterruptedChanges(using: fixture.context, managedLibraryDirectory: fixture.directory)
+        fixture.keyStore.retrievalError = PrivateBookKeyStoreError.keychainStatus(errSecItemNotFound)
+
+        viewModel.unmarkPrivate(book: fixture.book, managedFileURL: fixture.fileURL, using: fixture.context)
+
+        #expect(viewModel.isRecoveryComplete)
+        #expect(viewModel.errorMessage?.contains("keychain") == true)
+        #expect(fixture.book.isPrivate)
+    }
+
     @Test func successfulMarkSaveIsNotRolledBackWhenJournalCleanupFails() throws {
         let fixture = try PrivateBookFixture()
         defer { fixture.cleanup() }
@@ -235,8 +265,10 @@ private final class RollbackCleanupFailingFileManager: FileManager, @unchecked S
 private final class ViewModelTestKeyStore: PrivateBookKeyStoring {
     var keys: [UUID: SymmetricKey] = [:]
     var removalError: (any Error)?
+    var retrievalError: (any Error)?
     func store(_ key: SymmetricKey, for bookID: UUID) throws { keys[bookID] = key }
     func key(for bookID: UUID, authenticationPrompt: String) throws -> SymmetricKey {
+        if let retrievalError { throw retrievalError }
         guard let key = keys[bookID] else { throw PrivateBookKeyStoreError.keychainStatus(-1) }
         return key
     }

@@ -1,156 +1,56 @@
-import AppKit
 import Foundation
+import ImageIO
 
 @MainActor
 protocol CBZPageView: AnyObject {
-    var renderedView: NSView { get }
+    var renderedView: PlatformView { get }
 
     func displayImages(at fileURLs: [URL]) throws
     func setPageFit(_ pageFit: ComicPageFit)
     func clearImage()
+    /// Where the images are on screen, from the view's top left.
+    var pageFrames: [CGRect] { get }
+}
+
+extension CBZPageView {
+    var pageFrames: [CGRect] { [] }
 }
 
 @MainActor
-final class CBZImageView: NSScrollView, CBZPageView {
-    private let canvasView = ComicImageCanvasView()
-
-    var renderedView: NSView { self }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        configureScrollView()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        configureScrollView()
-    }
-
-    override func layout() {
-        super.layout()
-        canvasView.updateViewportSize(contentView.bounds.size)
-    }
-
-    func displayImages(at fileURLs: [URL]) throws {
-        guard !fileURLs.isEmpty, fileURLs.count <= ComicImageCanvasView.maximumImageCount else {
-            throw BookRendererError.invalidLocator
-        }
-        let images = try fileURLs.map { fileURL -> NSImage in
-            guard let image = NSImage(contentsOf: fileURL) else {
-                throw BookRendererError.cannotOpenDocument
-            }
-            return image
-        }
-        canvasView.images = images
-    }
-
-    func setPageFit(_ pageFit: ComicPageFit) {
-        canvasView.pageFit = pageFit
-    }
-
-    func clearImage() {
-        canvasView.images = []
-    }
-
-    private func configureScrollView() {
-        drawsBackground = false
-        hasHorizontalScroller = true
-        hasVerticalScroller = true
-        autohidesScrollers = true
-        documentView = canvasView
-    }
-}
-
-@MainActor
-private final class ComicImageCanvasView: NSView {
-    static let maximumImageCount = 2
-
-    var images: [NSImage] = [] {
-        didSet { updateCanvasSize() }
-    }
-    var pageFit: ComicPageFit = .fitWidth {
-        didSet { updateCanvasSize() }
-    }
-
-    private var viewportSize = NSSize(width: 1, height: 1)
-
-    override var isFlipped: Bool { true }
-
-    func updateViewportSize(_ viewportSize: NSSize) {
-        guard self.viewportSize != viewportSize else {
-            return
-        }
-        self.viewportSize = viewportSize
-        updateCanvasSize()
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        var horizontalOrigin: CGFloat = 0
-        for image in images {
-            let pageSize = renderedSize(for: image)
-            let verticalOrigin = max((bounds.height - pageSize.height) / 2, 0)
-            image.draw(
-                in: NSRect(origin: NSPoint(x: horizontalOrigin, y: verticalOrigin), size: pageSize),
-                from: .zero,
-                operation: .sourceOver,
-                fraction: 1,
-                respectFlipped: true,
-                hints: nil
-            )
-            horizontalOrigin += pageSize.width
-        }
-    }
-
-    private func updateCanvasSize() {
-        let sizes = images.map(renderedSize(for:))
-        let width = max(sizes.reduce(0) { $0 + $1.width }, viewportSize.width)
-        let height = max(sizes.map(\.height).max() ?? 0, viewportSize.height)
-        frame = NSRect(origin: .zero, size: NSSize(width: width, height: height))
-        needsDisplay = true
-    }
-
-    private func renderedSize(for image: NSImage) -> NSSize {
-        let imageSize = image.size
-        guard imageSize.width > 0, imageSize.height > 0 else {
-            return .zero
-        }
-
-        switch pageFit {
-        case .fitWidth:
-            let pageWidth = viewportSize.width / CGFloat(max(images.count, 1))
-            return NSSize(width: pageWidth, height: imageSize.height * (pageWidth / imageSize.width))
-        case .fitHeight:
-            let pageHeight = viewportSize.height
-            return NSSize(width: imageSize.width * (pageHeight / imageSize.height), height: pageHeight)
-        case .actualSize:
-            return imageSize
-        }
-    }
-}
-
-@MainActor
-final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
+final class CBZBookRenderer: BookRenderer, VisiblePageProviding, PageThumbnailProviding, InkPageProviding {
     private let pageView: any CBZPageView
     private let publicationService: CbzPublicationService
     private let sessionStorage: ReaderSessionStorageService
     private var publication: CbzPublication?
     private var readingDirection: ComicReadingDirection = .leftToRight
     private var pageLayout: ComicPageLayout = .singlePage
+    private var coverOnItsOwn = true
     private var currentPageURLs: [URL] = []
     private(set) var currentLocator: BookLocator?
 
-    var view: NSView { pageView.renderedView }
+    var view: PlatformView { pageView.renderedView }
     let supportedFormat: BookFormat = .cbz
     var readingProgressFraction: Double {
         guard let publication, let currentLocator, publication.pages.count > 1 else {
             return 0
         }
-        return min(max(Double(currentLocator.spineIndex) / Double(publication.pages.count - 1), 0), 1)
+        let lastVisiblePage = spreadLayout(for: publication).pages(containing: currentLocator.spineIndex).last
+            ?? currentLocator.spineIndex
+        return min(max(Double(lastVisiblePage) / Double(publication.pages.count - 1), 0), 1)
+    }
+
+    var pagePosition: ReaderPagePosition? {
+        guard let publication, let currentLocator else { return nil }
+        let pages = spreadLayout(for: publication).pages(containing: currentLocator.spineIndex)
+        return ReaderPagePosition(
+            firstPage: (pages.first ?? currentLocator.spineIndex) + 1,
+            lastPage: pages.last.map { $0 + 1 },
+            pageCount: publication.pages.count
+        )
     }
 
     init() {
-        pageView = CBZImageView()
+        pageView = CBZImageView(frame: .zero)
         publicationService = CbzPublicationService()
         sessionStorage = .shared
     }
@@ -194,11 +94,14 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
     func updateReadingAppearance(_ appearance: ReadingAppearance) async throws {
         readingDirection = appearance.comicReadingDirection
         pageLayout = appearance.comicPageLayout
+        coverOnItsOwn = appearance.comicCoverOnItsOwn
         pageView.setPageFit(appearance.comicPageFit)
         if let currentLocator {
             try await go(to: currentLocator)
         }
     }
+
+    func pageNumber(for locator: BookLocator) -> Int? { locator.spineIndex + 1 }
 
     func close() async {
         if let publication {
@@ -211,20 +114,34 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
         pageView.clearImage()
     }
 
+    func thumbnail(ofPage index: Int, fitting size: CGSize) async -> PlatformImage? {
+        guard let publication, publication.pages.indices.contains(index) else { return nil }
+        let url = publication.pages[index].fileURL
+        // Scans are large, so they are read and shrunk away from the main thread.
+        let image = await Task.detached(priority: .utility) { Self.thumbnail(at: url, longestSide: max(size.width, size.height)) }.value
+        return image.map { PlatformImage.image(from: $0) }
+    }
+
+    nonisolated private static func thumbnail(at url: URL, longestSide: CGFloat) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(longestSide),
+        ] as CFDictionary)
+    }
+
     func visiblePageImage() throws -> CGImage? {
-        guard let pageURL = currentPageURLs.first,
-              let image = NSImage(contentsOf: pageURL) else {
-            return nil
-        }
-        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        guard let pageURL = currentPageURLs.first, let source = CGImageSourceCreateWithURL(pageURL as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
     func goForward() async throws -> Bool {
-        try await navigate(by: readingDirection == .leftToRight ? 1 : -1)
+        try await navigate(towardsEnd: readingDirection == .leftToRight)
     }
 
     func goBackward() async throws -> Bool {
-        try await navigate(by: readingDirection == .leftToRight ? -1 : 1)
+        try await navigate(towardsEnd: readingDirection == .rightToLeft)
     }
 
     func go(to locator: BookLocator) async throws {
@@ -246,32 +163,39 @@ final class CBZBookRenderer: BookRenderer, VisiblePageProviding {
         currentLocator = try pageLocator(for: locator.spineIndex, in: publication)
     }
 
-    private func navigate(by offset: Int) async throws -> Bool {
-        guard let currentLocator,
-              let publication else {
+    private func navigate(towardsEnd: Bool) async throws -> Bool {
+        guard let currentLocator, let publication else {
             return false
         }
-        let destinationIndex = currentLocator.spineIndex + (offset * pageStride)
-        guard publication.pages.indices.contains(destinationIndex) else {
-            return false
-        }
-        try await go(to: pageLocator(for: destinationIndex, in: publication))
+        let spreads = spreadLayout(for: publication)
+        let destination = towardsEnd
+            ? spreads.nextPage(after: currentLocator.spineIndex)
+            : spreads.previousPage(before: currentLocator.spineIndex)
+        guard let destination else { return false }
+        try await go(to: pageLocator(for: destination, in: publication))
         return true
     }
 
-    private var pageStride: Int {
-        pageLayout == .dualPage ? 2 : 1
+    func placesOnScreen() async -> [PagePlace] {
+        guard let publication, let currentLocator else { return [] }
+        return spreadLayout(for: publication).pagesOnScreen(containing: currentLocator.spineIndex).map { PagePlace(spineIndex: $0) }
+    }
+
+    var inkFrames: [CGRect] { pageView.pageFrames }
+
+    private func spreadLayout(for publication: CbzPublication) -> ComicSpreadLayout {
+        ComicSpreadLayout(
+            pageCount: publication.pages.count,
+            layout: pageLayout,
+            direction: readingDirection,
+            coverOnItsOwn: coverOnItsOwn
+        )
     }
 
     private func visiblePageURLs(startingAt pageIndex: Int, in publication: CbzPublication) -> [URL] {
-        switch readingDirection {
-        case .leftToRight:
-            let indexes = [pageIndex, pageIndex + 1].prefix(pageStride)
-            return indexes.compactMap { publication.pages.indices.contains($0) ? publication.pages[$0].fileURL : nil }
-        case .rightToLeft:
-            let indexes = [pageIndex - 1, pageIndex].suffix(pageStride)
-            return indexes.compactMap { publication.pages.indices.contains($0) ? publication.pages[$0].fileURL : nil }
-        }
+        spreadLayout(for: publication)
+            .pagesOnScreen(containing: pageIndex)
+            .map { publication.pages[$0].fileURL }
     }
 
     private func pageLocator(for pageIndex: Int, in publication: CbzPublication) throws -> BookLocator {

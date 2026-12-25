@@ -19,6 +19,11 @@ struct ImportViewModelTests {
         #expect(books.first?.format == .epub)
         #expect(viewModel.importErrors.count == 1)
         #expect(viewModel.importErrors.first?.fileName == "unsupported.cbr")
+        let refusal = "CBR isn't supported. Varq reads EPUB, PDF and CBZ."
+        #expect(viewModel.items.map(\.state) == [.added, .skipped(refusal)])
+        #expect(viewModel.summary == "1 added · 1 couldn't be added")
+        viewModel.dismissImportErrors()
+        #expect(viewModel.items.isEmpty)
     }
 
     @Test func rejectsDuplicateImportsAndRemovesTheirManagedCopy() async throws {
@@ -68,6 +73,10 @@ struct ImportViewModelTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: library.path).count == 1)
         #expect(Set(viewModel.importErrors.map(\.fileName)) == ["duplicate.epub", "broken.pdf", "unreadable"])
         #expect(viewModel.importErrors.contains { $0.message == "This book is already in your library." })
+        #expect(viewModel.items.contains {
+            $0.fileName == "broken.pdf"
+                && $0.state == .damaged("This file is damaged, so Varq couldn't read it. Try downloading it again.")
+        })
         let expected = try Data(contentsOf: epubFixtureURL)
         #expect(try Data(contentsOf: original) == expected)
         #expect(try Data(contentsOf: duplicate) == expected)

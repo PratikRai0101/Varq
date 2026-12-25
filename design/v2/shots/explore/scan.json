@@ -1,0 +1,221 @@
+[
+  {
+    "name": "a-paperback-mac",
+    "fails": [],
+    "warns": [
+      "10 distinct text sizes. A type scale has 5 to 7 steps: 80, 34, 32, 24, 19, 16, 15, 14, 13, 12",
+      "14 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "Gill Sans": 60
+      },
+      "sizes": [
+        80,
+        34,
+        32,
+        24,
+        19,
+        16,
+        15,
+        14,
+        13,
+        12
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "a-paperback-ipad",
+    "fails": [],
+    "warns": [
+      "11 distinct text sizes. A type scale has 5 to 7 steps: 60, 34, 32, 24, 19, 17, 16, 15, 14, 13, 12",
+      "11 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "Gill Sans": 52
+      },
+      "sizes": [
+        60,
+        34,
+        32,
+        24,
+        19,
+        17,
+        16,
+        15,
+        14,
+        13,
+        12
+      ],
+      "weights": [
+        "400",
+        "600",
+        "700"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        24
+      ],
+      "cards": 0
+    }
+  },
+  {
+    "name": "b-blue-hour-mac",
+    "fails": [],
+    "warns": [
+      "10 distinct text sizes. A type scale has 5 to 7 steps: 96, 32, 26, 24, 21, 16, 15, 14, 13, 12"
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 12,
+        "SF Pro": 42
+      },
+      "sizes": [
+        96,
+        32,
+        26,
+        24,
+        21,
+        16,
+        15,
+        14,
+        13,
+        12
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        240,
+        48
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "b-blue-hour-ipad",
+    "fails": [],
+    "warns": [
+      "10 distinct text sizes. A type scale has 5 to 7 steps: 70, 32, 26, 24, 21, 16, 15, 14, 13, 12"
+    ],
+    "facts": {
+      "fonts": {
+        "New York": 10,
+        "SF Pro": 31
+      },
+      "sizes": [
+        70,
+        32,
+        26,
+        24,
+        21,
+        16,
+        15,
+        14,
+        13,
+        12
+      ],
+      "weights": [
+        "400",
+        "500",
+        "600"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        240,
+        48
+      ],
+      "cards": 1
+    }
+  },
+  {
+    "name": "c-pop-up-mac",
+    "fails": [],
+    "warns": [
+      "11 distinct text sizes. A type scale has 5 to 7 steps: 76, 30, 28, 22, 19, 17, 16, 15, 14, 13, 12",
+      "16 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro Rounded": 54
+      },
+      "sizes": [
+        76,
+        30,
+        28,
+        22,
+        19,
+        17,
+        16,
+        15,
+        14,
+        13,
+        12
+      ],
+      "weights": [
+        "500",
+        "600",
+        "700",
+        "800"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        336,
+        24
+      ],
+      "cards": 4
+    }
+  },
+  {
+    "name": "c-pop-up-ipad",
+    "fails": [],
+    "warns": [
+      "11 distinct text sizes. A type scale has 5 to 7 steps: 56, 30, 28, 22, 19, 17, 16, 15, 14, 13, 12",
+      "9 elements cast shadows. Depth should come from one or two layers, not every tile."
+    ],
+    "facts": {
+      "fonts": {
+        "SF Pro Rounded": 51
+      },
+      "sizes": [
+        56,
+        30,
+        28,
+        22,
+        19,
+        17,
+        16,
+        15,
+        14,
+        13,
+        12
+      ],
+      "weights": [
+        "500",
+        "600",
+        "700",
+        "800"
+      ],
+      "leftEdges": 2,
+      "accentHues": [
+        336,
+        24
+      ],
+      "cards": 3
+    }
+  }
+]

@@ -10,11 +10,13 @@ import SwiftData
 
 @main
 struct VarqApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(VarqAppDelegate.self) var appDelegate
-    @AppStorage(AppSettingsKey.appearance) private var appearanceRawValue = AppAppearance.system.rawValue
+    #endif
 
     let importViewModel: ImportViewModel
     let privateBookViewModel: PrivateBookViewModel
+    let privateShelfViewModel = PrivateShelfViewModel()
     let managedLibraryDirectory: URL
 
     var sharedModelContainer: ModelContainer = {
@@ -24,9 +26,12 @@ struct VarqApp: App {
             ReadingProgress.self,
             Highlight.self,
             ReadingNote.self,
+            PageDrawing.self,
+            NotePage.self,
+            Bookmark.self,
             BookCollection.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: AppEnvironment.isTemporary)
 
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
@@ -36,10 +41,7 @@ struct VarqApp: App {
     }()
 
     init() {
-        guard let applicationSupportDirectory = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first else {
+        guard let applicationSupportDirectory = AppEnvironment.applicationSupportDirectory else {
             fatalError("The app sandbox did not provide an Application Support directory.")
         }
 
@@ -56,29 +58,61 @@ struct VarqApp: App {
         recoveryViewModel.setImportActivityCheck { [weak importingViewModel] in
             importingViewModel?.isImporting == true
         }
-
+        #if DEBUG
+        if AppEnvironment.sampleLibrary != nil {
+            SampleLibrary.fill(sharedModelContainer.mainContext, libraryDirectory: managedLibraryDirectory)
+        }
+        #endif
     }
 
+    #if os(macOS)
     var body: some Scene {
         WindowGroup {
-            ContentView(
-                importViewModel: importViewModel,
-                privateBookViewModel: privateBookViewModel,
-                managedLibraryDirectory: managedLibraryDirectory
-            )
-            .environment(\.varqDarkTheme, darkTheme)
+            LibraryView(makeWindow: makeWindow).varqPalette()
         }
         .modelContainer(sharedModelContainer)
-    }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: VarqLibraryLayout.windowWidth, height: VarqLibraryLayout.windowHeight)
+        .commands { VarqCommands() }
 
-    private var darkTheme: VarqDarkTheme {
-        switch AppAppearance(rawValue: appearanceRawValue) ?? .system {
-        case .black:
-            .black
-        case .monochrome:
-            .monochrome
-        case .system, .light, .indigo:
-            .indigo
+        WindowGroup("Book", id: VarqWindowID.book, for: UUID.self) { $bookID in
+            BookWindow(bookID: bookID, makeWindow: makeWindow).varqPalette()
         }
+        .modelContainer(sharedModelContainer)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: VarqLibraryLayout.windowWidth, height: VarqLibraryLayout.windowHeight)
+        .commandsRemoved()
+        .restorationBehavior(.disabled)
+
+        Settings {
+            SettingsView().varqPalette()
+        }
+        .windowResizability(.contentSize)
+    }
+    #else
+    var body: some Scene {
+        WindowGroup {
+            LibraryView(makeWindow: makeWindow).varqPalette().followsChosenAppearance()
+        }
+        .modelContainer(sharedModelContainer)
+        .commands { VarqCommands() }
+
+        WindowGroup("Book", id: VarqWindowID.book, for: UUID.self) { $bookID in
+            BookWindow(bookID: bookID, makeWindow: makeWindow).varqPalette().followsChosenAppearance()
+        }
+        .modelContainer(sharedModelContainer)
+        .commandsRemoved()
+    }
+    #endif
+
+    /// Every window shares the store, the import queue and the private lock, and keeps its own place in the library.
+    private func makeWindow() -> LibraryWindowViewModel {
+        LibraryWindowViewModel(
+            importer: importViewModel,
+            protection: privateBookViewModel,
+            privateShelf: privateShelfViewModel,
+            libraryDirectory: managedLibraryDirectory,
+            context: sharedModelContainer.mainContext
+        )
     }
 }

@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 @MainActor
@@ -17,6 +16,9 @@ protocol ReaderAnnotationInteractionProviding: AnyObject {
     func setNoteActivationHandler(_ handler: @escaping (UUID) -> Void)
 }
 
+#if os(macOS)
+import AppKit
+
 @MainActor
 enum ReaderAnnotationContextMenu {
     static func items(
@@ -29,7 +31,7 @@ enum ReaderAnnotationContextMenu {
         removePageNoteAction: Selector
     ) -> [NSMenuItem] {
         let highlightMenu = NSMenu()
-        for color in HighlightColorTag.allCases {
+        for color in HighlightColorTag.offered {
             let item = NSMenuItem(
                 title: color.displayName,
                 action: highlightAction,
@@ -75,3 +77,4 @@ enum ReaderAnnotationContextMenu {
         ]
     }
 }
+#endif

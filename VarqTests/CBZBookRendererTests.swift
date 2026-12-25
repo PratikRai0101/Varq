@@ -47,6 +47,10 @@ struct CBZBookRendererTests {
 
         #expect(try await renderer.goBackward())
         #expect(renderer.currentLocator?.spineIndex == 0)
+
+        let thumbnail = try #require(await renderer.thumbnail(ofPage: 1, fitting: CGSize(width: 30, height: 45)))
+        #expect(max(thumbnail.size.width, thumbnail.size.height) <= 45)
+        #expect(await renderer.thumbnail(ofPage: 2, fitting: CGSize(width: 30, height: 45)) == nil)
     }
 
     @Test func suppliesTheCurrentComicPageForLocalOCR() async throws {
@@ -71,10 +75,56 @@ struct CBZBookRendererTests {
         let renderer = CBZBookRenderer(pageView: pageView)
         try await renderer.open(bookURL: fixtureURL, at: nil)
 
-        try await renderer.updateReadingAppearance(ReadingAppearance(comicPageLayout: .dualPage))
+        try await renderer.updateReadingAppearance(ReadingAppearance(comicPageLayout: .dualPage, comicCoverOnItsOwn: false))
 
         #expect(pageView.displayedURLs.map(\.lastPathComponent) == ["001.png", "002.png"])
         #expect(!(try await renderer.goForward()))
+    }
+
+    @Test func showsTheCoverAloneThenMovesBySpread() async throws {
+        let pageView = FakeCBZPageView()
+        let renderer = CBZBookRenderer(pageView: pageView)
+        try await renderer.open(bookURL: fixtureURL, at: nil)
+
+        try await renderer.updateReadingAppearance(ReadingAppearance(comicPageLayout: .dualPage))
+
+        #expect(pageView.displayedURLs.map(\.lastPathComponent) == ["001.png"])
+        #expect(try await renderer.goForward())
+        #expect(pageView.displayedURLs.map(\.lastPathComponent) == ["002.png"])
+    }
+
+    @Test func fitHeightPagesAreCentredInTheReader() throws {
+        let pageView = CBZImageView(frame: NSRect(x: 0, y: 0, width: 400, height: 100))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try solidImage(width: 50, height: 100).write(to: url)
+        pageView.setPageFit(.fitHeight)
+        try pageView.displayImages(at: [url])
+        pageView.layoutSubtreeIfNeeded()
+
+        let canvas = try #require(pageView.documentView)
+        let bitmap = try #require(canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds))
+        canvas.cacheDisplay(in: canvas.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / canvas.bounds.width
+        let row = bitmap.pixelsHigh / 2
+
+        #expect((bitmap.colorAt(x: Int(200 * scale), y: row)?.alphaComponent ?? 0) > 0.9)
+        #expect((bitmap.colorAt(x: Int(20 * scale), y: row)?.alphaComponent ?? 1) < 0.1)
+        #expect((bitmap.colorAt(x: Int(380 * scale), y: row)?.alphaComponent ?? 1) < 0.1)
+    }
+
+    private func solidImage(width: Int, height: Int) throws -> Data {
+        let representation = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: representation)
+        NSColor.red.setFill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        return try #require(representation.representation(using: .png, properties: [:]))
     }
 
     @Test func reversesNavigationForRightToLeftComics() async throws {

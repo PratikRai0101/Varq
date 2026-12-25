@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#B5502A"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#F6EBDD" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 250) scale(.7) translate(-200 -300)">
+    <path d="M110 470 V300 a90 90 0 0 1 180 0 V470" fill="none" stroke="#F6EBDD" stroke-width="12"/>
+    <path d="M150 470 V310 a50 50 0 0 1 100 0 V470" fill="none" stroke="#B5502A" stroke-width="10" opacity=".55"/></g>
+  
+    <rect x="0" y="436" width="400" height="164" fill="#B5502A" opacity=".9"/>
+    <text x="40" y="456" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="44" font-weight="600" fill="#F6EBDD" letter-spacing="-0.6"><tspan x="40" dy="0">Jali</tspan></text>
+    <text x="40" y="560" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#F6EBDD" opacity=".72" letter-spacing="0.4">Priya Raghunathan</text>
+</svg>

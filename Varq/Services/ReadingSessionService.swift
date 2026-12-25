@@ -35,16 +35,3 @@ final class ReadingSessionService {
         return accumulatedSeconds + max(date.timeIntervalSince(startedAt), 0)
     }
 }
-
-nonisolated struct ReadingEstimateService {
-    func remainingTime(totalReadingSeconds: TimeInterval, progressFraction: Double) -> TimeInterval? {
-        guard progressFraction > 0.02, totalReadingSeconds > 0, progressFraction < 1 else { return nil }
-        return max((totalReadingSeconds / progressFraction) * (1 - progressFraction), 0)
-    }
-
-    func formattedRemainingTime(totalReadingSeconds: TimeInterval, progressFraction: Double) -> String? {
-        guard let seconds = remainingTime(totalReadingSeconds: totalReadingSeconds, progressFraction: progressFraction) else { return nil }
-        let minutes = max(Int((seconds / 60).rounded()), 1)
-        return minutes < 60 ? "~\(minutes) min left" : "~\(minutes / 60) hr left"
-    }
-}

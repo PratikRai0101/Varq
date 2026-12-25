@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import Varq
 
+@MainActor
 struct ObsidianVaultExportServiceTests {
     @Test func writesStableManagedBookAndArtifactFiles() throws {
         let vault = try temporaryDirectory()
@@ -43,6 +44,21 @@ struct ObsidianVaultExportServiceTests {
         #expect(throws: ObsidianVaultExportError.unmanagedFileConflict("Books/\(book.id.uuidString).md")) {
             try ObsidianVaultExportService().export(books: [book], to: vault)
         }
+    }
+
+    @Test func exportingOneBookKeepsTheOthersOnTheAuthorPage() throws {
+        let vault = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: vault) }
+        let books = ["One", "Two", "Three"].map {
+            Book(title: $0, author: "Same Author", libraryRelativePath: $0, contentHash: $0, format: .epub)
+        }
+        _ = try ObsidianVaultExportService().export(books: Array(books.prefix(2)), among: books, to: vault)
+        _ = try ObsidianVaultExportService().export(books: [books[0]], among: books, to: vault)
+
+        let page = try String(contentsOf: vault.appendingPathComponent("Varq/Authors/same-author.md"), encoding: .utf8)
+        #expect(page.contains("|One]]"))
+        #expect(page.contains("|Two]]"))
+        #expect(!page.contains("|Three]]"))
     }
 
     private func temporaryDirectory() throws -> URL {

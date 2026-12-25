@@ -56,6 +56,12 @@ struct BookLocator: Codable, Equatable, Sendable {
     }
 }
 
+extension BookLocator {
+    func isInSameResource(as other: BookLocator) -> Bool {
+        format == other.format && spineIndex == other.spineIndex && resourceHref == other.resourceHref
+    }
+}
+
 enum BookLocatorError: Error, Equatable {
     case unsupportedSchemaVersion(Int)
     case negativeSpineIndex

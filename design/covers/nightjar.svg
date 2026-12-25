@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#14111F"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#E6D8B8" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 250) scale(.7) translate(-200 -300)">
+    <path d="M200 140 320 280 200 460 80 280Z" fill="none" stroke="#E6D8B8" stroke-width="12"/>
+    <path d="M200 140 V460 M80 280 H320" stroke="#14111F" stroke-width="7" opacity=".7"/></g>
+  
+    <rect x="0" y="436" width="400" height="164" fill="#14111F" opacity=".9"/>
+    <text x="40" y="456" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="44" font-weight="600" fill="#E6D8B8" letter-spacing="-0.6"><tspan x="40" dy="0">Nightjar</tspan></text>
+    <text x="40" y="560" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#E6D8B8" opacity=".72" letter-spacing="0.4">D. K. Bhatt</text>
+</svg>

@@ -1,9 +1,9 @@
-import AppKit
 import Foundation
+import UniformTypeIdentifiers
 
 @MainActor
 protocol ObsidianVaultFolderSelecting {
-    func selectFolder() -> URL?
+    func selectFolder() async -> URL?
 }
 
 @MainActor
@@ -17,18 +17,17 @@ final class ObsidianVaultDestinationService: ObsidianVaultFolderSelecting, Obsid
     private let defaults: UserDefaults
     private let bookmarkKey = "obsidianVaultBookmark"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppEnvironment.defaults) {
         self.defaults = defaults
     }
 
-    func selectFolder() -> URL? {
-        let panel = NSOpenPanel()
-        panel.message = "Choose the Obsidian vault folder for Varq exports. Varq writes only to its Varq subfolder."
-        panel.prompt = "Use this vault"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+    func selectFolder() async -> URL? {
+        let picked = await SystemFilePicker.pick(.init(
+            types: [.folder],
+            message: "Choose the Obsidian vault folder for Varq exports. Varq writes only to its Varq subfolder.",
+            prompt: "Use this vault"
+        ))
+        guard let url = picked.first else { return nil }
         do {
             try save(url)
             return url
@@ -37,15 +36,29 @@ final class ObsidianVaultDestinationService: ObsidianVaultFolderSelecting, Obsid
         }
     }
 
+    #if os(macOS)
+    private static let creation: URL.BookmarkCreationOptions = .withSecurityScope
+    private static let resolution: URL.BookmarkResolutionOptions = .withSecurityScope
+    #else
+    // Bookmarks of picked folders carry their permission on iPad without being asked.
+    private static let creation: URL.BookmarkCreationOptions = []
+    private static let resolution: URL.BookmarkResolutionOptions = []
+    #endif
+
     func save(_ url: URL) throws {
-        let bookmark = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        #if os(iOS)
+        // The folder has to be open while its bookmark is made.
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        #endif
+        let bookmark = try url.bookmarkData(options: Self.creation, includingResourceValuesForKeys: nil, relativeTo: nil)
         defaults.set(bookmark, forKey: bookmarkKey)
     }
 
     func resolve() throws -> URL? {
         guard let data = defaults.data(forKey: bookmarkKey) else { return nil }
         var stale = false
-        let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
+        let url = try URL(resolvingBookmarkData: data, options: Self.resolution, relativeTo: nil, bookmarkDataIsStale: &stale)
         if stale { try save(url) }
         return url
     }

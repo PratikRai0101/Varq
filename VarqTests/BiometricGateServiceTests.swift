@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import Varq
 
@@ -22,6 +23,12 @@ struct BiometricGateServiceTests {
             try await service.authenticate(localizedReason: "Unlock private shelf")
         }
         #expect(context.localizedReason == nil)
+    }
+
+    @Test func namesTheWayInThatTheDeviceHas() {
+        #expect(BiometricGateService.methodName(for: .touchID) == "Touch ID")
+        #expect(BiometricGateService.methodName(for: .faceID) == "Face ID")
+        #expect(BiometricGateService.methodName(for: .none) == VarqDevice.pick(mac: "your password", pad: "your passcode"))
     }
 }
 

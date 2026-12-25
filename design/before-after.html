@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varq — before / after</title>
+<link rel="stylesheet" href="file:///Users/pratikrai/.pi/agent/skills/app-designer/assets/device.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .screen.ba {
+    width:1736px; height:640px; border-radius:14px; background:#C9C6C0;
+    overflow:hidden; color:#1c1a22; font-family:var(--sf);
+  }
+  .ba-wrap { display:flex; gap:28px; padding:32px 36px; }
+  .ba-cell { width:536px; }
+  .ba-label { font-size:11px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:#6b6870; margin-bottom:9px; }
+  .ba-img { width:536px; border-radius:10px; display:block; box-shadow:0 14px 34px rgba(0,0,0,.22); }
+  .ba-cap { font-family:var(--ny); font-size:16px; margin-top:12px; color:#241F3D; }
+  .ba-cap span { font-family:var(--sf); font-size:12px; color:#5a5566; display:block; margin-top:4px; line-height:1.42; }
+</style>
+</head>
+<body>
+<section class="screen ba" data-name="before-after" data-chrome="none">
+  <div class="ba-wrap">
+    <div class="ba-cell">
+      <div class="ba-label">Before · current build</div>
+      <img class="ba-img" src="shots/before/01-before-library.png" alt="Current Varq library">
+      <div class="ba-cap">A cover grid on parchment.
+        <span>System sidebar, adaptive grid, SF headline titles. Every card the same weight, no hero, no next action. The saffron “% complete” line measures 1.79:1 and the selected shelf 1.62:1 — both fail WCAG. Only three text sizes on the whole screen.</span></div>
+    </div>
+    <div class="ba-cell">
+      <div class="ba-label">After · The Lending Room — Lamp</div>
+      <img class="ba-img" src="shots/final/01-library-lamp.png" alt="Redesigned Varq library, dark">
+      <div class="ba-cap">A room with a book open on the desk.
+        <span>The book you were reading is the hero; the shelf waits. New York for titles, brass hairlines, a shelf rail with reading time, an eight-step scale — the night room.</span></div>
+    </div>
+    <div class="ba-cell">
+      <div class="ba-label">After · The Lending Room — Daylight</div>
+      <img class="ba-img" src="shots/final/02-library-lamp-daylight.png" alt="Redesigned Varq library, light">
+      <div class="ba-cap">The same room at midday.
+        <span>Same structure and tokens; the accent splits into a fill value (terracotta) and a text value that passes contrast. Every screen ships in both modes — no inversion-only light.</span></div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

@@ -12,6 +12,8 @@ final class Book {
     var formatRawValue: String
     var dateAdded: Date
     var isPrivate: Bool
+    /// Page tone, type and layout chosen for this book. Nil until something is changed in its reader.
+    var readingAppearanceData: Data?
 
     @Relationship(deleteRule: .cascade, inverse: \ReadingProgress.book)
     var readingProgress: ReadingProgress?
@@ -21,6 +23,15 @@ final class Book {
 
     @Relationship(deleteRule: .cascade, inverse: \ReadingNote.book)
     var notes: [ReadingNote]
+
+    @Relationship(deleteRule: .cascade, inverse: \PageDrawing.book)
+    var drawings: [PageDrawing] = []
+
+    @Relationship(deleteRule: .cascade, inverse: \NotePage.book)
+    var notePages: [NotePage] = []
+
+    @Relationship(deleteRule: .cascade, inverse: \Bookmark.book)
+    var bookmarks: [Bookmark] = []
 
     var collections: [BookCollection]?
 
@@ -52,5 +63,27 @@ final class Book {
         self.readingProgress = nil
         self.highlights = []
         self.notes = []
+    }
+}
+
+extension Book {
+    static let unknownAuthor = "Unknown Author"
+
+    enum ReadingState {
+        case notStarted
+        case reading
+        case finished
+    }
+
+    var readingState: ReadingState {
+        guard let readingProgress else { return .notStarted }
+        // The last page of a spread can stop just short of the end.
+        return readingProgress.percentComplete >= 0.995 ? .finished : .reading
+    }
+
+    var isFinished: Bool { readingState == .finished }
+    var lastReadDate: Date { readingProgress?.lastReadDate ?? .distantPast }
+    var hasUnknownAuthor: Bool {
+        author.isEmpty || author.caseInsensitiveCompare(Self.unknownAuthor) == .orderedSame
     }
 }

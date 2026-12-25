@@ -2,7 +2,7 @@
 
 **Status:** Draft v1.0
 **Owner:** Pratik Rai
-**Platform:** macOS (native), iOS port planned post-v1
+**Platform:** macOS and iPadOS (native), iPhone planned post-v1
 **Last updated:** 2026-07-22
 
 ---
@@ -96,7 +96,7 @@ MIT License for all first-party code. Avoids the GPL/App Store distribution ambi
 - OPDS server
 - Reading stats/streaks (local only)
 - Siri / Shortcuts / App Intents integration
-- iOS companion app
+- iOS companion app (the iPad app was brought forward on 2026-12-22; iPhone is still planned)
 
 The approved dependency order, privacy commitments, and release sequencing for these items live in `docs/ROADMAP.md`.
 

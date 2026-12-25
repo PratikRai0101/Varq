@@ -58,6 +58,13 @@ actor ImportService {
 
     func hasPendingImports() throws -> Bool { try journal.hasPendingImports(in: libraryDirectory) }
 
+    /// "a_scan_0042.pdf" reads better on a cover as "a scan 0042".
+    static func readableTitle(from url: URL) -> String {
+        let name = url.deletingPathExtension().lastPathComponent
+        let words = name.replacingOccurrences(of: "_", with: " ").split(whereSeparator: \.isWhitespace)
+        return words.isEmpty ? name : words.joined(separator: " ")
+    }
+
     private func importBook(at sourceURL: URL, format: BookFormat) async throws -> ImportedBook {
         guard sourceURL.pathExtension.lowercased() == format.rawValue, [.epub, .pdf, .cbz].contains(format) else {
             throw ImportServiceError.unsupportedFormat
@@ -74,7 +81,7 @@ actor ImportService {
             let title: String
             let author: String
             let cover: Data?
-            let fallbackTitle = sourceURL.deletingPathExtension().lastPathComponent
+            let fallbackTitle = Self.readableTitle(from: sourceURL)
             // Parse only the verified managed snapshot, never a separately changing original.
             switch format {
             case .epub:

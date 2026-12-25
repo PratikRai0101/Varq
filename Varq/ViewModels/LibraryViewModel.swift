@@ -13,8 +13,8 @@ final class LibraryViewModel {
 
         var displayName: String {
             switch self {
-            case .title: "Title"
-            case .author: "Author"
+            case .title: "Title A–Z"
+            case .author: "Author A–Z"
             case .dateAdded: "Date added"
             case .recentlyRead: "Recently read"
             }
@@ -44,14 +44,63 @@ final class LibraryViewModel {
     private(set) var deletionError: String?
     private(set) var isDeletionRecoveryRequired = false
     private(set) var metadataRefreshError: String?
+    private(set) var collectionError: String?
+    private(set) var detailsError: String?
+    /// The current shelf in its current order, without private books while they are locked.
     private(set) var books: [Book] = []
     private(set) var allBooks: [Book] = []
     private(set) var collections: [BookCollection] = []
-    var sortOrder: SortOrder = .title {
-        didSet { sortBooks() }
+    /// Letters for the current order. Empty when books are ordered by date.
+    private(set) var sections: [LibrarySection] = []
+    private(set) var searchResults = LibrarySearchResults()
+    private(set) var isPrivateShelfUnlocked = false
+    private var counts: [LibraryShelf: Int] = [:]
+    var sortOrder: SortOrder = .recentlyRead {
+        didSet { refresh() }
     }
-    var selectedCollection: BookCollection? = nil {
-        didSet { applyFilter() }
+    var shelf: LibraryShelf = .all {
+        didSet { refresh() }
+    }
+    var searchText = "" {
+        didSet { searchResults = search(for: searchText) }
+    }
+
+    var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+    var isPrivateShelfLocked: Bool { shelf == .privateBooks && !isPrivateShelfUnlocked }
+
+    /// The book to carry on with: the last one read that isn't finished.
+    var currentBook: Book? {
+        let started = books.filter { $0.readingProgress != nil && !$0.isFinished }
+        return started.max { $0.lastReadDate < $1.lastReadDate }
+    }
+
+    /// The sky only fits a shelf in reading order. Any other order wants the room for books.
+    var showsHero: Bool { shelf == .all && sortOrder == .recentlyRead && currentBook != nil }
+
+    /// Books under the hero, which already shows the current one.
+    var shelfBooks: [Book] {
+        guard showsHero, let currentBook else { return books }
+        return books.filter { $0.id != currentBook.id }
+    }
+
+    func count(for shelf: LibraryShelf) -> Int { counts[shelf] ?? 0 }
+
+    func title(for shelf: LibraryShelf) -> String {
+        switch shelf {
+        case .all: "All books"
+        case .reading: "Reading"
+        case .notStarted: "Not started"
+        case .finished: "Finished"
+        case .privateBooks: "Private"
+        case let .collection(id): collections.first { $0.id == id }?.name ?? "Collection"
+        }
+    }
+
+    /// Private books join the other shelves only while they are unlocked.
+    func setPrivateShelfUnlocked(_ isUnlocked: Bool) {
+        guard isUnlocked != isPrivateShelfUnlocked else { return }
+        isPrivateShelfUnlocked = isUnlocked
+        refresh()
     }
 
     func deleteBook(_ book: Book, managedLibraryDirectory: URL, using context: ModelContext) {
@@ -102,17 +151,8 @@ final class LibraryViewModel {
         metadataRefreshError = nil
         do {
             guard !book.isPrivate else { throw LibraryMetadataRefreshError.privateBook }
-            let metadata: (title: String, author: String, coverImageData: Data?)
-            switch book.format {
-            case .pdf:
-                let pdf = try await PDFParserService().parse(at: managedFileURL, fallbackTitle: book.title)
-                metadata = (pdf.title, pdf.author, pdf.coverImageData)
-            case .epub:
-                let epub = try await EpubParserService().parse(at: managedFileURL)
-                metadata = (epub.title, epub.author, epub.coverImageData)
-            case .cbz, .cbr:
-                throw LibraryMetadataRefreshError.unsupportedFormat
-            }
+            let metadata = try await BookMetadataService()
+                .details(for: book.format, at: managedFileURL, fallbackTitle: book.title)
             // Protection can change while the parser actor is running.
             guard !book.isPrivate else { throw LibraryMetadataRefreshError.privateBook }
             let original = (title: book.title, author: book.author, coverImageData: book.coverImageData)
@@ -135,125 +175,185 @@ final class LibraryViewModel {
     }
 
     func load(using context: ModelContext) throws {
-        ensureDefaultCollections(in: context)
         allBooks = try context.fetch(FetchDescriptor<Book>())
         collections = try context.fetch(
-            FetchDescriptor<BookCollection>(sortBy: [SortDescriptor(\BookCollection.name)])
-        )
-        applyFilter()
+            FetchDescriptor<BookCollection>(sortBy: [SortDescriptor(\BookCollection.dateCreated)])
+        ).filter { !$0.isReplacedByShelf }
+        if case let .collection(id) = shelf, !collections.contains(where: { $0.id == id }) {
+            shelf = .all
+        }
+        refresh()
     }
 
-    func addBook(_ book: Book, to collection: BookCollection, using context: ModelContext) {
-        if collection.books == nil {
-            collection.books = []
-        }
-        if !(collection.books?.contains(where: { $0.id == book.id }) ?? false) {
-            collection.books?.append(book)
-            try? context.save()
-            try? load(using: context)
-        }
+    // MARK: Collections
+
+    func add(_ booksToAdd: [Book], to collection: BookCollection, using context: ModelContext) {
+        let current = collection.books ?? []
+        let new = booksToAdd.filter { book in !current.contains { $0.id == book.id } }
+        guard !new.isEmpty else { return }
+        saveCollections(using: context) { collection.books = current + new }
     }
 
     func removeBook(_ book: Book, from collection: BookCollection, using context: ModelContext) {
-        collection.books?.removeAll(where: { $0.id == book.id })
-        try? context.save()
-        try? load(using: context)
+        saveCollections(using: context) { collection.books?.removeAll { $0.id == book.id } }
+    }
+
+    func isBook(_ book: Book, in collection: BookCollection) -> Bool {
+        collection.books?.contains { $0.id == book.id } ?? false
+    }
+
+    @discardableResult
+    func createCollection(named name: String, books: [Book] = [], using context: ModelContext) -> BookCollection? {
+        guard let name = collectionName(name) else { return nil }
+        let collection = BookCollection(name: name)
+        saveCollections(using: context) {
+            context.insert(collection)
+            collection.books = books
+        }
+        return collectionError == nil ? collection : nil
+    }
+
+    func updateCollection(_ collection: BookCollection, name: String, books: [Book], using context: ModelContext) {
+        guard let name = collectionName(name) else { return }
+        saveCollections(using: context) {
+            collection.name = name
+            collection.books = books
+            // A renamed starter collection is the reader's own from now on.
+            collection.isDefault = false
+        }
     }
 
     func deleteCollection(_ collection: BookCollection, using context: ModelContext) {
-        guard !collection.isDefault else { return }
-        context.delete(collection)
-        try? context.save()
-        if selectedCollection?.id == collection.id {
-            selectedCollection = nil
+        saveCollections(using: context) { context.delete(collection) }
+    }
+
+    func clearCollectionError() { collectionError = nil }
+
+    private func collectionName(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private func saveCollections(using context: ModelContext, _ change: () -> Void) {
+        collectionError = nil
+        do {
+            change()
+            try saveChanges(context)
+            try load(using: context)
+        } catch {
+            collectionError = "Varq could not save this collection. \(error.localizedDescription)"
         }
-        try? load(using: context)
     }
 
-    func createCollection(named name: String, symbolName: String = "folder", using context: ModelContext) {
-        let collection = BookCollection(name: name, symbolName: symbolName)
-        context.insert(collection)
-        try? context.save()
-        try? load(using: context)
+    // MARK: Details
+
+    func updateDetails(of book: Book, title: String, author: String, coverImageData: Data?, using context: ModelContext) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let author = author.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        detailsError = nil
+        let original = (title: book.title, author: book.author, coverImageData: book.coverImageData)
+        book.title = title
+        book.author = author.isEmpty ? Book.unknownAuthor : author
+        book.coverImageData = coverImageData
+        do {
+            try saveChanges(context)
+            try load(using: context)
+        } catch {
+            book.title = original.title
+            book.author = original.author
+            book.coverImageData = original.coverImageData
+            detailsError = "Varq could not save these details. \(error.localizedDescription)"
+        }
     }
 
-    func updateCollection(_ collection: BookCollection, name: String, symbolName: String, using context: ModelContext) {
-        collection.name = name
-        collection.symbolName = symbolName
-        try? context.save()
-        try? load(using: context)
-    }
+    func clearDetailsError() { detailsError = nil }
 
-    private func ensureDefaultCollections(in context: ModelContext) {
-        let existing = try? context.fetch(FetchDescriptor<BookCollection>())
-        let defaultNames = ["All", "Currently Reading", "Recently Read", "Want to Read", "Finished", "Favorites"]
-        let defaultIcons: [String: String] = [
-            "All": "books.vertical",
-            "Currently Reading": "book.closed",
-            "Recently Read": "clock",
-            "Want to Read": "bookmark",
-            "Finished": "checkmark.circle",
-            "Favorites": "heart",
+    // MARK: Order
+
+    private func refresh() {
+        let visible = allBooks.filter { isPrivateShelfUnlocked || !$0.isPrivate }
+        counts = [
+            .all: visible.count,
+            .reading: visible.count { $0.readingState == .reading },
+            .notStarted: visible.count { $0.readingState == .notStarted },
+            .finished: visible.count { $0.readingState == .finished },
+            // Private keeps its count: the shelf says how much it holds, never what.
+            .privateBooks: allBooks.count { $0.isPrivate },
         ]
-        let existingNames = Set(existing?.map(\.name) ?? [])
-        for name in defaultNames where !existingNames.contains(name) {
-            let collection = BookCollection(name: name, isDefault: true)
-            collection.symbolName = defaultIcons[name] ?? "folder"
-            context.insert(collection)
+        for collection in collections {
+            let ids = Set((collection.books ?? []).map(\.id))
+            counts[.collection(collection.id)] = visible.count { ids.contains($0.id) }
         }
-        for collection in existing ?? [] where collection.isDefault {
-            if let icon = defaultIcons[collection.name],
-               collection.symbolName == nil || collection.symbolName == "folder" || collection.symbolName == "book.open" {
-                collection.symbolName = icon
-            }
+
+        let onShelf = switch shelf {
+        case .all: visible
+        case .reading: visible.filter { $0.readingState == .reading }
+        case .notStarted: visible.filter { $0.readingState == .notStarted }
+        case .finished: visible.filter { $0.readingState == .finished }
+        case .privateBooks: visible.filter(\.isPrivate)
+        case let .collection(id):
+            visible.filter { book in book.collections?.contains { $0.id == id } ?? false }
         }
-        try? context.save()
+        books = sorted(onShelf)
+        sections = makeSections(from: books)
+        searchResults = search(for: searchText)
     }
 
-    private func applyFilter() {
-        guard let selected = selectedCollection, selected.name != "All" else {
-            books = allBooks
-            sortBooks()
-            return
-        }
-        let filtered = allBooks.filter { book in
-            switch selected.name {
-            case "Currently Reading":
-                guard let progress = book.readingProgress else { return false }
-                return progress.percentComplete < 1
-            case "Finished":
-                guard let progress = book.readingProgress else { return false }
-                return progress.percentComplete >= 1
-            case "Recently Read":
-                return book.readingProgress != nil
-            case "Favorites", "Want to Read":
-                return book.collections?.contains(where: { $0.id == selected.id }) ?? false
-            default:
-                return book.collections?.contains(where: { $0.id == selected.id }) ?? false
-            }
-        }
-        books = filtered.sorted { lhs, rhs in
-            if selected.name == "Recently Read" {
-                return (lhs.readingProgress?.lastReadDate ?? .distantPast) > (rhs.readingProgress?.lastReadDate ?? .distantPast)
-            }
-            switch sortOrder {
-            case .title: return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-            case .author: return lhs.author.localizedCaseInsensitiveCompare(rhs.author) == .orderedAscending
-            case .dateAdded: return lhs.dateAdded > rhs.dateAdded
-            case .recentlyRead: return (lhs.readingProgress?.lastReadDate ?? .distantPast) > (rhs.readingProgress?.lastReadDate ?? .distantPast)
-            }
+    private func sorted(_ books: [Book]) -> [Book] {
+        switch sortOrder {
+        case .title, .author:
+            let keyed = books.map { (key: sortKey(for: $0), book: $0) }
+            return keyed.sorted { first, second in
+                let isFirstUnlettered = LibrarySortKey.letter(for: first.key) == "#"
+                let isSecondUnlettered = LibrarySortKey.letter(for: second.key) == "#"
+                guard isFirstUnlettered == isSecondUnlettered else { return isSecondUnlettered }
+                return first.key.localizedStandardCompare(second.key) == .orderedAscending
+            }.map(\.book)
+        case .dateAdded:
+            return books.sorted { $0.dateAdded > $1.dateAdded }
+        case .recentlyRead:
+            // Unread books follow in the order they arrived.
+            return books.sorted { ($0.lastReadDate, $0.dateAdded) > ($1.lastReadDate, $1.dateAdded) }
         }
     }
 
-    private func sortBooks() {
-        books = books.sorted { lhs, rhs in
-            switch sortOrder {
-            case .title: lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-            case .author: lhs.author.localizedCaseInsensitiveCompare(rhs.author) == .orderedAscending
-            case .dateAdded: lhs.dateAdded > rhs.dateAdded
-            case .recentlyRead: (lhs.readingProgress?.lastReadDate ?? .distantPast) > (rhs.readingProgress?.lastReadDate ?? .distantPast)
+    private func sortKey(for book: Book) -> String {
+        sortOrder == .author ? LibrarySortKey.author(book.author) : LibrarySortKey.title(book.title)
+    }
+
+    private func makeSections(from books: [Book]) -> [LibrarySection] {
+        guard sortOrder == .title || sortOrder == .author else { return [] }
+        var sections: [LibrarySection] = []
+        for book in books {
+            let letter = LibrarySortKey.letter(for: sortKey(for: book))
+            if let last = sections.last, last.letter == letter {
+                sections[sections.count - 1] = LibrarySection(letter: letter, books: last.books + [book])
+            } else {
+                sections.append(LibrarySection(letter: letter, books: [book]))
             }
         }
+        return sections
+    }
+
+    // MARK: Search
+
+    private func search(for text: String) -> LibrarySearchResults {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return LibrarySearchResults() }
+        var results = LibrarySearchResults()
+        for book in allBooks.sorted(by: { ($0.lastReadDate, $0.dateAdded) > ($1.lastReadDate, $1.dateAdded) }) {
+            let matchesTitle = book.title.localizedStandardContains(query)
+            guard matchesTitle || book.author.localizedStandardContains(query) else { continue }
+            if book.isPrivate, !isPrivateShelfUnlocked {
+                results.hiddenPrivateCount += 1
+            } else if matchesTitle {
+                results.titles.append(book)
+            } else {
+                results.authors.append(book)
+            }
+        }
+        return results
     }
 }
 

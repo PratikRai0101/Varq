@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#E6AA5A"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#2A1F12" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 360) scale(.7) translate(-200 -300)">
+    <path d="M250 170 a90 90 0 1 0 40 170 74 74 0 0 1-40-170Z" fill="#2A1F12"/>
+    <circle cx="150" cy="220" r="8" fill="#2A1F12"/><circle cx="120" cy="320" r="5" fill="#2A1F12"/><circle cx="290" cy="400" r="6" fill="#2A1F12"/></g>
+  
+    <rect x="0" y="0" width="400" height="178" fill="#E6AA5A" opacity=".9"/>
+    <text x="40" y="60" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#2A1F12" letter-spacing="-0.6"><tspan x="40" dy="0">The Long</tspan><tspan x="40" dy="40">Afternoon</tspan></text>
+    <text x="40" y="166" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#2A1F12" opacity=".72" letter-spacing="0.4">Sofia Marchetti</text>
+</svg>

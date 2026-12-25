@@ -3,6 +3,11 @@ import Testing
 @testable import Varq
 
 struct ImportServiceTests {
+    @Test func titlesBooksWithoutMetadataFromAReadableFileName() {
+        #expect(ImportService.readableTitle(from: URL(fileURLWithPath: "/Scans/a_scan__0042.pdf")) == "a scan 0042")
+        #expect(ImportService.readableTitle(from: URL(fileURLWithPath: "/Scans/__.pdf")) == "__")
+    }
+
     @Test func importsEpubIntoTheManagedLibrary() async throws {
         let libraryDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

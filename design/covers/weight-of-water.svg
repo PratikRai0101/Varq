@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#1F3B33"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#EFE6D2" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 250) scale(.7) translate(-200 -300)"><path d="M200 300 a20 20 0 0 1 40 0" fill="none" stroke="#EFE6D2" stroke-width="8" stroke-linecap="round"/><path d="M180 280 a40 40 0 0 1 80 0" fill="none" stroke="#1F3B33" stroke-width="8" stroke-linecap="round"/><path d="M160 260 a60 60 0 0 1 120 0" fill="none" stroke="#EFE6D2" stroke-width="8" stroke-linecap="round"/><path d="M140 240 a80 80 0 0 1 160 0" fill="none" stroke="#1F3B33" stroke-width="8" stroke-linecap="round"/><path d="M120 220 a100 100 0 0 1 200 0" fill="none" stroke="#EFE6D2" stroke-width="8" stroke-linecap="round"/><path d="M100 200 a120 120 0 0 1 240 0" fill="none" stroke="#1F3B33" stroke-width="8" stroke-linecap="round"/><path d="M80 180 a140 140 0 0 1 280 0" fill="none" stroke="#EFE6D2" stroke-width="8" stroke-linecap="round"/></g>
+  
+    <rect x="0" y="400" width="400" height="200" fill="#1F3B33" opacity=".9"/>
+    <text x="40" y="420" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#EFE6D2" letter-spacing="-0.6"><tspan x="40" dy="0">The Weight of</tspan><tspan x="40" dy="40">Water</tspan></text>
+    <text x="40" y="560" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#EFE6D2" opacity=".72" letter-spacing="0.4">Amara Okonkwo</text>
+</svg>

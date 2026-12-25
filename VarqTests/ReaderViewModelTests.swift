@@ -34,6 +34,82 @@ struct ReaderViewModelTests {
         try session.closeSession()
     }
 
+    @Test func cancellingTouchIDReportsACancelledReaderInsteadOfAnError() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let book = book()
+        book.isPrivate = true
+        let keyStore = FakeSessionKeyStore(key: SymmetricKey(size: .bits256), bookID: book.id)
+        keyStore.retrievalError = PrivateBookKeyStoreError.authenticationCancelled
+        let session = PrivateBookSessionService(
+            keyStore: keyStore,
+            storage: ReaderSessionStorageService(rootDirectory: directory.appendingPathComponent("ReaderSessions"))
+        )
+        let viewModel = ReaderViewModel(
+            book: book,
+            bookURL: directory.appendingPathComponent("book.epub"),
+            renderer: FakeBookRenderer(locator: try epubLocator(progression: 0)),
+            initialReadingAppearance: ReadingAppearance(),
+            privateBookSessionService: session
+        )
+
+        await viewModel.open()
+
+        #expect(viewModel.openState == .cancelled)
+        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.currentLocator == nil)
+    }
+
+    @Test func theShelfStaysAsItWasUntilTheCoverHasLanded() async throws {
+        let container = try ModelContainer(
+            for: Book.self, BookCollection.self, ReadingProgress.self, Highlight.self, ReadingNote.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = ModelContext(container)
+        let book = book()
+        context.insert(book)
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: FakeBookRenderer(locator: try epubLocator(progression: 0)))
+        viewModel.configurePersistence(using: context)
+        viewModel.isSavingHeld = true
+        await viewModel.open()
+        #expect(viewModel.openState == .open)
+        #expect(book.readingProgress == nil)
+        viewModel.isSavingHeld = false
+        #expect(book.readingProgress != nil)
+    }
+
+    @Test func aPageUnderTheFingerIsSavedOnlyOnceItStays() async throws {
+        let first = try epubLocator(progression: 0), second = try epubLocator(progression: 0.5)
+        let renderer = FakeBookRenderer(locator: first, advancedLocator: second)
+        let viewModel = ReaderViewModel(book: book(), bookURL: bookURL, renderer: renderer)
+        await viewModel.open()
+
+        #expect(await viewModel.holdTurn(.forward))
+        #expect(renderer.currentLocator == second)
+        #expect(viewModel.currentLocator == first && viewModel.progress == 0)
+        // What stands around the page belongs to the one that shows.
+        #expect(viewModel.furniture.progress == 0.5)
+        await viewModel.endTurn(isKept: false)
+        #expect(viewModel.furniture.progress == 0)
+        #expect(renderer.currentLocator == first)
+        #expect(viewModel.pagesTurned == 0 && viewModel.progress == 0)
+
+        #expect(await viewModel.holdTurn(.forward))
+        await viewModel.endTurn(isKept: true)
+        #expect(viewModel.currentLocator == second)
+        #expect(viewModel.pagesTurned == 1 && viewModel.progress == 0.5)
+    }
+
+    @Test func thereIsNoPageToHoldAtTheStartOfTheBook() async throws {
+        let first = try epubLocator(progression: 0)
+        let renderer = FakeBookRenderer(locator: first)
+        let viewModel = ReaderViewModel(book: book(), bookURL: bookURL, renderer: renderer)
+        await viewModel.open()
+        #expect(await !viewModel.holdTurn(.backward))
+        await viewModel.endTurn(isKept: true)
+        #expect(viewModel.currentLocator == first && viewModel.pagesTurned == 0)
+    }
+
     @Test func opensAndPublishesTheRendererLocator() async throws {
         let initialLocator = try epubLocator(progression: 0)
         let renderer = FakeBookRenderer(locator: initialLocator)
@@ -104,6 +180,27 @@ struct ReaderViewModelTests {
         #expect(book.readingProgress?.percentComplete == 0.4)
     }
 
+    @Test func remembersThePageAndChapterForTheLibrary() async throws {
+        let container = try ModelContainer(for: Book.self, ReadingProgress.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        let book = Book(title: "Book", author: "A", libraryRelativePath: "book.epub", contentHash: "h", format: .epub)
+        context.insert(book)
+        let renderer = FakeBookRenderer(
+            locator: try BookLocator(format: .epub, spineIndex: 0, resourceHref: "chapter.xhtml", progression: 0.25)
+        )
+        let viewModel = ReaderViewModel(book: book, bookURL: URL(fileURLWithPath: "/tmp/book.epub"), renderer: renderer)
+        viewModel.configurePersistence(using: context)
+
+        await viewModel.open()
+
+        #expect(viewModel.currentChapterTitle == "Chapter 1")
+        #expect(viewModel.timeLeftLabel == nil)
+        let progress = try #require(book.readingProgress)
+        #expect(progress.currentPage == 5)
+        #expect(progress.pageCount == 20)
+        #expect(progress.chapterTitle == "Chapter 1")
+    }
+
     @Test func persistsTheLocatorAfterNavigation() async throws {
         let initialLocator = try epubLocator(progression: 0)
         let advancedLocator = try epubLocator(progression: 0.5)
@@ -132,7 +229,7 @@ struct ReaderViewModelTests {
         await viewModel.setComicPageLayout(.dualPage)
         await viewModel.setComicPageFit(.fitHeight)
         await viewModel.setFontSize(ReadingAppearance.maximumFontSize)
-        await viewModel.setLineHeight(1.9)
+        await viewModel.setLineSpacing(.airy)
         await viewModel.setHorizontalMargin(ReadingAppearance.maximumHorizontalMargin)
         await viewModel.setFontFamily(.newYork)
 
@@ -141,10 +238,31 @@ struct ReaderViewModelTests {
         #expect(viewModel.readingAppearance.comicPageLayout == .dualPage)
         #expect(viewModel.readingAppearance.comicPageFit == .fitHeight)
         #expect(viewModel.readingAppearance.fontSize == ReadingAppearance.maximumFontSize)
-        #expect(viewModel.readingAppearance.lineHeight == 1.9)
+        #expect(viewModel.readingAppearance.lineHeight == ReadingLineSpacing.airy.lineHeight)
         #expect(viewModel.readingAppearance.horizontalMargin == ReadingAppearance.maximumHorizontalMargin)
         #expect(viewModel.readingAppearance.fontFamily == .newYork)
         #expect(renderer.updatedAppearance == viewModel.readingAppearance)
+    }
+
+    @Test func remembersTheAppearanceChosenForOneBook() async throws {
+        let locator = try epubLocator(progression: 0)
+        let first = book()
+        let viewModel = ReaderViewModel(book: first, bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        await viewModel.open()
+        #expect(first.readingAppearanceData == nil)
+
+        await viewModel.followAppearance(isDark: true, nightStyle: .black)
+        #expect(viewModel.readingAppearance.nightStyle == .black)
+        #expect(first.readingAppearanceData == nil)
+
+        await viewModel.setPageTone(.dark)
+        await viewModel.setFontSize(24)
+
+        let reopened = ReaderViewModel(book: first, bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        #expect(reopened.readingAppearance.pageTone == .dark)
+        #expect(reopened.readingAppearance.fontSize == 24)
+        let other = ReaderViewModel(book: book(), bookURL: bookURL, renderer: FakeBookRenderer(locator: locator))
+        #expect(other.readingAppearance.fontSize == ReadingAppearance.defaultFontSize)
     }
 
     @Test func reflowsTheRendererWhenTheReaderViewportChanges() async throws {
@@ -159,7 +277,7 @@ struct ReaderViewModelTests {
         #expect(viewModel.currentLocator == locator)
     }
 
-    @Test func publishesWhyReadingAidsAreUnavailable() throws {
+    @Test func publishesWhyReadingAidsAreUnavailable() async throws {
         let locator = try epubLocator(progression: 0)
         let assistant = AIAssistantService(
             availabilityProvider: ReaderTestAIAssistantAvailabilityProvider(.unavailable(.appleIntelligenceDisabled)),
@@ -174,7 +292,7 @@ struct ReaderViewModelTests {
             aiAssistantService: assistant
         )
 
-        viewModel.presentIntelligenceUnavailableMessage()
+        await viewModel.requestReadingAid(.chapterRecap)
 
         #expect(viewModel.intelligenceUnavailableReason == .appleIntelligenceDisabled)
     }
@@ -267,7 +385,7 @@ struct ReaderViewModelTests {
         )
         await viewModel.open()
 
-        await viewModel.requestChapterRecap()
+        await viewModel.requestReadingAid(.chapterRecap)
 
         #expect(viewModel.generatedReadingAid?.kind == .chapterRecap)
         #expect(viewModel.generatedReadingAid?.text == "Chapter recap")
@@ -321,7 +439,7 @@ struct ReaderViewModelTests {
             intelligenceConsentService: ReadingIntelligenceConsentService(store: ReaderTestConsentStore())
         )
 
-        await viewModel.requestChapterRecap()
+        await viewModel.requestReadingAid(.chapterRecap)
         #expect(viewModel.isPrivateBookIntelligenceConsentPresented)
         #expect(await responder.prompts.isEmpty)
         await viewModel.grantPrivateBookIntelligenceConsent()
@@ -364,7 +482,6 @@ struct ReaderViewModelTests {
         await viewModel.grantPrivateBookIntelligenceConsent()
 
         #expect(viewModel.generatedReadingAid?.kind == kind)
-        viewModel.dismissGeneratedReadingAid()
         await viewModel.requestReadingAid(.explain)
         #expect(!viewModel.isPrivateBookIntelligenceConsentPresented)
         #expect(viewModel.generatedReadingAid?.kind == .explain)
@@ -557,6 +674,227 @@ struct ReaderViewModelTests {
         #expect(renderer.renderedHighlightIDs.last == [])
     }
 
+    @Test func theSelectionFollowsItsTextWhenThePageIsLaidOutAgain() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, _) = try await openReader(at: locator)
+        let anchor = try passage(at: locator)
+        renderer.selectionAfterLayout = ReaderSelection(anchor: anchor, bounds: CGRect(x: 0, y: 40, width: 10, height: 10))
+        await viewModel.updateReaderViewport()
+        #expect(viewModel.selection == nil)
+
+        renderer.select(ReaderSelection(anchor: anchor, bounds: .zero))
+        await viewModel.updateReaderViewport()
+
+        #expect(viewModel.selection == renderer.selectionAfterLayout)
+    }
+
+    @Test func highlightingClearsTheSelection() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        #expect(viewModel.selection != nil)
+
+        _ = await viewModel.createHighlight(color: .highlightPink)
+
+        #expect(viewModel.selection == nil)
+        #expect(renderer.clearedSelectionCount == 1)
+        #expect(viewModel.annotations.highlights.map(\.color) == [.highlightPink])
+        #expect(book.highlights.count == 1)
+    }
+
+    @Test func aTapPutsTheSelectionAwayBeforeItDoesAnythingElse() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, _) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+
+        #expect(await viewModel.handlesTap(at: .zero))
+        #expect(viewModel.selection == nil)
+        #expect(await !viewModel.handlesTap(at: .zero))
+
+        renderer.tapTarget = CGPoint(x: 5, y: 5)
+        #expect(await viewModel.handlesTap(at: CGPoint(x: 5, y: 5)))
+    }
+
+    @Test func thePencilHighlightsInTheLastColorOnceItIsLifted() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        _ = await viewModel.createHighlight(color: .highlightPink)
+        renderer.strokeAnchor = try TextHighlightAnchor(locator: locator, startOffset: 20, endOffset: 25, quote: TextQuoteSelector(exact: "drawn"))
+        let end = CGPoint(x: 90, y: 10)
+
+        await viewModel.follow(PencilStroke(start: .zero, end: end, isFinished: false))
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        #expect(viewModel.selection == nil)
+        #expect(book.highlights.count == 1)
+        #expect(renderer.strokeColor == .highlightPink)
+
+        await viewModel.follow(PencilStroke(start: .zero, end: end, isFinished: true))
+        #expect(renderer.strokeColor == nil)
+        #expect(renderer.strokes.count == 2)
+        #expect(viewModel.annotations.highlights.map(\.color) == [.highlightPink, .highlightPink])
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        #expect(viewModel.selection != nil)
+    }
+
+    @Test func aDrawnHighlightKeepsItsChoicesOpen() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.strokeAnchor = try TextHighlightAnchor(locator: locator, startOffset: 20, endOffset: 25, quote: TextQuoteSelector(exact: "drawn"))
+        let stroke = PencilStroke(start: CGPoint(x: 10, y: 10), end: CGPoint(x: 90, y: 10), isFinished: true)
+        await viewModel.follow(stroke)
+        #expect(viewModel.markedBounds == FakeBookRenderer.strokeBounds)
+
+        await viewModel.mark(in: .highlightGreen)
+        #expect(book.highlights.map(\.colorTag) == ["highlightGreen"])
+        #expect(viewModel.lastHighlightColor == .highlightGreen)
+
+        // Going over it again picks it, and doesn't add another.
+        #expect(await viewModel.handlesTap(at: .zero))
+        #expect(viewModel.markedBounds == nil)
+        await viewModel.follow(stroke)
+        #expect(viewModel.annotations.highlights.count == 1)
+
+        await viewModel.noteOnMarkedText()
+        #expect(viewModel.noteEditorState != nil)
+        #expect(viewModel.pickedHighlight == nil)
+
+        await viewModel.follow(stroke)
+        await viewModel.deletePickedHighlight()
+        #expect(viewModel.annotations.highlights.isEmpty)
+        #expect(viewModel.markedBounds == nil)
+    }
+
+    @Test func theChoicesForADrawnHighlightLeaveUnlessTheReaderAsksForMore() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        let stroke = PencilStroke(start: CGPoint(x: 10, y: 10), end: CGPoint(x: 90, y: 10), isFinished: true)
+        func draw(from offset: Int) async throws -> PickedHighlight {
+            renderer.strokeAnchor = try TextHighlightAnchor(
+                locator: locator, startOffset: offset, endOffset: offset + 5, quote: TextQuoteSelector(exact: "drawn")
+            )
+            await viewModel.follow(stroke)
+            return try #require(viewModel.pickedHighlight)
+        }
+
+        let first = try await draw(from: 20)
+        #expect(first.isJustDrawn)
+        let second = try await draw(from: 40)
+        // The first one's time running out doesn't take the second one's choices with it.
+        viewModel.putAwayChoices(for: first)
+        #expect(viewModel.pickedHighlight == second)
+
+        viewModel.keepChoicesOpen()
+        viewModel.putAwayChoices(for: second)
+        #expect(viewModel.pickedHighlight?.id == second.id)
+
+        viewModel.putAwayChoices(for: try await draw(from: 60))
+        #expect(viewModel.markedBounds == nil)
+        #expect(book.highlights.count == 3)
+    }
+
+    @Test func aStrokeThatTouchesNoWordsLeavesNothingBehind() async throws {
+        let (viewModel, renderer, book) = try await openReader(at: epubLocator(progression: 0))
+        await viewModel.follow(PencilStroke(start: .zero, end: CGPoint(x: 90, y: 10), isFinished: true))
+        #expect(book.highlights.isEmpty)
+        #expect(renderer.strokeColor == nil)
+        #expect(viewModel.markedBounds == nil)
+    }
+
+    @Test func aNoteOnAPassageMarksIt() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        await viewModel.beginNote()
+        await viewModel.saveNote(body: "Mine", color: .highlightGreen)
+        #expect(book.highlights.map(\.colorTag) == ["highlightGreen"])
+
+        // Changing the note's colour later recolours the same highlight instead of adding one.
+        viewModel.editNote(of: try #require(viewModel.annotations.highlights.first))
+        #expect(viewModel.noteEditorState?.existingNote?.body == "Mine")
+        await viewModel.saveNote(body: "Mine", color: .highlightPink)
+        #expect(book.highlights.map(\.colorTag) == ["highlightPink"])
+        #expect(viewModel.annotations.highlights.first?.noteText == "Mine")
+
+        viewModel.editNote(of: try #require(viewModel.annotations.highlights.first))
+        await viewModel.deleteEditedNote()
+        #expect(viewModel.annotations.notes.isEmpty)
+        #expect(viewModel.annotations.highlights.count == 1)
+    }
+
+    @Test func editingANoteKeptOnTheHighlightMovesItToItsOwnRecord() async throws {
+        let locator = try epubLocator(progression: 0)
+        let highlight = Highlight(
+            locatorData: try JSONEncoder().encode(passage(at: locator)), selectedText: "selected", note: "Old", colorTag: "saffron"
+        )
+        let (viewModel, _, book) = try await openReader(at: locator, highlights: [highlight])
+
+        viewModel.editNote(of: try #require(viewModel.annotations.highlights.first))
+        #expect(viewModel.noteEditorState?.initialBody == "Old")
+        #expect(viewModel.noteEditorState?.isSaved == true)
+        await viewModel.saveNote(body: "New", color: .saffron)
+
+        #expect(book.highlights.first?.note == nil)
+        #expect(book.notes.map(\.body) == ["New"])
+        #expect(viewModel.annotations.notes.count == 1)
+    }
+
+    @Test func recoloringAHighlightRecolorsItsNote() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        renderer.select(try ReaderSelection(anchor: passage(at: locator), bounds: .zero))
+        await viewModel.beginNote()
+        await viewModel.saveNote(body: "Mine", color: .highlightYellow)
+
+        await viewModel.setColor(.saffron, of: try #require(viewModel.annotations.highlights.first))
+
+        #expect(book.highlights.first?.colorTag == "saffron")
+        #expect(book.notes.first?.colorTag == "saffron")
+    }
+
+    @Test func askingForHelpWithoutASelectionExplainsWhatToDo() async throws {
+        let assistant = AIAssistantService(
+            availabilityProvider: ReaderTestAIAssistantAvailabilityProvider(.available),
+            responder: ReaderTestAIAssistantResponder(response: "Unused")
+        )
+        let viewModel = ReaderViewModel(
+            book: book(), bookURL: bookURL, renderer: FakeBookRenderer(locator: try epubLocator(progression: 0)),
+            initialReadingAppearance: ReadingAppearance(), privateBookSessionService: PrivateBookSessionService(),
+            aiAssistantService: assistant
+        )
+
+        await viewModel.requestReadingAid(.explain)
+
+        #expect(viewModel.assistantMessage == "Select some text on the page first.")
+        #expect(viewModel.errorMessage == nil)
+        #expect(!viewModel.isGeneratingReadingAid)
+    }
+
+    @Test func findsTheChapterAroundAPlace() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, _, _) = try await openReader(at: locator)
+        #expect(viewModel.chapter(at: locator, page: 5)?.title == "Chapter 1")
+        #expect(viewModel.chapter(at: locator, page: 0) == nil)
+        #expect(viewModel.currentChapter?.title == "Chapter 1")
+    }
+
+    private func openReader(at locator: BookLocator, highlights: [Highlight] = []) async throws -> (ReaderViewModel, FakeBookRenderer, Book) {
+        let context = try modelContext()
+        let book = book()
+        context.insert(book)
+        book.highlights = highlights
+        try context.save()
+        let renderer = FakeBookRenderer(locator: locator)
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer)
+        viewModel.configurePersistence(using: context)
+        await viewModel.open()
+        return (viewModel, renderer, book)
+    }
+
+    private func passage(at locator: BookLocator) throws -> TextHighlightAnchor {
+        try TextHighlightAnchor(locator: locator, startOffset: 3, endOffset: 11, quote: TextQuoteSelector(exact: "selected"))
+    }
+
     @Test func rendersPersistedHighlightsThroughTheRendererInterface() async throws {
         let locator = try epubLocator(progression: 0)
         let anchor = try TextHighlightAnchor(
@@ -595,9 +933,12 @@ struct ReaderViewModelTests {
             colorTag: HighlightColorTag.saffron.rawValue
         )
         let renderer = FakeBookRenderer(locator: initialLocator)
-        let viewModel = ReaderViewModel(book: book(), bookURL: bookURL, renderer: renderer)
+        let book = book()
+        book.highlights = [highlight]
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer)
+        await viewModel.open()
 
-        await viewModel.navigateToHighlight(highlight)
+        await viewModel.navigate(to: try #require(viewModel.annotations.highlights.first))
 
         #expect(renderer.navigatedHighlightAnchor == anchor)
         #expect(viewModel.currentLocator == highlightLocator)
@@ -622,6 +963,21 @@ struct ReaderViewModelTests {
         #expect(renderer.openedLocator == storedLocator)
         #expect(renderer.didClose)
         #expect(viewModel.currentLocator == nil)
+    }
+
+    @Test func opensAtTheStartWhenTheSavedPlaceIsNotInTheFile() async throws {
+        let storedLocator = try epubLocator(progression: 0.25)
+        let start = try epubLocator(progression: 0)
+        let renderer = FakeBookRenderer(locator: start)
+        renderer.missingResource = storedLocator.resourceHref
+        let book = book()
+        book.readingProgress = ReadingProgress(locatorData: try JSONEncoder().encode(storedLocator), book: book)
+        let viewModel = ReaderViewModel(book: book, bookURL: bookURL, renderer: renderer)
+
+        await viewModel.open()
+
+        #expect(viewModel.openState == .open)
+        #expect(viewModel.currentLocator == start)
     }
 
     private func privateConsentReader() async throws -> (ReaderViewModel, ReaderTestAIAssistantResponder, ReaderTestConsentStore, Book) {
@@ -748,19 +1104,22 @@ private final class ReaderTestConsentStore: LocalIntelligenceConsentStoring {
 }
 
 @MainActor
-private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding {
+private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, TapTargetProviding, TextStrokeDrawing, ChapterTextProviding, TableOfContentsProviding, ReaderAnnotationInteractionProviding {
     let view = NSView()
     let supportedFormat: BookFormat = .epub
     private let initialLocator: BookLocator
     private let reportedProgressFraction: Double?
     private let advancedLocator: BookLocator?
-    private let selectedAnchor: TextHighlightAnchor?
+    private var selectedAnchor: TextHighlightAnchor?
     private let chapterText: String?
     private var annotationActionHandler: ((ReaderAnnotationAction) -> Void)?
     private var noteActivationHandler: ((UUID) -> Void)?
 
     private(set) var currentLocator: BookLocator?
     var readingProgressFraction: Double { reportedProgressFraction ?? currentLocator?.progression ?? 0 }
+    var pagePosition: ReaderPagePosition? { currentLocator == nil ? nil : ReaderPagePosition(firstPage: 5, pageCount: 20) }
+    /// Opening at a place in this file fails, as it does when the book was replaced by another edition.
+    var missingResource: String?
     private(set) var openedLocator: BookLocator?
     private(set) var updatedAppearance: ReadingAppearance?
     private(set) var viewportUpdateCount = 0
@@ -785,6 +1144,7 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
 
     func open(bookURL: URL, at locator: BookLocator?) async throws {
         openedLocator = locator
+        if let locator, locator.resourceHref == missingResource { throw BookRendererError.invalidLocator }
         currentLocator = locator ?? initialLocator
     }
 
@@ -800,13 +1160,35 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
         selectedAnchor
     }
 
+    private var selectionHandler: ((ReaderSelection?) -> Void)?
+    private(set) var clearedSelectionCount = 0
+
+    func setSelectionHandler(_ handler: @escaping (ReaderSelection?) -> Void) { selectionHandler = handler }
+    func select(_ selection: ReaderSelection?) { selectionHandler?(selection) }
+    var selectionAfterLayout: ReaderSelection?
+    func currentSelection() async throws -> ReaderSelection? { selectionAfterLayout }
+    func clearSelection() async { clearedSelectionCount += 1 }
+
+    var tapTarget: CGPoint?
+    func hasTapTarget(at point: CGPoint) async -> Bool { point == tapTarget }
+    private(set) var strokes: [(start: CGPoint, end: CGPoint)] = []
+    private(set) var strokeColor: HighlightColorTag?
+    static let strokeBounds = CGRect(x: 12, y: 4, width: 70, height: 18)
+    func drawStroke(from start: CGPoint, to end: CGPoint, in color: HighlightColorTag) async {
+        strokes.append((start, end))
+        strokeColor = color
+    }
+    func drawnPassage() async -> ReaderSelection? { strokeAnchor.map { ReaderSelection(anchor: $0, bounds: Self.strokeBounds) } }
+    func removeStroke() async { strokeColor = nil }
+    var strokeAnchor: TextHighlightAnchor?
+
     func currentChapterText() async throws -> String? {
         chapterText
     }
 
     func tableOfContents() async throws -> [ReaderTableOfContentsEntry] {
         let locator = currentLocator ?? initialLocator
-        return [ReaderTableOfContentsEntry(id: 0, title: "Chapter 1", locator: locator)]
+        return [ReaderTableOfContentsEntry(id: 0, title: "Chapter 1", locator: locator, page: 1)]
     }
 
     func setAnnotationActionHandler(_ handler: @escaping (ReaderAnnotationAction) -> Void) {
@@ -826,6 +1208,7 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
     }
 
     func renderHighlights(_ highlights: [Highlight]) async {
+        strokeColor = nil
         renderedHighlightIDs.append(highlights.map(\.id))
     }
 
@@ -852,7 +1235,9 @@ private final class FakeBookRenderer: BookRenderer, TextSelectionProviding, Chap
     }
 
     func goBackward() async throws -> Bool {
-        false
+        guard currentLocator == advancedLocator, advancedLocator != nil else { return false }
+        currentLocator = initialLocator
+        return true
     }
 
     func go(to locator: BookLocator) async throws {

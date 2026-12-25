@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#8C4A34"/>
+  <rect x="14" y="14" width="372" height="572" fill="none" stroke="#F4E8D8" stroke-width="1.5" opacity=".22"/>
+  <g opacity=".95" transform="translate(200 250) scale(.7) translate(-200 -300)">
+    <path d="M60 470 160 250 230 380 300 190 350 470Z" fill="#F4E8D8"/>
+    <path d="M160 250 190 320 130 320Z" fill="#8C4A34" opacity=".8"/></g>
+  
+    <rect x="0" y="400" width="400" height="200" fill="#8C4A34" opacity=".9"/>
+    <text x="40" y="420" font-family="'New York', Georgia, 'Times New Roman', serif" font-size="38" font-weight="600" fill="#F4E8D8" letter-spacing="-0.6"><tspan x="40" dy="0">Tin Roofs, Blue</tspan><tspan x="40" dy="40">Hour</tspan></text>
+    <text x="40" y="560" font-family="'SF Pro', -apple-system, system-ui, sans-serif" font-size="17" font-weight="500" fill="#F4E8D8" opacity=".72" letter-spacing="0.4">Rui Almeida</text>
+</svg>

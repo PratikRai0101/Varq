@@ -9,6 +9,10 @@ Supplementary to `PRD.md`. This covers implementation-level decisions an agent n
 - **Services** (`Services/`): Stateless (or minimally-stateful) classes/actors that do the actual work — parsing EPUBs, importing files, encrypting private-shelf content, exporting highlights. Services should be independently testable without any SwiftUI dependency.
 - **Views** (`Views/`): SwiftUI only. Read from ViewModels via `@State`/`@Bindable`. No direct SwiftData queries in Views beyond simple `@Query` for straightforward list display — anything requiring filtering/sorting logic beyond trivial cases goes through a ViewModel.
 
+## Mac and iPad
+
+One app target builds both apps; see `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`. `Platform/` names AppKit and UIKit types once, `VarqDevice.pick(mac:pad:)` holds measurements that differ, and `#if os(...)` is kept to windows, input and page views. `LibraryArrangement` decides from the window's size whether the rail stands beside the shelf or slides over it. On iPad, dropped files are copied during the drop, because the system takes them back afterwards.
+
 ## Core models (initial shape — refine during implementation)
 
 ```swift
@@ -26,6 +30,7 @@ final class Book {
     var readingProgress: ReadingProgress?
     var highlights: [Highlight]
     var notes: [ReadingNote]
+    var drawings: [PageDrawing] // handwriting per page, see docs/adr/0014-store-page-writing-beside-the-book.md
 }
 
 @Model
@@ -64,7 +69,7 @@ Book file handling must account for App Sandbox constraints — `ImportService` 
 
 ## Reader engine boundary
 
-- Keep each supported format behind a native macOS reader-engine component: PDFKit for PDFs, WebKit plus EPUB parsing for EPUBs, and archive image decoding for CBZ comics.
+- Keep each supported format behind a native reader-engine component: PDFKit for PDFs, WebKit plus EPUB parsing for EPUBs, and archive image decoding for CBZ comics.
 - Follow `docs/adr/0003-use-css-columns-for-epub-pagination.md` for the `BookRenderer` interface and the versioned `BookLocator` schema. `ReaderViewModel` coordinates that interface; it must not expose WebKit or PDFKit types to SwiftData models or Views.
 - `BookLocator` is the canonical serialized representation of "where in the book" for `ReadingProgress`. `Highlight` stores the separate, versioned `TextHighlightAnchor` contract from `docs/adr/0004-store-text-highlights-as-versioned-range-anchors.md`; EPUB anchors are exact and PDFs persist normalized selection geometry per `docs/adr/0007-store-normalized-pdf-selection-geometry.md`. `ReadingNote` stores the separate, versioned `ReadingNoteAnchor` contract from `docs/adr/0008-model-reading-notes-separately-from-highlights.md`.
 - Validate EPUB and CBZ navigation with small permissively licensed fixtures before building a custom `ReaderView`. CBR is deferred to v1.1+ under the decision recorded in `docs/PRD.md` section 8.
@@ -101,8 +106,10 @@ See `docs/adr/0006-encrypt-private-books-before-marking-them-private.md`: protec
 
 ## Export pipeline
 
-- `ExportService` converts `Highlight`, `ReadingNote`, and associated `Book` metadata into: (a) a Markdown file with YAML frontmatter (Obsidian-compatible), (b) a flat JSON structure, on demand
-- Keep the Markdown template itself as a separate, easily-editable string template — this will likely need iteration based on real Obsidian/Notion user feedback post-launch
+- `HighlightMarkdown` turns a book's highlights and notes into Markdown: each quote with its color tag, and its note directly beneath it.
+- `ObsidianVaultExportService` writes book, author and collection pages into its own folder inside the folder the user chose. Exporting one book keeps the books exported earlier on the author and collection pages.
+- `ObsidianVaultExportViewModel` holds the choices in the export sheet: one book or all of them. Private books are never exported.
+- `ExportService` also produces Notion-ready Markdown and JSON, with tests. No screen offers them yet.
 
 ## Testing strategy
 
