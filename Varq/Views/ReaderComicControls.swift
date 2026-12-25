@@ -34,6 +34,7 @@ struct ReaderComicTools: View {
         .buttonStyle(VarqBarButtonStyle())
         .help("Page size")
         ReaderToolSeparator()
+        ReaderWriteButton(model: model)
         ReaderAssistantButton(screen: screen)
     }
 

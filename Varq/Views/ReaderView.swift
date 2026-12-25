@@ -36,7 +36,7 @@ struct ReaderView: View {
                     Button("Back to library", action: close).buttonStyle(VarqGhostButtonStyle())
                 }
             } else {
-                ReaderDesk(model: model, screen: screen, isBarShown: screen.isBarShown || isVoiceOverOn, close: close)
+                ReaderDesk(model: model, screen: screen, isBarShown: screen.isBarShown || isVoiceOverOn || model.ink.isWriting, close: close)
                     .disabled(screen.isReviewing || model.openState != .open)
                     .accessibilityHidden(screen.isReviewing)
                 if screen.isReviewing { ReaderReview(model: model, screen: screen) }
@@ -72,7 +72,7 @@ struct ReaderView: View {
         .readerPalette(for: model)
         #if os(iOS)
         // The status bar keeps the system's colour, which can't be read on every page tone.
-        .statusBarHidden(!screen.isBarShown || isGroundDark != (colorScheme == .dark))
+        .statusBarHidden(!(screen.isBarShown || model.ink.isWriting) || isGroundDark != (colorScheme == .dark))
         #endif
         .focusedSceneValue(\.openReader, OpenReader(model: model, screen: screen, close: close))
         .task {
@@ -185,7 +185,9 @@ private struct ReaderDesk: View {
 
     @ViewBuilder
     private var tools: some View {
-        if model.supportsComicControls {
+        if model.ink.isWriting {
+            ReaderWritingTools(ink: model.ink)
+        } else if model.supportsComicControls {
             ReaderComicTools(model: model, screen: screen)
         } else {
             ReaderTextTools(model: model, screen: screen) {
@@ -259,7 +261,7 @@ private struct ReaderCanvas: View {
             #if os(macOS)
             NativeRendererView(rendererView: model.rendererView)
             #else
-            NativeRendererView(rendererView: model.rendererView, selection: model.selection?.bounds, touched: touched)
+            NativeRendererView(rendererView: model.rendererView, selection: model.selection?.bounds, ink: model.ink, isDarkPage: model.isInkOnDarkPage, touched: touched)
             #endif
             if let outgoingPage {
                 if reduceMotion {
@@ -303,7 +305,9 @@ private struct ReaderCanvas: View {
 
     @ViewBuilder
     private var banner: some View {
-        if model.openState == .open, let message = model.errorMessage {
+        if let message = model.ink.errorMessage {
+            ReaderBanner(message: message, retry: nil, dismiss: model.ink.dismissError)
+        } else if model.openState == .open, let message = model.errorMessage {
             ReaderBanner(message: message, retry: model.canRetry ? { Task { await model.retry() } } : nil, dismiss: model.dismissError)
         } else if model.missingImageCount > 0 {
             let images = LibraryWindowViewModel.count(model.missingImageCount, "image")

@@ -137,7 +137,31 @@ struct ReaderTextTools<Middle: View>: View {
         ReaderToolButton(title: "Add a note", symbol: "square.and.pencil", help: "Add a note to the selected text or this page") {
             Task { await model.beginNote() }
         }
+        ReaderWriteButton(model: model)
         ReaderAssistantButton(screen: screen)
+    }
+}
+
+/// Turns the page into paper. Only the iPad has something to write with.
+struct ReaderWriteButton: View {
+    let model: ReaderViewModel
+
+    var body: some View {
+        if VarqDevice.isTouch {
+            ReaderToolButton(title: "Write on the page", symbol: "pencil.tip.crop.circle") { Task { await model.startWriting() } }
+        }
+    }
+}
+
+/// Replaces the other tools while writing. Pens and the eraser are in the system's own palette.
+struct ReaderWritingTools: View {
+    let ink: ReaderInk
+
+    var body: some View {
+        ReaderToolButton(title: "Undo", symbol: "arrow.uturn.backward", action: ink.undo).disabled(!ink.canUndo)
+        ReaderToolButton(title: "Redo", symbol: "arrow.uturn.forward", action: ink.redo).disabled(!ink.canRedo)
+        ReaderToolSeparator()
+        Button("Done", action: ink.stopWriting).buttonStyle(VarqBarButtonStyle(isOn: true))
     }
 }
 
