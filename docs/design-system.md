@@ -28,6 +28,8 @@ Views read semantic colors from `@Environment(\.varqPalette)`. `varqPalette()` o
 
 Black and Monochrome are complete palettes with the same tokens (`VarqPalette.night(_:)`), not Blue hour with a black background. `VarqPaletteTests` holds every text token to 4.5:1 on every ground.
 
+**E-ink** (`VarqPalette.eink`) looks like a Kindle's screen, in light and dark mode alike. It is made of grays alone: `sky` `#D9D9D9`, `rail` `#CECECE`, `land` `#E6E6E6`, `raised` `#F0F0F0`, `ink` `#1A1A1A`, and a near-black `sun` `#2B2B2B`. The sky's own sun is pale (`skySun` `#F7F7F7`), so the cover in front of it stands out. Covers, pictures and pages lose their color to `einkScreen(_:)`.
+
 Rules:
 
 - The sun has one job. Do not use it for selection, focus, links or decoration, and never as a text color.
@@ -98,14 +100,14 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 - Under a finger the same sheet follows it (`VarqMotion.pageFollow`) and leans toward the corner that was taken hold of. Letting go after 48 pt, or with a flick, turns the page; less than that, or a flick back, returns it (`VarqMotion.pageSettle`). A page zoomed wider than the screen scrolls, and turns with a swipe from its edge.
 - Asking for the next page while one is still moving hurries that one down (`VarqMotion.pageHurry`) and then turns the next. Several at once, as from a held arrow key, go over as one sheet.
 - Prefer spring animations (`'.spring(response:dampingFraction:)'`) over linear/ease-in-out for anything the user directly triggers (swipes, taps) — this is what makes SwiftUI feel "fluid" versus a web-wrapper.
-- Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow, and waits for the finger to let go.
+- Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow, and waits for the finger to let go. E-ink pages turn this way too, because such a screen can't show paper moving.
 - Opening a book lifts its cover 140 ms, then grows it into the page (`VarqMotion.open`); closing returns it to the shelf. The page's ground fills in behind it, and the shelf keeps its order until the cover has landed. With Reduce Motion both are a 180 ms cross-fade.
 - Hover lifts a cover 4 pt; other direct responses use `VarqMotion.direct`. All of them are instant with Reduce Motion.
 
 ## Settings / preferences
 
 - Settings are a standard macOS Settings window (⌘,) with a centered icon-tab strip (General, Reading, Library, Advanced) on `rail` and grouped rows on `land`.
-- Appearance choices are System, Light, Blue hour, Black and Monochrome.
+- Appearance choices are System, Light, Blue hour, Black, Monochrome and E-ink.
 - Settings must be functional. Do not add controls for deferred features merely to fill the layout.
 
 ## Reading page tones
@@ -116,13 +118,14 @@ The page tone is separate from the library's appearance, so a sepia page can be 
 |---|---|---|---|---|
 | Paper | `#F5EFE3` | `#2E2717` | `#6B5C42` | `#FBF8F1` |
 | Sepia | `#F0E6D2` | `#2E2717` | `#6E5A35` | `#F8F1E3` |
+| E-ink | `#E6E6E6` | `#1A1A1A` | `#4D4D4D` | `#F0F0F0` |
 | Night | `#1B2246` | `#E9E4D8` | `#BAC0DC` | `#252D57` |
 
-Night follows the dark style in Settings, so Black gives a true black page. The reader takes the whole window and the page tone runs edge to edge; panels use the tone's raised color.
+Night follows the dark style in Settings, so Black gives a true black page. E-ink can be picked for one book like any other tone; the E-ink appearance puts every book in it and brings back each book's own tone when it is switched off. The reader takes the whole window and the page tone runs edge to edge; panels use the tone's raised color.
 
-Inside the reader the shared controls take their colors from the page (`VarqPalette.reader(_:)`), so a bar, sheet or button never brings the library's blue onto a sepia page. Comics use `VarqPalette.comic(_:)`, a dark stage in both appearances. PDFs keep their own white pages: only `ReaderPalette.surround` around them follows the system appearance.
+Inside the reader the shared controls take their colors from the page (`VarqPalette.reader(_:)`), so a bar, sheet or button never brings the library's blue onto a sepia page. Comics use `VarqPalette.comic(_:)`, a dark stage in both appearances. PDFs keep their own white pages: only `ReaderPalette.surround` around them follows the system appearance. In the E-ink appearance `einkPaper(_:)` brings white paper down to the page's gray, in PDFs and comics alike.
 
-Highlights are `HighlightColorTag.ink(onDarkPage:)`: a translucent fill that keeps the text on it above 4.5:1, plus a line under yellow on dark pages. A note is an ink circle with its number.
+Highlights are `HighlightColorTag.ink(on:)`: a translucent fill that keeps the text on it above 4.5:1, plus a line under yellow on dark pages. On e-ink each color is its own gray over a thin line. A note is an ink circle with its number.
 
 The Pencil lays the same ink while it draws, snapped to whole words, and never the system's blue selection. A stroke that starts between two lines or in the margin belongs to the nearest line.
 

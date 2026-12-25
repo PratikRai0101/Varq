@@ -115,7 +115,7 @@ struct SunView: View {
 
     var body: some View {
         Circle()
-            .fill(palette.sun)
+            .fill(palette.skySun)
             .frame(width: diameter, height: diameter)
             .frame(maxHeight: .infinity, alignment: .top)
             .offset(y: top)

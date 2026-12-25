@@ -20,10 +20,16 @@ struct ReaderAppearancePopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ReaderOptionLabel("Page", isFirst: true)
-            HStack(alignment: .top, spacing: VarqSpacing.medium) {
-                ForEach(ReaderPageTone.displayOrder, id: \.self) { tone in
-                    PageToneButton(tone: tone, nightStyle: appearance.nightStyle, isSelected: tone == appearance.pageTone) {
-                        Task { await model.setPageTone(tone) }
+            if appearance.isAppEink {
+                Text("E-ink is on for all of Varq. Change the look in Settings › General.")
+                    .font(VarqTypography.control)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .top, spacing: VarqSpacing.medium) {
+                    ForEach(ReaderPageTone.displayOrder, id: \.self) { tone in
+                        PageToneButton(tone: tone, nightStyle: appearance.nightStyle, isSelected: tone == appearance.pageTone) {
+                            Task { await model.setPageTone(tone) }
+                        }
                     }
                 }
             }

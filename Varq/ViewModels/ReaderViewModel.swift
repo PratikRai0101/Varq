@@ -112,6 +112,9 @@ final class ReaderViewModel: PageTurning {
     var rendererView: PlatformView { renderer.view }
     var supportsComicControls: Bool { renderer.supportedFormat == .cbz }
     var supportsEpubLayoutControls: Bool { renderer.supportedFormat == .epub }
+    /// Comics have no page tone of their own, so only the app's look turns them gray.
+    var isEink: Bool { supportsComicControls ? readingAppearance.isAppEink : readingAppearance.isEink }
+    var isOnDarkGround: Bool { supportsComicControls ? !isEink : readingAppearance.palette.isDark }
     var readsRightToLeft: Bool { supportsComicControls && readingAppearance.comicReadingDirection == .rightToLeft }
     /// EPUB pages come and go with the text size, so only fixed pages can be counted on.
     var fixedPageCount: Int? { supportsEpubLayoutControls ? nil : pagePosition?.pageCount }
@@ -143,12 +146,16 @@ final class ReaderViewModel: PageTurning {
         let position = heldPage.map(\.position) ?? pagePosition
         let progress = heldPage?.progress ?? progress
         return PageFurniture(
-            title: bookTitle, chapter: locator.flatMap { chapter(at: $0, page: position?.lastPage)?.title }, isMarked: bookmarks.isPageMarked,
+            title: bookTitle, chapter: locator.flatMap { chapter(at: $0, page: contentsPage(of: position))?.title }, isMarked: bookmarks.isPageMarked,
             pageLabel: position?.label, progress: progress, progressLabel: progressLabel(at: progress)
         )
     }
+    /// A numbered page of an EPUB can go on past the screen, and a chapter that starts there hasn't been reached yet.
+    private func contentsPage(of position: ReaderPagePosition?) -> Int? {
+        supportsEpubLayoutControls ? position?.firstPage : position?.lastPage
+    }
     var currentContentsEntry: ReaderTableOfContentsEntry? {
-        guard let page = pagePosition?.lastPage else { return nil }
+        guard let page = contentsPage(of: pagePosition) else { return nil }
         return tableOfContents.last { ($0.page ?? .max) <= page && $0.locator.spineIndex <= (currentLocator?.spineIndex ?? 0) }
     }
     /// The chapter a place belongs to, ignoring the sections inside it.
@@ -163,7 +170,7 @@ final class ReaderViewModel: PageTurning {
         }
     }
     var currentChapter: ReaderTableOfContentsEntry? {
-        currentLocator.flatMap { chapter(at: $0, page: pagePosition?.lastPage) }
+        currentLocator.flatMap { chapter(at: $0, page: contentsPage(of: pagePosition)) }
     }
     func isOnPage(_ annotation: ReaderAnnotation) -> Bool { annotation.page.map(isShowing(page:)) ?? false }
     func isShowing(page: Int) -> Bool {
@@ -583,9 +590,10 @@ final class ReaderViewModel: PageTurning {
 
     /// Follows the app's look without counting as a change to this book. PDFs have no page tones of their own,
     /// so what surrounds their pages turns light and dark with the app.
-    func followAppearance(isDark: Bool, nightStyle: VarqDarkTheme) async {
+    func followAppearance(isDark: Bool, nightStyle: VarqDarkTheme, isEink: Bool = false) async {
         var appearance = readingAppearance
         appearance.nightStyle = nightStyle
+        appearance.isAppEink = isEink
         if renderer.supportedFormat == .pdf { appearance.pageTone = isDark ? .dark : .light }
         guard appearance != readingAppearance else { return }
         guard openState == .open else {

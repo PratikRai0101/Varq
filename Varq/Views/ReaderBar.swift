@@ -213,14 +213,15 @@ private struct ReaderPaletteModifier: ViewModifier {
     func body(content: Content) -> some View {
         let isIncreased = contrast == .increased
         let page = model.readingAppearance.palette
-        let palette = model.supportsComicControls
+        let palette = model.supportsComicControls && !model.isEink
             ? VarqPalette.comic(nightStyle, increasedContrast: isIncreased)
             : VarqPalette.reader(page, increasedContrast: isIncreased)
         content
             .environment(\.varqPalette, palette)
-            .environment(\.colorScheme, model.supportsComicControls || page.isDark ? .dark : .light)
+            .environment(\.colorScheme, model.isOnDarkGround ? .dark : .light)
             .tint(palette.ink)
             .foregroundStyle(palette.ink)
+            .einkScreen(model.isEink)
     }
 }
 

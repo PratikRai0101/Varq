@@ -39,6 +39,8 @@ struct VarqPalette: Equatable, Sendable {
     /// The one accent. A fill only: the current book and the primary action.
     let sun: Color
     let onSun: Color
+    /// The sun over the library. As dark as the button, it would swallow the book in front of it.
+    let skySun: Color
     /// Accent-coloured text, dark enough to read on `land`.
     let accentInk: Color
     let danger: Color
@@ -49,7 +51,7 @@ struct VarqPalette: Equatable, Sendable {
         ink: UInt32, inkSecondary: UInt32, inkTertiary: UInt32,
         sun: UInt32, onSun: UInt32, accentInk: UInt32, danger: UInt32,
         rule: Double, selection: Double, field: Double,
-        increasedContrast: Bool
+        increasedContrast: Bool, skySun: UInt32? = nil
     ) {
         self.sky = VarqColor(sky).color
         self.rail = VarqColor(rail).color
@@ -65,6 +67,7 @@ struct VarqPalette: Equatable, Sendable {
         self.field = VarqColor(ink, opacity: field).color
         self.sun = VarqColor(sun).color
         self.onSun = VarqColor(onSun).color
+        self.skySun = VarqColor(skySun ?? sun).color
         self.accentInk = VarqColor(accentInk).color
         self.danger = VarqColor(danger).color
         isIncreasedContrast = increasedContrast
@@ -76,6 +79,16 @@ struct VarqPalette: Equatable, Sendable {
             ink: 0x1C2348, inkSecondary: 0x3E4670, inkTertiary: 0x4C547D,
             sun: 0xF2B544, onSun: 0x1C2348, accentInk: 0x8C4A0B, danger: 0xA8321F,
             rule: 0.14, selection: 0.09, field: 0.06, increasedContrast: increasedContrast
+        )
+    }
+
+    /// Grays alone, like an e-ink screen. What isn't drawn with the palette loses its color to `einkScreen(_:)`.
+    static func eink(increasedContrast: Bool = false) -> VarqPalette {
+        VarqPalette(
+            sky: 0xD9D9D9, rail: 0xCECECE, land: 0xE6E6E6, raised: 0xF0F0F0,
+            ink: 0x1A1A1A, inkSecondary: 0x3D3D3D, inkTertiary: 0x4D4D4D,
+            sun: 0x2B2B2B, onSun: 0xF0F0F0, accentInk: 0x1A1A1A, danger: 0x1A1A1A,
+            rule: 0.24, selection: 0.14, field: 0.08, increasedContrast: increasedContrast, skySun: 0xF7F7F7
         )
     }
 
@@ -145,6 +158,18 @@ extension EnvironmentValues {
     }
 }
 
+private struct IsAppEinkKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The app wears its e-ink look, and every book with it.
+    var isAppEink: Bool {
+        get { self[IsAppEinkKey.self] }
+        set { self[IsAppEinkKey.self] = newValue }
+    }
+}
+
 private struct VarqPaletteModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -152,15 +177,21 @@ private struct VarqPaletteModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let increased = contrast == .increased
-        let style = AppAppearance(rawValue: appearanceRawValue)?.darkStyle ?? .indigo
-        let palette = colorScheme == .dark
+        let appearance = AppAppearance(rawValue: appearanceRawValue)
+        let style = appearance?.darkStyle ?? .indigo
+        let isEink = appearance == .eink
+        let palette = isEink
+            ? VarqPalette.eink(increasedContrast: increased)
+            : colorScheme == .dark
             ? VarqPalette.night(style, increasedContrast: increased)
             : VarqPalette.day(increasedContrast: increased)
         content
             .environment(\.varqPalette, palette)
             .environment(\.varqDarkTheme, style)
+            .environment(\.isAppEink, isEink)
             .tint(palette.ink)
             .foregroundStyle(palette.ink)
+            .einkScreen(isEink)
     }
 }
 
@@ -168,5 +199,19 @@ extension View {
     /// Resolves the palette from the system appearance, the chosen dark style and Increase Contrast.
     func varqPalette() -> some View {
         modifier(VarqPaletteModifier())
+    }
+
+    /// Brings white paper, as in a PDF or a scan, down to the e-ink page's gray. Everything darker stays as it is.
+    func einkPaper(_ isOn: Bool) -> some View {
+        overlay {
+            if isOn { VarqPalette.eink().land.blendMode(.darken).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
+
+    /// Takes the color out of everything underneath, book covers, pictures and the book's own page included.
+    func einkScreen(_ isOn: Bool) -> some View {
+        overlay {
+            if isOn { Color.gray.blendMode(.saturation).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
+        }
     }
 }

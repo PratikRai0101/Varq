@@ -84,7 +84,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var general: some View {
         SettingsGroup("Appearance") {
-            SettingsRow("Look", detail: "Blue hour, Black and Monochrome keep Varq dark whatever your \(VarqDevice.name) does.") {
+            SettingsRow("Look", detail: "Blue hour, Black and Monochrome keep Varq dark whatever your \(VarqDevice.name) does. E-ink turns everything gray and changes pages at once.") {
                 SettingsPopup("Look", selection: Binding(get: { model.settings.appearance }, set: model.setAppearance), options: AppAppearance.allCases.map { ($0, $0.displayName) })
             }
         }

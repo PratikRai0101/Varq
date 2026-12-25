@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct VarqPaletteTests {
     private static let palettes: [(String, VarqPalette)] = [
-        ("day", .day()), ("blue hour", .night(.indigo)), ("black", .night(.black)), ("monochrome", .night(.monochrome)),
+        ("day", .day()), ("blue hour", .night(.indigo)), ("black", .night(.black)), ("monochrome", .night(.monochrome)), ("e-ink", .eink()),
     ]
 
     @Test func textMeetsReadableContrastOnEveryGround() throws {
@@ -63,7 +63,7 @@ struct VarqPaletteTests {
             for style in [VarqDarkTheme.indigo, .black, .monochrome] {
                 let palette = ReaderPalette.palette(for: tone, nightStyle: style)
                 for tag in HighlightColorTag.allCases {
-                    let ink = tag.ink(onDarkPage: palette.isDark)
+                    let ink = tag.ink(on: palette.highlightPaper)
                     let text = (ink.text ?? palette.ink).color
                     #expect(try contrast(text, blend(ink.fill, over: palette.page)) >= 4.5, "\(tag) on \(tone)")
                 }
@@ -88,6 +88,18 @@ struct VarqPaletteTests {
     @Test func cssMatchesTheToken() {
         #expect(VarqColor(0xF0E6D2).css == "#F0E6D2")
         #expect(VarqColor(0x2E2717, opacity: 0.16).css == "rgba(46, 39, 23, 0.16)")
+    }
+
+    @Test func einkHasNoColorAndIsNeverPureWhite() {
+        for style in [VarqDarkTheme.indigo, .black, .monochrome] {
+            let page = ReaderPalette.palette(for: .eink, nightStyle: style)
+            for color in [page.page, page.ink, page.inkSecondary, page.rule, page.raised, page.surround, page.sun, page.onSun] {
+                #expect(color.red == color.green && color.green == color.blue)
+                #expect(color.hex != 0xFFFFFF)
+            }
+        }
+        // Two colors never turn into the same gray.
+        #expect(Set(HighlightColorTag.allCases.map { $0.ink(on: .eink).fill.opacity }).count == HighlightColorTag.allCases.count)
     }
 
     @Test func appearanceChoosesTheDarkStyle() {

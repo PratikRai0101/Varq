@@ -81,8 +81,9 @@ Apple Books is polished but restrictive about formats. Calibre is powerful but d
 - Pages that turn like paper in every format, by finger, trackpad, keyboard, or tap
 - Bookmarks on any page
 - Adjustable font, text size, line height, margins, and EPUB page layout
-- Light, Blue hour, Black, and Monochrome app appearances, or whichever your device is using
-- Paper, sepia, and dark pages, set separately from the app
+- Light, Blue hour, Black, Monochrome, and E-ink app appearances, or whichever your device is using
+- Paper, sepia, e-ink, and dark pages, set separately from the app
+- An e-ink mode that turns the whole app gray, like a Kindle: no color, no glare, and pages that change at once
 - Table-of-contents navigation for EPUB books
 - Right-to-left reading, one- or two-page spreads, and fit controls for CBZ comics
 - Reading-session timer, estimated time remaining, and optional local daily goals
