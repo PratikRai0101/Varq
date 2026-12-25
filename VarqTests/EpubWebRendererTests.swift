@@ -154,6 +154,40 @@ struct EpubWebRendererTests {
         #expect(renderer.pagePosition == nil)
     }
 
+    @Test func thePageNumbersCoverEverythingOnScreen() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Short lines fill columns with little text, so counting columns gives a different number than counting text.
+        let verse = (1...80).map { "<p>Line \($0)</p>" }.joined()
+        let prose = "<p>" + (1...900).map { "word\($0)" }.joined(separator: " ") + "</p>"
+        let book = try makeIsolationEpub(in: root, chapter: """
+        <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Tides</title></head><body>\(verse)\(prose)</body></html>
+        """)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: 900, height: 700), configuration: config)
+        let renderer = EpubWebRenderer(webView: webView, publicationService: EpubPublicationService(), sessionRootDirectory: root)
+        try await renderer.open(bookURL: book)
+
+        var last = 0
+        repeat {
+            let position = try #require(renderer.pagePosition)
+            let places = await renderer.placesOnScreen().filter { $0.start < .max - 1 }
+            let start = try #require(places.first?.start), next = try #require(places.last?.end)
+            #expect(position.firstPage == renderer.pageNumber(spineIndex: 0, textOffset: start))
+            #expect(position.lastPage == renderer.pageNumber(spineIndex: 0, textOffset: next - 1))
+            #expect(position.firstPage >= last)
+            last = position.lastPage
+        } while try await renderer.goForward()
+        #expect(last == renderer.pagePosition?.pageCount)
+
+        // Larger type shows less text at once, and the numbers follow it.
+        try await renderer.updateReadingAppearance(ReadingAppearance(fontSize: 30))
+        let start = try #require(await renderer.placesOnScreen().first?.start)
+        #expect(renderer.pagePosition?.firstPage == renderer.pageNumber(spineIndex: 0, textOffset: start))
+        await renderer.close()
+    }
+
     @Test func aKeptPageIsFoundAgainWhenTheTextIsLarger() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

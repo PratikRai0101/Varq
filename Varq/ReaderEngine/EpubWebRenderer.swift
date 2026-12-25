@@ -36,13 +36,15 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     }
     var pagePosition: ReaderPagePosition? {
         guard let publication, let currentLocator else { return nil }
-        // The text at the top of the page decides its number; progression reaches 1 on a chapter's last page.
-        let firstVisible = Double(pagination.pageIndex) / Double(max(pagination.pageCount, 1))
+        let map = publication.textMap, spineIndex = currentLocator.spineIndex
         return ReaderPagePosition(
-            firstPage: publication.textMap.page(spineIndex: currentLocator.spineIndex, progression: firstVisible),
-            pageCount: publication.textMap.pageCount
+            firstPage: map.page(spineIndex: spineIndex, characterOffset: textOnScreen.lowerBound),
+            lastPage: map.page(spineIndex: spineIndex, characterOffset: textOnScreen.upperBound),
+            pageCount: map.pageCount
         )
     }
+    /// The first and last character on screen. Page numbers count characters, for highlights and contents too.
+    private var textOnScreen = 0...0
 
     var pageInset: CGFloat { pagination.layout.margin }
     private(set) var missingImageCount = 0
@@ -938,6 +940,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         try await measurePagination()
         // Keep the saved progression, so repeated resizing cannot drift away from the reader's place.
         try await movePage(to: pagination.pageIndex(forProgression: currentLocator.progression))
+        await measureTextOnScreen()
     }
 
     private func loadSpineResource(at spineIndex: Int, progression: Double) async throws {
@@ -964,6 +967,7 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         missingImageCount = (missingImages as? NSNumber)?.intValue ?? 0
         await renderHighlights(storedHighlights)
         await renderNotes(storedNotes)
+        await measureTextOnScreen()
         await webView.waitUntilDrawn()
     }
 
@@ -1135,6 +1139,14 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     private func showPage(_ pageIndex: Int) async throws {
         try await movePage(to: pageIndex)
         try updateCurrentLocator(progression: pagination.progression)
+        await measureTextOnScreen()
+    }
+
+    private func measureTextOnScreen() async {
+        // The empty half after a chapter's last page holds no text.
+        let places = await placesOnScreen().filter { $0.start < .max - 1 }
+        guard let first = places.first, let last = places.last else { return }
+        textOnScreen = first.start...max(last.end - 1, first.start)
     }
 
     private func movePage(to pageIndex: Int) async throws {

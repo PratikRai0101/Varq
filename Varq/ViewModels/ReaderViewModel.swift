@@ -143,12 +143,16 @@ final class ReaderViewModel: PageTurning {
         let position = heldPage.map(\.position) ?? pagePosition
         let progress = heldPage?.progress ?? progress
         return PageFurniture(
-            title: bookTitle, chapter: locator.flatMap { chapter(at: $0, page: position?.lastPage)?.title }, isMarked: bookmarks.isPageMarked,
+            title: bookTitle, chapter: locator.flatMap { chapter(at: $0, page: contentsPage(of: position))?.title }, isMarked: bookmarks.isPageMarked,
             pageLabel: position?.label, progress: progress, progressLabel: progressLabel(at: progress)
         )
     }
+    /// A numbered page of an EPUB can go on past the screen, and a chapter that starts there hasn't been reached yet.
+    private func contentsPage(of position: ReaderPagePosition?) -> Int? {
+        supportsEpubLayoutControls ? position?.firstPage : position?.lastPage
+    }
     var currentContentsEntry: ReaderTableOfContentsEntry? {
-        guard let page = pagePosition?.lastPage else { return nil }
+        guard let page = contentsPage(of: pagePosition) else { return nil }
         return tableOfContents.last { ($0.page ?? .max) <= page && $0.locator.spineIndex <= (currentLocator?.spineIndex ?? 0) }
     }
     /// The chapter a place belongs to, ignoring the sections inside it.
@@ -163,7 +167,7 @@ final class ReaderViewModel: PageTurning {
         }
     }
     var currentChapter: ReaderTableOfContentsEntry? {
-        currentLocator.flatMap { chapter(at: $0, page: pagePosition?.lastPage) }
+        currentLocator.flatMap { chapter(at: $0, page: contentsPage(of: pagePosition)) }
     }
     func isOnPage(_ annotation: ReaderAnnotation) -> Bool { annotation.page.map(isShowing(page:)) ?? false }
     func isShowing(page: Int) -> Bool {

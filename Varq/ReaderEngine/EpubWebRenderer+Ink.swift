@@ -33,12 +33,27 @@ extension EpubWebRenderer: InkPageProviding {
                     range.selectNodeContents(node);
                     const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
                     const last = Math.max(...rects.map(column));
-                    for (let index = 0; index < length && last >= wanted + starts.length; index++) {
+                    const rectAt = index => {
                         range.setStart(node, index);
                         range.setEnd(node, index + 1);
                         const rect = range.getClientRects()[0];
-                        if (!rect || !rect.width) continue;
-                        while (starts.length <= \(columns) && column(rect) >= wanted + starts.length) starts.push(offset + index);
+                        return rect && rect.width ? rect : null;
+                    };
+                    // Spaces that aren't drawn have no place of their own.
+                    const drawnAfter = index => {
+                        while (index < length && !rectAt(index)) index++;
+                        return index;
+                    };
+                    while (starts.length <= \(columns) && last >= wanted + starts.length) {
+                        // Halving finds the letter in a few steps, even in a chapter that is one long paragraph.
+                        let low = 0, high = length;
+                        while (low < high) {
+                            const middle = (low + high) >> 1, drawn = drawnAfter(middle);
+                            if (drawn === length || column(rectAt(drawn)) >= wanted + starts.length) high = middle; else low = middle + 1;
+                        }
+                        low = drawnAfter(low);
+                        if (low === length) break;
+                        starts.push(offset + low);
                     }
                 }
                 offset += length;

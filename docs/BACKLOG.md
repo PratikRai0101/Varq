@@ -118,6 +118,7 @@ See `docs/adr/0013-share-one-app-target-between-mac-and-ipad.md`.
 - [x] Highlight with ink that follows the Pencil
 - [x] Replace the compass icon with a turned page corner, by day and by night, on the Mac too
 - [x] Offer a drawn highlight's choices in a small bar that leaves by itself
+- [x] Number the pages on screen by their text, as highlights and contents do
 - [ ] Check the Pencil, Face ID and Touch ID on a real iPad
 - [x] Follow the system's larger text sizes, with the list layout from `design/v2`
 
