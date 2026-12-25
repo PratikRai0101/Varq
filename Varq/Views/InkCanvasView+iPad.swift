@@ -30,7 +30,7 @@ final class InkedPageView: UIView, PKCanvasViewDelegate {
         canvas.contentInsetAdjustmentBehavior = .never
         canvas.isUserInteractionEnabled = false
         canvas.isHidden = true
-        ink.history = canvas.undoManager
+        ink.history.manager = canvas.undoManager
         toolPicker.stateAutosaveName = "varq.reader"
         toolPicker.showsDrawingPolicyControls = false
         toolPicker.addObserver(canvas)
@@ -50,7 +50,7 @@ final class InkedPageView: UIView, PKCanvasViewDelegate {
         if shownSheet != ink.sheet?.number {
             shownSheet = ink.sheet?.number
             canvas.drawing = ink.sheet?.drawing ?? PKDrawing()
-            canvas.undoManager?.removeAllActions()
+            ink.history.clear()
             follow(PageScroll.view(in: page))
         }
         canvas.isHidden = ink.sheet == nil
@@ -63,7 +63,7 @@ final class InkedPageView: UIView, PKCanvasViewDelegate {
     func stop() {
         setWriting(false)
         scrolling = []
-        ink.history = nil
+        ink.history.manager = nil
     }
 
     override func layoutSubviews() {

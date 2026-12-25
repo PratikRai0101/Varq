@@ -74,6 +74,7 @@ final class ReaderViewModel {
     /// What the bar over the page belongs to: selected text, or a highlight.
     var markedBounds: CGRect? { selection?.bounds ?? (pickedAnnotation == nil ? nil : pickedHighlight?.bounds) }
     let ink: ReaderInk
+    let notebook: ReaderNotebook
     private let pencilStrokes = PencilStrokeQueue()
     /// Pictures in this chapter that couldn't be shown, until the reader dismisses the notice.
     private(set) var missingImageCount = 0
@@ -186,6 +187,7 @@ final class ReaderViewModel {
         self.bookURL = bookURL
         self.renderer = renderer
         ink = ReaderInk(book: book, provider: renderer as? any InkPageProviding)
+        notebook = ReaderNotebook(book: book)
         self.readingAppearance = Self.savedAppearance(for: book) ?? initialReadingAppearance
         self.privateBookSessionService = privateBookSessionService
         self.aiAssistantService = aiAssistantService
@@ -221,6 +223,7 @@ final class ReaderViewModel {
     func configurePersistence(using modelContext: ModelContext) {
         self.modelContext = modelContext
         ink.configurePersistence(using: modelContext)
+        notebook.configurePersistence(using: modelContext)
     }
 
     func open(at locator: BookLocator? = nil) async {
@@ -353,6 +356,13 @@ final class ReaderViewModel {
         await clearSelection()
         pickedHighlight = nil
         await ink.startWriting()
+    }
+
+    /// The new page remembers which page of the book it was added from.
+    func addNotePage() async {
+        ink.stopWriting()
+        let place = await (renderer as? any PagePlaceProviding)?.placesOnScreen().first
+        notebook.addPage(spineIndex: place?.spineIndex ?? currentLocator?.spineIndex ?? 0, textOffset: place?.start ?? 0)
     }
 
     func updateReaderViewport() async {

@@ -4,12 +4,13 @@ import SwiftUI
 struct ReaderBar<Tools: View>: View {
     @Environment(\.varqPalette) private var palette
     let title: String
+    var backTitle = "Library"
     let close: () -> Void
     @ViewBuilder let tools: Tools
 
     var body: some View {
         BarLayout(gap: VarqReaderLayout.titleMinimumGap) {
-            ReaderBackButton(title: "Library", action: close)
+            ReaderBackButton(title: backTitle, action: close)
             Text(title)
                 .font(VarqTypography.controlMedium)
                 .foregroundStyle(palette.inkSecondary)
@@ -155,13 +156,23 @@ struct ReaderWriteButton: View {
 
 /// Replaces the other tools while writing. Pens and the eraser are in the system's own palette.
 struct ReaderWritingTools: View {
-    let ink: ReaderInk
+    let model: ReaderViewModel
 
     var body: some View {
-        ReaderToolButton(title: "Undo", symbol: "arrow.uturn.backward", action: ink.undo).disabled(!ink.canUndo)
-        ReaderToolButton(title: "Redo", symbol: "arrow.uturn.forward", action: ink.redo).disabled(!ink.canRedo)
+        ReaderToolButton(title: "New note page", symbol: "doc.badge.plus") { Task { await model.addNotePage() } }
         ReaderToolSeparator()
-        Button("Done", action: ink.stopWriting).buttonStyle(VarqBarButtonStyle(isOn: true))
+        ReaderHistoryButtons(history: model.ink.history)
+        ReaderToolSeparator()
+        Button("Done", action: model.ink.stopWriting).buttonStyle(VarqBarButtonStyle(isOn: true))
+    }
+}
+
+struct ReaderHistoryButtons: View {
+    let history: InkHistory
+
+    var body: some View {
+        ReaderToolButton(title: "Undo", symbol: "arrow.uturn.backward", action: history.undo).disabled(!history.canUndo)
+        ReaderToolButton(title: "Redo", symbol: "arrow.uturn.forward", action: history.redo).disabled(!history.canRedo)
     }
 }
 

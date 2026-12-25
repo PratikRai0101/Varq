@@ -72,6 +72,7 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 - The ground runs under the status bar, the home indicator and the keyboard, so a page never reflows while someone types.
 - The status bar hides with the reader's bar, and wherever its color can't be read on the page tone.
 - **Writing on the page:** the reader's bar swaps its tools for Undo, Redo and Done, and stays until Done. Pens, colors and the eraser come from the system's palette. Black ink turns white on the Night page. The sidebar's Writing tab lists the pages with writing on them; comics have the sidebar for this alone.
+- **Note pages:** blank pages kept with the book, opened over the whole window from the writing bar or the Writing tab. They take the reader's own palette (`raised` paper, `rule` lines, `inkTertiary` dots), with rules 32 units apart on a page 768 units wide. The paper is plain, lined, dotted or grid, and new pages use the one picked last.
 - **Larger text:** `VarqTypography` tokens are `VarqFont`s, which grow with the iPad's text size, up to twice their drawn size. The Mac always gets the drawn size.
   - Display titles from 24 pt and controls (`scaledFrame`) grow half as much. The sky's title and text drawn on covers and badges don't grow.
   - From the first accessibility size (`VarqTextScale.isLarge`) the shelf lists 84 pt covers with their text beside them, in up to three columns, and settings rows put the control under its name.

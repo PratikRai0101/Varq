@@ -92,6 +92,13 @@ enum VarqReaderLayout {
     static let pageMargin: CGFloat = 22
     static let pageBreakMargin: CGFloat = VarqDevice.pick(mac: pageMargin, pad: 0)
 
+    // Note pages, in units of a page 768 wide
+    static let notePaperSpacing: CGFloat = 32
+    static let notePaperMark: CGFloat = 1
+    static let notePageMaximumZoom: CGFloat = 4
+    /// Lets the end of a page scroll clear of the system's pens.
+    static let notePageToolRoom: CGFloat = 120
+
     // Opening and missing
     static let skeleton = CGSize(width: 300, height: 390)
     static let skeletonLine: CGFloat = 8

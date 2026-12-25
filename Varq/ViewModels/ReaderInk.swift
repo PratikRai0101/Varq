@@ -19,12 +19,10 @@ final class ReaderInk {
 
     private(set) var sheet: Sheet?
     private(set) var isWriting = false
-    private(set) var canUndo = false
-    private(set) var canRedo = false
     private(set) var errorMessage: String?
     /// Fingers write until a Pencil has been seen. From then on they turn pages.
     private(set) var hasUsedPencil: Bool
-    @ObservationIgnored weak var history: UndoManager?
+    let history = InkHistory()
 
     private let book: Book
     private let provider: (any InkPageProviding)?
@@ -85,8 +83,7 @@ final class ReaderInk {
     func hide() {
         number += 1
         sheet = nil
-        canUndo = false
-        canRedo = false
+        history.clear()
     }
 
     /// Loads the pages on screen.
@@ -107,13 +104,12 @@ final class ReaderInk {
         let drawing = service.canvas(of: pages, in: frames)
         guard isWriting || !drawing.strokes.isEmpty else { return hide() }
         sheet = Sheet(number: requested, places: places, frames: frames, drawing: drawing)
-        canUndo = false
-        canRedo = false
+        history.clear()
     }
 
     /// Saves the pages that changed. Strokes for a sheet that has gone are not put on the next one.
     func save(_ drawing: PKDrawing, onSheet number: Int) {
-        updateHistory()
+        history.update()
         guard let sheet, sheet.number == number, let modelContext else { return }
         let before = service.pages(of: sheet.drawing, in: sheet.frames)
         let after = service.pages(of: drawing, in: sheet.frames)
@@ -142,21 +138,6 @@ final class ReaderInk {
     }
 
     func dismissError() { errorMessage = nil }
-
-    func undo() {
-        history?.undo()
-        updateHistory()
-    }
-
-    func redo() {
-        history?.redo()
-        updateHistory()
-    }
-
-    private func updateHistory() {
-        canUndo = history?.canUndo ?? false
-        canRedo = history?.canRedo ?? false
-    }
 
     private func stored(in place: PagePlace) -> [PageDrawing] {
         book.drawings

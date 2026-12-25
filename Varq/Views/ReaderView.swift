@@ -37,9 +37,12 @@ struct ReaderView: View {
                 }
             } else {
                 ReaderDesk(model: model, screen: screen, isBarShown: screen.isBarShown || isVoiceOverOn || model.ink.isWriting, close: close)
-                    .disabled(screen.isReviewing || model.openState != .open)
-                    .accessibilityHidden(screen.isReviewing)
+                    .disabled(isCovered || model.openState != .open)
+                    .accessibilityHidden(isCovered)
                 if screen.isReviewing { ReaderReview(model: model, screen: screen) }
+                #if os(iOS)
+                if let page = model.notebook.openPage { ReaderNotePage(model: model, page: page) }
+                #endif
                 if isOpeningShown, model.openState == .opening {
                     ReaderOpeningView(book: book, cancel: close)
                 }
@@ -49,7 +52,7 @@ struct ReaderView: View {
             #if os(macOS)
             ReaderKeys(allowsSwipes: !screen.isReviewing && model.canSwipePages, perform: perform)
             #else
-            if model.noteEditorState == nil { ReaderKeys(isReviewing: screen.isReviewing, perform: perform) }
+            if model.noteEditorState == nil, model.notebook.openPage == nil { ReaderKeys(isReviewing: screen.isReviewing, perform: perform) }
             #endif
         }
         .onContinuousHover { phase in
@@ -72,7 +75,7 @@ struct ReaderView: View {
         .readerPalette(for: model)
         #if os(iOS)
         // The status bar keeps the system's colour, which can't be read on every page tone.
-        .statusBarHidden(!(screen.isBarShown || model.ink.isWriting) || isGroundDark != (colorScheme == .dark))
+        .statusBarHidden(!(screen.isBarShown || model.ink.isWriting || model.notebook.openPage != nil) || isGroundDark != (colorScheme == .dark))
         #endif
         .focusedSceneValue(\.openReader, OpenReader(model: model, screen: screen, close: close))
         .task {
@@ -97,6 +100,8 @@ struct ReaderView: View {
         }
         .onDisappear { Task { await model.close() } }
     }
+
+    private var isCovered: Bool { screen.isReviewing || model.notebook.openPage != nil }
 
     #if os(iOS)
     private var isGroundDark: Bool { model.supportsComicControls || model.readingAppearance.palette.isDark }
@@ -188,7 +193,7 @@ private struct ReaderDesk: View {
     @ViewBuilder
     private var tools: some View {
         if model.ink.isWriting {
-            ReaderWritingTools(ink: model.ink)
+            ReaderWritingTools(model: model)
         } else if model.supportsComicControls {
             ReaderComicTools(model: model, screen: screen)
         } else {

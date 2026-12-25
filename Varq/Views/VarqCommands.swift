@@ -7,7 +7,7 @@ struct OpenReader {
     let close: () -> Void
 
     /// Nothing over the page is waiting for an answer.
-    var isReady: Bool { model.openState == .open && !screen.isReviewing && model.noteEditorState == nil }
+    var isReady: Bool { model.openState == .open && !screen.isReviewing && model.noteEditorState == nil && model.notebook.openPage == nil }
     var hasSidebar: Bool { !model.supportsComicControls || VarqDevice.isTouch }
 
     func turnPage(onwards: Bool) {
