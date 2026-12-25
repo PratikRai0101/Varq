@@ -326,6 +326,7 @@ private struct ReaderCanvas: View {
                         }
                     }
                 }
+                .transition(.asymmetric(insertion: .identity, removal: .opacity))
             }
         }
         .overlay(alignment: .top) { banner.padding(.horizontal, max(model.pageInset, VarqReaderLayout.furnitureMinimumInset)) }

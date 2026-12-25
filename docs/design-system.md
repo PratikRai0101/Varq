@@ -121,6 +121,8 @@ Highlights are `HighlightColorTag.ink(onDarkPage:)`: a translucent fill that kee
 
 The Pencil lays the same ink while it draws, snapped to whole words, and never the system's blue selection. A stroke that starts between two lines or in the margin belongs to the nearest line.
 
+On iPad a highlight's choices are a small bar: the colors, Note and More, which opens Explain, Copy and Delete in the same bar. After drawing it fades by itself (`VarqMotion.drawnHighlightChoicesLinger`), because the highlight is already saved. It stays after a tap on a highlight, after More, and always with VoiceOver.
+
 ## Reference mockup
 
 The Blue hour screens (library, reader, comics, PDF, settings and edge states, in day and night) are the target look. Compare new screens with them before calling them done.

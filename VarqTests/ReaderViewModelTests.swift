@@ -762,6 +762,34 @@ struct ReaderViewModelTests {
         #expect(viewModel.markedBounds == nil)
     }
 
+    @Test func theChoicesForADrawnHighlightLeaveUnlessTheReaderAsksForMore() async throws {
+        let locator = try epubLocator(progression: 0)
+        let (viewModel, renderer, book) = try await openReader(at: locator)
+        let stroke = PencilStroke(start: CGPoint(x: 10, y: 10), end: CGPoint(x: 90, y: 10), isFinished: true)
+        func draw(from offset: Int) async throws -> PickedHighlight {
+            renderer.strokeAnchor = try TextHighlightAnchor(
+                locator: locator, startOffset: offset, endOffset: offset + 5, quote: TextQuoteSelector(exact: "drawn")
+            )
+            await viewModel.follow(stroke)
+            return try #require(viewModel.pickedHighlight)
+        }
+
+        let first = try await draw(from: 20)
+        #expect(first.isJustDrawn)
+        let second = try await draw(from: 40)
+        // The first one's time running out doesn't take the second one's choices with it.
+        viewModel.putAwayChoices(for: first)
+        #expect(viewModel.pickedHighlight == second)
+
+        viewModel.keepChoicesOpen()
+        viewModel.putAwayChoices(for: second)
+        #expect(viewModel.pickedHighlight?.id == second.id)
+
+        viewModel.putAwayChoices(for: try await draw(from: 60))
+        #expect(viewModel.markedBounds == nil)
+        #expect(book.highlights.count == 3)
+    }
+
     @Test func aStrokeThatTouchesNoWordsLeavesNothingBehind() async throws {
         let (viewModel, renderer, book) = try await openReader(at: epubLocator(progression: 0))
         await viewModel.follow(PencilStroke(start: .zero, end: CGPoint(x: 90, y: 10), isFinished: true))

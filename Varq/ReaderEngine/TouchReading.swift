@@ -91,6 +91,8 @@ struct PageDrag: Equatable {
 struct PickedHighlight: Equatable {
     let id: UUID
     let bounds: CGRect
+    /// Drawing one already did what the reader wanted, so its choices leave by themselves. A tap asked for them.
+    var isJustDrawn = false
 }
 
 @MainActor

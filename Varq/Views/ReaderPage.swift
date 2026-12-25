@@ -75,7 +75,13 @@ struct ReaderSelectionBar: View {
     let model: ReaderViewModel
     let explain: () -> Void
 
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    /// The highlight whose remaining choices were asked for.
+    @State private var expanded: UUID?
+
     private var picked: ReaderAnnotation? { model.pickedAnnotation }
+    /// A finger or the Pencil gets the choices it needs most, in a bar small enough to read around.
+    private var isCompact: Bool { VarqDevice.isTouch && picked != nil && expanded != model.pickedHighlight?.id }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -101,10 +107,17 @@ struct ReaderSelectionBar: View {
                 .frame(width: VarqSpacing.hairline, height: VarqReaderLayout.paletteDividerHeight)
                 .padding(.horizontal, VarqSpacing.snug)
             action(picked?.noteText == nil ? "Note" : "Edit note", "note.text") { Task { await model.noteOnMarkedText() } }
-            if VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
-            action("Copy", "doc.on.doc", perform: model.copyMarkedText)
-            if !VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
-            if picked != nil { action("Delete", "trash") { Task { await model.deletePickedHighlight() } } }
+            if isCompact {
+                action("More", "ellipsis") {
+                    expanded = model.pickedHighlight?.id
+                    model.keepChoicesOpen()
+                }
+            } else {
+                if VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
+                action("Copy", "doc.on.doc", perform: model.copyMarkedText)
+                if !VarqDevice.isTouch { action("Explain", "text.bubble", perform: explain) }
+                if picked != nil { action("Delete", "trash") { Task { await model.deletePickedHighlight() } } }
+            }
         }
         .padding(.horizontal, VarqDevice.pick(mac: VarqSpacing.tight, pad: VarqSpacing.compact))
         .scaledFrame(height: VarqReaderLayout.paletteHeight)
@@ -116,6 +129,18 @@ struct ReaderSelectionBar: View {
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(picked == nil ? "Selected text" : "Highlight")
+        .task(id: Lingering(highlight: model.pickedHighlight, color: picked?.color)) {
+            guard let drawn = model.pickedHighlight, drawn.isJustDrawn, !isVoiceOverOn else { return }
+            try? await Task.sleep(for: .seconds(VarqMotion.drawnHighlightChoicesLinger))
+            guard !Task.isCancelled else { return }
+            withAnimation(VarqMotion.chromeFade) { model.putAwayChoices(for: drawn) }
+        }
+    }
+
+    /// Another highlight or another color starts the wait again.
+    private struct Lingering: Equatable {
+        let highlight: PickedHighlight?
+        let color: HighlightColorTag?
     }
 
     private func action(_ title: String, _ symbol: String, perform: @escaping () -> Void) -> some View {

@@ -94,6 +94,8 @@ enum VarqMotion {
     static let selectionSettleMilliseconds = 40
     /// The Pencil's ink stays this long over a new PDF highlight, until the page has drawn it.
     static let pdfInkHandoverMilliseconds = 250
+    /// How long the choices for a highlight just drawn stay up when nobody uses them.
+    static let drawnHighlightChoicesLinger = 4.0
     /// How long a selection made by touch must rest before its bar appears.
     static let touchSelectionRestMilliseconds = 180
     /// A finger that stays longer than this is holding text, not tapping.

@@ -619,6 +619,16 @@ final class ReaderViewModel: PageTurning {
         pickedHighlight = nil
     }
 
+    /// Puts the choices for a drawn highlight away, unless another highlight's have taken their place.
+    func putAwayChoices(for picked: PickedHighlight) {
+        if pickedHighlight == picked { pickedHighlight = nil }
+    }
+
+    /// The reader wants to see the rest of the choices, so they no longer leave by themselves.
+    func keepChoicesOpen() {
+        pickedHighlight?.isJustDrawn = false
+    }
+
     func deletePickedHighlight() async {
         guard let highlight = pickedAnnotation?.highlight else { return }
         pickedHighlight = nil
@@ -675,7 +685,7 @@ final class ReaderViewModel: PageTurning {
         }?.highlight
         let created = existing == nil ? await createHighlight(anchor: drawn.anchor, color: lastHighlightColor) : nil
         if created == nil { await renderer.removeStroke() }
-        if let highlight = existing ?? created { pickedHighlight = PickedHighlight(id: highlight.id, bounds: drawn.bounds) }
+        if let highlight = existing ?? created { pickedHighlight = PickedHighlight(id: highlight.id, bounds: drawn.bounds, isJustDrawn: true) }
     }
 
     func copySelectedText() {
