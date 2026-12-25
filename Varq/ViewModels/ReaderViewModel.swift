@@ -42,6 +42,7 @@ final class ReaderViewModel {
     private var modelContext: ModelContext?
     private var pace = ReadingPace()
     private var pageShownAt = Date.now
+    private var lastTurn: Task<Bool, Never>?
 
     private(set) var openState = ReaderOpenState.opening
     private(set) var currentLocator: BookLocator?
@@ -274,7 +275,20 @@ final class ReaderViewModel {
         }
     }
 
-    func goForward() async -> Bool {
+    /// Quick swipes wait for the page before them. Two turns at once could cancel a chapter that was still loading.
+    private func inTurn(_ turn: @escaping () async -> Bool) async -> Bool {
+        let previous = lastTurn
+        let next = Task {
+            _ = await previous?.value
+            return await turn()
+        }
+        lastTurn = next
+        return await next.value
+    }
+
+    func goForward() async -> Bool { await inTurn { [self] in await showNextPage() } }
+
+    private func showNextPage() async -> Bool {
         let start = renderer.readingProgressFraction
         let secondsOnPage = Date.now.timeIntervalSince(pageShownAt)
         return await navigate {
@@ -285,7 +299,7 @@ final class ReaderViewModel {
     }
 
     func goBackward() async -> Bool {
-        await navigate { try await renderer.goBackward() }
+        await inTurn { [self] in await navigate { try await renderer.goBackward() } }
     }
 
     func pageSnapshot() async -> PlatformImage? {

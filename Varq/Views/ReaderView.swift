@@ -215,15 +215,32 @@ private struct ReaderDesk: View {
                     .padding(.horizontal, inset)
                     .padding(.bottom, VarqReaderLayout.runningHeadGap)
                     .opacity(isSettled ? 1 : 0)
+                    .turnsPages(on: screen)
                 canvas
                 ReaderFooter(model: model)
                     .padding(.horizontal, inset)
                     .padding(.top, VarqReaderLayout.footerGap)
                     .opacity(isSettled ? 1 : 0)
+                    .padding(.bottom, VarqReaderLayout.pageBottomPadding)
+                    .turnsPages(on: screen)
             }
             .padding(.top, VarqReaderLayout.pageTopPadding)
-            .padding(.bottom, VarqReaderLayout.pageBottomPadding)
         }
+    }
+}
+
+private extension View {
+    /// Thumbs often swipe under the text, where the renderer's view has ended.
+    @ViewBuilder
+    func turnsPages(on screen: ReaderScreen) -> some View {
+        #if os(iOS)
+        contentShape(Rectangle()).gesture(DragGesture().onEnded { drag in
+            let moved = CGPoint(x: drag.translation.width, y: drag.translation.height)
+            if let direction = PageSwipe(translation: moved, speed: drag.velocity.width).turn { screen.turn(direction) }
+        })
+        #else
+        self
+        #endif
     }
 }
 
@@ -242,7 +259,7 @@ private struct ReaderCanvas: View {
             #if os(macOS)
             NativeRendererView(rendererView: model.rendererView)
             #else
-            NativeRendererView(rendererView: model.rendererView, touched: touched)
+            NativeRendererView(rendererView: model.rendererView, selection: model.selection?.bounds, touched: touched)
             #endif
             if let outgoingPage {
                 if reduceMotion {
@@ -308,8 +325,8 @@ private struct ReaderCanvas: View {
                 case .toggleBar: screen.toggleBar()
                 }
             case let .swipe(direction):
-                guard model.canSwipePages, await !model.hasSelectedText() else { return }
                 screen.turn(direction)
+                await model.clearSelection()
             case let .pencil(start, end, isFinished):
                 await model.drawHighlight(from: start, to: end, isFinished: isFinished)
             }

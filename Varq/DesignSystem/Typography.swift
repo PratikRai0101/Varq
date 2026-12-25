@@ -51,6 +51,10 @@ enum VarqControlSize {
 
 enum VarqLayout {
     static let pageTurnSwipeDistance: CGFloat = 48
+    /// A flick this fast, in points a second, turns the page however short it was.
+    static let pageTurnFlickSpeed: CGFloat = 350
+    /// Around selected text a finger is moving one of its handles.
+    static let selectionHandleReach: CGFloat = 44
     /// Taps this close to a side of the page turn it.
     static let tapZoneFraction: CGFloat = 0.18
     static let tapZoneMaximum: CGFloat = 150

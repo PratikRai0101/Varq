@@ -26,21 +26,31 @@ struct NativeRendererView: UIViewRepresentable {
     }
 
     let rendererView: UIView
+    /// Selected text, whose handles must stay free to drag.
+    let selection: CGRect?
     let touched: @MainActor (Touch) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(touched: touched) }
 
     func makeUIView(context: Context) -> UIView {
+        context.coordinator.selection = selection
         context.coordinator.listen(to: rendererView)
         return rendererView
     }
 
-    func updateUIView(_ view: UIView, context: Context) { context.coordinator.touched = touched }
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.touched = touched
+        context.coordinator.selection = selection
+    }
 
     static func dismantleUIView(_ view: UIView, coordinator: Coordinator) { coordinator.stopListening(to: view) }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var touched: @MainActor (Touch) -> Void
+        var selection: CGRect?
+        private var swipe: UIPanGestureRecognizer?
+        private var room = PageSwipe.Room()
+        private var hasTurned = false
         private var recognizers: [UIGestureRecognizer] = []
         private var pencilStart = CGPoint.zero
         private var touchBegan: TimeInterval = 0
@@ -51,15 +61,15 @@ struct NativeRendererView: UIViewRepresentable {
             let finger = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
             let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
             tap.allowedTouchTypes = finger + [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
-            let swipes = [UISwipeGestureRecognizer.Direction.left, .right].map { direction in
-                let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
-                swipe.direction = direction
-                swipe.allowedTouchTypes = finger
-                return swipe
-            }
+            // The system's swipe recognizer only answers quick flicks, so slower ones went missing.
+            let swipe = UIPanGestureRecognizer(target: self, action: #selector(swiped))
+            swipe.allowedTouchTypes = finger
+            swipe.allowedScrollTypesMask = .continuous
+            swipe.maximumNumberOfTouches = 1
+            self.swipe = swipe
             let pencil = UIPanGestureRecognizer(target: self, action: #selector(drawn))
             pencil.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
-            recognizers = [tap, pencil] + swipes
+            recognizers = [tap, pencil, swipe]
             for recognizer in recognizers {
                 recognizer.delegate = self
                 view.addGestureRecognizer(recognizer)
@@ -78,9 +88,29 @@ struct NativeRendererView: UIViewRepresentable {
             touched(.tap(recognizer.location(ofTouch: 0, in: view).inVisibleArea(of: view), in: view.bounds.size))
         }
 
-        @objc private func swiped(_ recognizer: UISwipeGestureRecognizer) {
-            guard let view = recognizer.view, !Self.scrollsSideways(view) else { return }
-            touched(.swipe(recognizer.direction == .left ? .forward : .backward))
+        @objc private func swiped(_ recognizer: UIPanGestureRecognizer) {
+            guard let view = recognizer.view else { return }
+            if recognizer.state == .began {
+                hasTurned = false
+                room = Self.room(in: view)
+            }
+            guard !hasTurned, [.began, .changed, .ended].contains(recognizer.state) else { return }
+            let speed = recognizer.state == .ended ? recognizer.velocity(in: view).x : 0
+            guard let direction = PageSwipe(translation: recognizer.translation(in: view), speed: speed, room: room).turn else { return }
+            hasTurned = true
+            touched(.swipe(direction))
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard recognizer === swipe, let swipe, let view = swipe.view else { return true }
+            let moved = swipe.translation(in: view)
+            // A trackpad scrolls without touching.
+            let held = swipe.numberOfTouches == 0 ? 0 : ProcessInfo.processInfo.systemUptime - touchBegan
+            guard PageSwipe.canBegin(translation: moved, heldFor: held) else { return false }
+            let point = swipe.location(in: view).inVisibleArea(of: view)
+            let start = CGPoint(x: point.x - moved.x, y: point.y - moved.y)
+            let reach = -VarqLayout.selectionHandleReach
+            return selection?.insetBy(dx: reach, dy: reach).contains(start) != true
         }
 
         @objc private func drawn(_ recognizer: UIPanGestureRecognizer) {
@@ -97,10 +127,19 @@ struct NativeRendererView: UIViewRepresentable {
             }
         }
 
-        /// A page zoomed wider than the screen has to be dragged around, so a swipe on it can't also turn it.
-        private static func scrollsSideways(_ view: UIView) -> Bool {
-            guard let scrollView = view as? UIScrollView else { return false }
-            return scrollView.contentSize.width > scrollView.bounds.width + 1
+        private static func room(in view: UIView) -> PageSwipe.Room {
+            guard let scrollView = scrollView(in: view), scrollView.contentSize.width > scrollView.bounds.width + 1 else { return .init() }
+            let offset = scrollView.contentOffset.x
+            return PageSwipe.Room(
+                left: offset > 1 - scrollView.adjustedContentInset.left,
+                right: offset + scrollView.bounds.width < scrollView.contentSize.width + scrollView.adjustedContentInset.right - 1
+            )
+        }
+
+        /// The view that moves the page around once it's zoomed in. EPUB pages never move.
+        private static func scrollView(in view: UIView) -> UIScrollView? {
+            if let scrollView = view as? UIScrollView, scrollView.isScrollEnabled { return scrollView }
+            return view.subviews.lazy.compactMap(scrollView(in:)).first
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
