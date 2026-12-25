@@ -64,7 +64,14 @@ enum VarqLayout {
     static let tapZoneFraction: CGFloat = 0.18
     static let tapZoneMaximum: CGFloat = 150
     static let comicMaximumZoom: CGFloat = 4
-    static let pageTurnEdgeWidth: CGFloat = 90
+    /// The width of the roll a turning page makes, as a share of the page's shorter side.
+    static let pageTurnRoll: CGFloat = 0.1
+    /// How far a page leans, in radians, when it's taken by a corner.
+    static let pageTurnLean: CGFloat = 0.3
+    /// Without a finger on it the page comes up near its bottom corner. 0 is the top and 1 the bottom.
+    static let pageTurnRestingGrip: CGFloat = 0.9
+    /// Where a page coming back first shows at the edge.
+    static let pageTurnEntry: CGFloat = 0.92
     static let noteEditorMinimumWidth: CGFloat = 360
 }
 
@@ -80,12 +87,16 @@ enum VarqMotion {
     static let reducedMotionOpen = Animation.easeInOut(duration: 0.18)
     static let settle = Animation.easeOut(duration: 0.12)
     static let chromeFade = Animation.easeInOut(duration: 0.24)
-    static let pageTurnDuration = 0.42
+    static let pageTurn = Animation.timingCurve(0.32, 0.08, 0.24, 1, duration: 0.6)
     static let reducedMotionPageTurnDuration = 0.12
+    /// A page that is already moving when the next one is asked for.
+    static let pageHurry = Animation.easeOut(duration: 0.18)
+    /// Time for a sheet of paper to be put in place before it moves.
+    static let pageTurnSetMilliseconds = 20
     /// Smooths the steps between a finger's positions without falling behind it.
     static let pageFollow = Animation.interactiveSpring(response: 0.12, dampingFraction: 0.9)
     /// A page let go of, on its way over or back.
-    static let pageSettle = Animation.spring(response: 0.3, dampingFraction: 1)
+    static let pageSettle = Animation.spring(response: 0.42, dampingFraction: 1)
     /// How long a finished import list stays up when every file was added.
     static let importListLinger = 1.6
     static let focusDelayMilliseconds = 60

@@ -169,6 +169,11 @@ private struct ReaderDesk: View {
     let turner: PageTurner
     let isBarShown: Bool
     let close: () -> Void
+    @State private var barHeight: CGFloat = 0
+    /// Where the renderer's view is on the page, which starts at the top of the window.
+    @State private var canvasFrame = CGRect.zero
+
+    private static let pageSpace = "page"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -177,9 +182,16 @@ private struct ReaderDesk: View {
                 .opacity(isBarShown ? 1 : 0)
                 .animation(reduceMotion ? nil : VarqMotion.chromeFade, value: isBarShown)
                 .opacity(isSettled ? 1 : 0)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                // Pages turn behind the bar.
+                .zIndex(1)
             HStack(spacing: 0) {
                 if screen.isSidebarShown { ReaderSidebar(model: model, screen: screen) }
                 page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay { turningPage.padding(.top, -barHeight) }
+                    .padding(.top, barHeight)
+                    .coordinateSpace(.named(Self.pageSpace))
+                    .padding(.top, -barHeight)
                 if screen.isAssistantShown { ReaderAssistantPanel(model: model, screen: screen) }
             }
         }
@@ -211,9 +223,48 @@ private struct ReaderDesk: View {
         }
     }
 
+    private var turningPage: some View {
+        PageTurnOverlay(
+            turner: turner, canvas: canvasFrame,
+            paper: model.supportsEpubLayoutControls ? palette.raised : .varqPaperBack,
+            shadow: model.readingAppearance.palette.isDark || model.supportsComicControls ? .varqTurnShadowNight : .varqTurnShadowDeep
+        ) { face in
+            let image = Image(platformImage: face.image).resizable()
+            if model.supportsEpubLayoutControls {
+                epubPage(face.furniture) { image }.padding(.top, barHeight).background(palette.land)
+            } else {
+                image
+                    .frame(width: canvasFrame.width, height: canvasFrame.height)
+                    .offset(x: canvasFrame.minX, y: canvasFrame.minY)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { turner.width = $0 }
+    }
+
+    private func epubPage(_ furniture: PageFurniture, @ViewBuilder text: () -> some View) -> some View {
+        let inset = max(model.pageInset, VarqReaderLayout.furnitureMinimumInset)
+        return VStack(spacing: 0) {
+            ReaderRunningHead(furniture: furniture)
+                .padding(.horizontal, inset)
+                .padding(.bottom, VarqReaderLayout.runningHeadGap)
+                .opacity(isSettled ? 1 : 0)
+                .turnsPages(with: turner, grip: 0)
+            text()
+            ReaderFooter(furniture: furniture)
+                .padding(.horizontal, inset)
+                .padding(.top, VarqReaderLayout.footerGap)
+                .opacity(isSettled ? 1 : 0)
+                .padding(.bottom, VarqReaderLayout.pageBottomPadding)
+                .turnsPages(with: turner, grip: 1)
+        }
+        .padding(.top, VarqReaderLayout.pageTopPadding)
+    }
+
     @ViewBuilder
     private var page: some View {
         let canvas = ReaderCanvas(model: model, screen: screen, turner: turner)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.pageSpace)) } action: { canvasFrame = $0 }
         if model.supportsComicControls {
             VStack(spacing: VarqSpacing.compact) {
                 canvas.padding(VarqReaderLayout.comicStagePadding)
@@ -222,22 +273,7 @@ private struct ReaderDesk: View {
         } else if model.supportsPageColumn {
             canvas
         } else {
-            let inset = max(model.pageInset, VarqReaderLayout.furnitureMinimumInset)
-            VStack(spacing: 0) {
-                ReaderRunningHead(model: model)
-                    .padding(.horizontal, inset)
-                    .padding(.bottom, VarqReaderLayout.runningHeadGap)
-                    .opacity(isSettled ? 1 : 0)
-                    .turnsPages(with: turner)
-                canvas
-                ReaderFooter(model: model)
-                    .padding(.horizontal, inset)
-                    .padding(.top, VarqReaderLayout.footerGap)
-                    .opacity(isSettled ? 1 : 0)
-                    .padding(.bottom, VarqReaderLayout.pageBottomPadding)
-                    .turnsPages(with: turner)
-            }
-            .padding(.top, VarqReaderLayout.pageTopPadding)
+            epubPage(model.furniture) { canvas }
         }
     }
 }
@@ -245,9 +281,9 @@ private struct ReaderDesk: View {
 private extension View {
     /// Thumbs often swipe under the text, where the renderer's view has ended.
     @ViewBuilder
-    func turnsPages(with turner: PageTurner) -> some View {
+    func turnsPages(with turner: PageTurner, grip: CGFloat) -> some View {
         #if os(iOS)
-        modifier(PageDragModifier(turner: turner))
+        modifier(PageDragModifier(turner: turner, grip: grip))
         #else
         self
         #endif
@@ -257,6 +293,7 @@ private extension View {
 #if os(iOS)
 private struct PageDragModifier: ViewModifier {
     let turner: PageTurner
+    let grip: CGFloat
     @State private var direction: PageTurnDirection?
     /// Goes back to false when the system takes the finger away too, which never ends the gesture.
     @GestureState private var isDown = false
@@ -270,7 +307,7 @@ private struct PageDragModifier: ViewModifier {
                         turner.moveDrag(to: PageDrag(direction: direction, translation: drag.translation.width).distance)
                     } else if abs(drag.translation.width) > abs(drag.translation.height) {
                         direction = PageDrag.direction(of: drag.translation.width)
-                        turner.beginDrag(PageDrag.direction(of: drag.translation.width))
+                        turner.beginDrag(PageDrag.direction(of: drag.translation.width), grip: grip)
                     }
                 }
                 .onEnded { drag in
@@ -288,7 +325,7 @@ private struct PageDragModifier: ViewModifier {
 }
 #endif
 
-/// The renderer's own view, with the turning page, the selection bar and any notice over it.
+/// The renderer's own view, with the selection bar and any notice over it.
 private struct ReaderCanvas: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let model: ReaderViewModel
@@ -302,19 +339,6 @@ private struct ReaderCanvas: View {
             #else
             NativeRendererView(rendererView: model.rendererView, selection: model.selection?.bounds, ink: model.ink, isDarkPage: model.isInkOnDarkPage, touched: touched)
             #endif
-            if let outgoingPage = turner.outgoingPage {
-                if reduceMotion {
-                    Image(platformImage: outgoingPage)
-                        .resizable()
-                        .opacity(1 - turner.progress)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                } else {
-                    PageTurnOverlay(
-                        direction: turner.direction, outgoingPage: outgoingPage, progress: turner.progress, isSliding: turner.isFollowingFinger
-                    )
-                }
-            }
         }
         .overlay {
             if let bounds = model.markedBounds {
@@ -340,7 +364,6 @@ private struct ReaderCanvas: View {
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { turner.width = $0 }
         .onChange(of: reduceMotion, initial: true) { turner.reducesMotion = reduceMotion }
         .onChange(of: screen.requestedTurn) { _, turn in if let turn { turner.turn(turn.direction) } }
         // The bar leaves with the page, but not while the page may still come back.
@@ -369,8 +392,8 @@ private struct ReaderCanvas: View {
         // A page under the finger can't wait for its turn in line.
         if case let .drag(drag, phase) = touch {
             switch phase {
-            case .began:
-                turner.beginDrag(drag.direction)
+            case let .began(grip):
+                turner.beginDrag(drag.direction, grip: grip)
                 turner.moveDrag(to: drag.distance)
             case .moved: turner.moveDrag(to: drag.distance)
             case .ended: turner.endDrag(isKept: drag.turnsPage)

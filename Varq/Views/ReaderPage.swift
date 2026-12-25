@@ -3,20 +3,20 @@ import SwiftUI
 /// The book title and chapter over an EPUB page.
 struct ReaderRunningHead: View {
     @Environment(\.varqPalette) private var palette
-    let model: ReaderViewModel
+    let furniture: PageFurniture
 
     var body: some View {
         HStack(spacing: VarqSpacing.large) {
-            Text(model.bookTitle)
+            Text(furniture.title)
             Spacer(minLength: 0)
-            if let chapter = model.currentChapter { Text(chapter.title) }
+            if let chapter = furniture.chapter { Text(chapter) }
         }
         .font(VarqTypography.furniture)
         .tracking(VarqTypography.furnitureTracking)
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
         .overlay(alignment: .trailing) {
-            if model.bookmarks.isPageMarked {
+            if furniture.isMarked {
                 Image(systemName: "bookmark.fill").foregroundStyle(palette.sun).offset(x: VarqSpacing.large)
             }
         }
@@ -27,20 +27,20 @@ struct ReaderRunningHead: View {
 /// The place in the book: page, a line with the sun on it, and how long is left.
 struct ReaderFooter: View {
     @Environment(\.varqPalette) private var palette
-    let model: ReaderViewModel
+    let furniture: PageFurniture
 
     var body: some View {
         HStack(spacing: VarqSpacing.regular) {
-            if let position = model.pagePosition { Text(position.label) }
-            ReaderTrack(progress: model.progress)
-            Text(model.progressLabel)
+            if let label = furniture.pageLabel { Text(label) }
+            ReaderTrack(progress: furniture.progress)
+            Text(furniture.progressLabel)
         }
         .font(VarqTypography.furniture)
         .monospacedDigit()
         .foregroundStyle(palette.inkSecondary)
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([model.pagePosition?.label, model.progressLabel].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([furniture.pageLabel, furniture.progressLabel].compactMap { $0 }.joined(separator: ", "))
     }
 }
 

@@ -28,7 +28,9 @@ struct NativeRendererView: UIViewRepresentable {
     }
 
     enum DragPhase {
-        case began, moved, ended, cancelled
+        /// How far down the page the finger took hold, from 0 to 1.
+        case began(grip: CGFloat)
+        case moved, ended, cancelled
     }
 
     let rendererView: UIView
@@ -139,12 +141,12 @@ struct NativeRendererView: UIViewRepresentable {
         private func dragged(_ recognizer: UIPanGestureRecognizer, _ direction: PageTurnDirection, in view: UIView) {
             let phase: DragPhase
             switch recognizer.state {
-            case .began: phase = .began
+            case .began: phase = .began(grip: recognizer.location(in: view).y / max(view.bounds.height, 1))
             case .changed: phase = .moved
             case .ended: phase = .ended
             default: phase = .cancelled
             }
-            let speed = phase == .ended ? recognizer.velocity(in: view).x : 0
+            let speed = recognizer.state == .ended ? recognizer.velocity(in: view).x : 0
             touched(.drag(PageDrag(direction: direction, translation: recognizer.translation(in: view).x, speed: speed), phase))
         }
 

@@ -32,6 +32,13 @@ private struct HeldTurn {
     let secondsOnPage: TimeInterval
 }
 
+/// Where the page under the finger is, before the book is there for good.
+private struct HeldPage {
+    let locator: BookLocator?
+    let position: ReaderPagePosition?
+    let progress: Double
+}
+
 private struct ReadingAidError: Error {
     let message: String
 }
@@ -92,6 +99,8 @@ final class ReaderViewModel: PageTurning {
     private var dismissedImagesSpineIndex: Int?
     /// How far in from the edge the text starts, so page furniture lines up with it.
     private(set) var pageInset: CGFloat = 0
+    private var heldPage: HeldPage?
+    @ObservationIgnored private var pageMarks: Task<Void, Never>?
     private var isDrawingHighlight = false
     /// The Pencil keeps using the color picked last.
     private(set) var lastHighlightColor = HighlightColorTag.highlightYellow
@@ -120,11 +129,23 @@ final class ReaderViewModel: PageTurning {
     var bookTitle: String { book.title }
     /// The contents entry the current page belongs to.
     var currentChapterTitle: String? { currentContentsEntry?.title }
-    var timeLeftLabel: String? {
+    var timeLeftLabel: String? { timeLeftLabel(at: progress) }
+    var progressLabel: String { progressLabel(at: progress) }
+    private func timeLeftLabel(at progress: Double) -> String? {
         pace.timeLeft(at: progress).map { ReadingDurationText.estimate(for: $0) + " left" }
     }
-    var progressLabel: String {
-        ["\(Int((progress * 100).rounded(.down)))%", timeLeftLabel].compactMap { $0 }.joined(separator: " · ")
+    private func progressLabel(at progress: Double) -> String {
+        ["\(Int((progress * 100).rounded(.down)))%", timeLeftLabel(at: progress)].compactMap { $0 }.joined(separator: " · ")
+    }
+    /// The words and numbers around the page on screen, also while a finger is still holding it.
+    var furniture: PageFurniture {
+        let locator = heldPage?.locator ?? currentLocator
+        let position = heldPage.map(\.position) ?? pagePosition
+        let progress = heldPage?.progress ?? progress
+        return PageFurniture(
+            title: bookTitle, chapter: locator.flatMap { chapter(at: $0, page: position?.lastPage)?.title }, isMarked: bookmarks.isPageMarked,
+            pageLabel: position?.label, progress: progress, progressLabel: progressLabel(at: progress)
+        )
     }
     var currentContentsEntry: ReaderTableOfContentsEntry? {
         guard let page = pagePosition?.lastPage else { return nil }
@@ -292,7 +313,7 @@ final class ReaderViewModel: PageTurning {
         do {
             guard let contentsProvider = renderer as? any TableOfContentsProviding else { return }
             hidePageMarks()
-            defer { Task { await refreshPageMarks() } }
+            defer { pageMarks = Task { await refreshPageMarks() } }
             try await contentsProvider.go(to: entry)
             currentLocator = renderer.currentLocator
             persistCurrentLocator()
@@ -400,7 +421,9 @@ final class ReaderViewModel: PageTurning {
             do {
                 if try await step(direction) {
                     heldTurn = HeldTurn(direction: direction, progress: start, secondsOnPage: secondsOnPage)
+                    heldPage = HeldPage(locator: renderer.currentLocator, position: renderer.pagePosition, progress: renderer.readingProgressFraction)
                     await renderer.renderNotes(book.notes)
+                    await refreshPageMarks()
                     return true
                 }
             } catch {
@@ -415,6 +438,7 @@ final class ReaderViewModel: PageTurning {
         _ = await inTurn { [self] in
             guard let held = heldTurn else { return false }
             heldTurn = nil
+            defer { heldPage = nil }
             return await navigate {
                 guard isKept else {
                     _ = try await step(held.direction == .forward ? .backward : .forward)
@@ -437,13 +461,17 @@ final class ReaderViewModel: PageTurning {
         }
     }
 
-    func pageSnapshot() async -> PlatformImage? {
-        let page = await PageSnapshot.capture(renderer.view)
+    func pageFace(isNew: Bool) async -> PageFace? {
+        // The writing and the bookmark on a new page take a moment to be found.
+        if isNew { await pageMarks?.value }
+        let drawn = isNew ? (renderer as? any PagePicturing)?.drawnPage() : nil
+        let captured = drawn == nil ? await PageSnapshot.capture(renderer.view, isNew: isNew) : nil
+        guard var image = drawn ?? captured else { return nil }
         #if os(iOS)
-        return page.map { ink.drawn(on: $0, size: renderer.view.bounds.size, isDarkPage: isInkOnDarkPage) }
-        #else
-        return page
+        image = ink.drawn(on: image, size: renderer.view.bounds.size, isDarkPage: isInkOnDarkPage)
         #endif
+        let pages = (renderer as? any InkPageProviding)?.inkFrames ?? []
+        return PageFace(image: image, paper: supportsEpubLayoutControls ? [] : pages, isSpread: pages.count == 2, furniture: furniture)
     }
 
     /// PDFs and comics keep their own paper on every tone.
@@ -909,7 +937,7 @@ final class ReaderViewModel: PageTurning {
         selection = nil
         pickedHighlight = nil
         hidePageMarks()
-        defer { Task { await refreshPageMarks() } }
+        defer { pageMarks = Task { await refreshPageMarks() } }
         do {
             if let anchor = annotation.anchor.textSelection {
                 try await renderer.navigate(to: anchor)
@@ -1061,7 +1089,7 @@ final class ReaderViewModel: PageTurning {
         selection = nil
         pickedHighlight = nil
         hidePageMarks()
-        defer { Task { await refreshPageMarks() } }
+        defer { pageMarks = Task { await refreshPageMarks() } }
         do {
             let didNavigate = try await operation()
             currentLocator = renderer.currentLocator

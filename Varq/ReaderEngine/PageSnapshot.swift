@@ -6,13 +6,16 @@ import AppKit
 import UIKit
 #endif
 
-/// Captures the page on screen so a page turn can wipe it away over the next one.
+/// Captures the page on screen so a page turn can bend it like paper.
 @MainActor
 enum PageSnapshot {
-    static func capture(_ view: PlatformView) async -> PlatformImage? {
+    /// `isNew` waits for a page that was only just turned to.
+    static func capture(_ view: PlatformView, isNew: Bool = false) async -> PlatformImage? {
         guard view.bounds.width > 0, view.bounds.height > 0 else { return nil }
         if let webView = webView(in: view) {
             // WebKit draws in another process, so the system's own view caching returns blank pages.
+            // It may also answer with the page before, until the new one has been drawn.
+            if isNew { await webView.waitUntilDrawn() }
             return try? await webView.takeSnapshot(configuration: nil)
         }
         #if os(macOS)
@@ -22,7 +25,7 @@ enum PageSnapshot {
         image.addRepresentation(representation)
         return image
         #else
-        return UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: false) }
+        return UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: isNew) }
         #endif
     }
 
@@ -32,5 +35,19 @@ enum PageSnapshot {
             if let match = webView(in: subview) { return match }
         }
         return nil
+    }
+}
+
+extension WKWebView {
+    /// Waits until the last change to the page has been through a frame. Hidden windows have no frames, so this never
+    /// takes longer than a tenth of a second.
+    func waitUntilDrawn() async {
+        let script = """
+            await Promise.race([
+                new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))),
+                new Promise(done => setTimeout(done, 100))
+            ]);
+            """
+        _ = try? await callAsyncJavaScript(script, contentWorld: .defaultClient)
     }
 }

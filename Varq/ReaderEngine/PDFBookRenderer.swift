@@ -701,7 +701,37 @@ extension PDFBookRenderer: InkPageProviding {
     var inkFrames: [CGRect] {
         guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator,
               let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return [] }
-        return [pdfView.convert(page.bounds(for: pdfView.displayBox), from: page)]
+        var frame = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page)
+        #if os(macOS)
+        if !pdfView.isFlipped { frame.origin.y = pdfView.bounds.height - frame.maxY }
+        #endif
+        return [frame]
+    }
+}
+
+extension PDFBookRenderer: PagePicturing {
+    /// PDFKit fills a page in piece by piece after turning to it, so a picture of the view would show gaps.
+    func drawnPage() -> PlatformImage? {
+        guard let pdfView = navigationView.renderedView as? PDFView, let currentLocator, let frame = inkFrames.first,
+              let page = pdfView.document?.page(at: currentLocator.spineIndex) else { return nil }
+        let size = pdfView.bounds.size, box = pdfView.displayBox, scale = pdfView.scaleFactor
+        guard size.width > 0, size.height > 0 else { return nil }
+        func draw(in context: CGContext) {
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(frame)
+            // PDF pages are drawn from the bottom up.
+            context.translateBy(x: frame.minX, y: frame.maxY)
+            context.scaleBy(x: scale, y: -scale)
+            page.draw(with: box, to: context)
+        }
+        #if os(macOS)
+        return NSImage(size: size, flipped: true) { _ in
+            NSGraphicsContext.current.map { draw(in: $0.cgContext) }
+            return true
+        }
+        #else
+        return UIGraphicsImageRenderer(size: size).image { draw(in: $0.cgContext) }
+        #endif
     }
 }
 

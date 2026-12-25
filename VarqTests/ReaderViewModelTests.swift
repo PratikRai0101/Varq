@@ -87,7 +87,10 @@ struct ReaderViewModelTests {
         #expect(await viewModel.holdTurn(.forward))
         #expect(renderer.currentLocator == second)
         #expect(viewModel.currentLocator == first && viewModel.progress == 0)
+        // What stands around the page belongs to the one that shows.
+        #expect(viewModel.furniture.progress == 0.5)
         await viewModel.endTurn(isKept: false)
+        #expect(viewModel.furniture.progress == 0)
         #expect(renderer.currentLocator == first)
         #expect(viewModel.pagesTurned == 0 && viewModel.progress == 0)
 

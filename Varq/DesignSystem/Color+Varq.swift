@@ -2,8 +2,11 @@ import SwiftUI
 
 extension Color {
     static let varqParchment = Color(red: 245.0 / 255.0, green: 239.0 / 255.0, blue: 227.0 / 255.0)
-    static let varqTurnShadowDeep = Color(red: 110.0 / 255.0, green: 60.0 / 255.0, blue: 30.0 / 255.0).opacity(0.30)
-    static let varqTurnShadowSoft = varqTerracotta.opacity(0.16)
+    static let varqTurnShadowDeep = Color(red: 110.0 / 255.0, green: 60.0 / 255.0, blue: 30.0 / 255.0).opacity(0.36)
+    /// A warm shadow would glow on a dark page.
+    static let varqTurnShadowNight = Color(red: 6.0 / 255.0, green: 6.0 / 255.0, blue: 14.0 / 255.0).opacity(0.62)
+    /// The back of a PDF's or a comic's page.
+    static let varqPaperBack = VarqColor(0xFAF8F4).color
     static let varqErrorSurface = VarqColor(0xF7DCD3).color
     static let varqErrorInk = VarqColor(0x5E1F12).color
     static let varqErrorButton = VarqColor(0xFBF1EC).color

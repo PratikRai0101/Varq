@@ -6,7 +6,7 @@ This is the single source of truth for all visual decisions in the app. Any agen
 
 **Blue hour.** The library is a landscape: a sky, a horizon and the land where the shelf stands. The book you are reading is the sun on that horizon, and it sinks as you get through the book. Light mode is day; dark mode is the blue hour after sunset. Inside a book the sky goes away and only the page is left.
 
-The warmth of the original brief stays (parchment, saffron sun, terracotta page-turn shadow), and so does the restraint. Controls are quiet; the book cover, the title set in New York and the one sun carry the richness.
+The warmth of the original brief stays (parchment, saffron sun, umber page-turn shadow), and so does the restraint. Controls are quiet; the book cover, the title set in New York and the one sun carry the richness.
 
 ## Color palette
 
@@ -90,8 +90,12 @@ The same design with touch-sized measurements, set with `VarqDevice.pick(mac:pad
 
 ## Motion and animation
 
-- A page turn wipes the old page away over the next one in 420 ms. Only a narrow shadow (`VarqLayout.pageTurnEdgeWidth`, 90 pt, umber `varqTurnShadowDeep` to terracotta `varqTurnShadowSoft`) travels with the edge, and it is clipped to the page: it never tints the whole page or falls on a sidebar.
-- Under a finger the old page slides along instead (`VarqMotion.pageFollow`), with the same shadow. Letting go after 48 pt, or with a flick, turns the page; less than that, or a flick back, returns it (`VarqMotion.pageSettle`). A page zoomed wider than the screen scrolls, and turns with a swipe from its edge.
+- A page turns like paper, in every format. The sheet rolls around a cylinder (`PageCurl.metal`, `VarqLayout.pageTurnRoll`) that crosses it in 600 ms (`VarqMotion.pageTurn`), bottom corner first (`pageTurnLean`), and straightens on the way. Reading on lifts the page off the next one; reading back lays the page before down again.
+- The whole page moves: an EPUB's running head and footer go with the text, and only the paper of a PDF or comic turns, not the desk around it. The bar and the sidebar stay still.
+- The back of a single page is bare paper (`varqPaperBack`) with a trace of the print showing through. In a two-page spread only one half turns, with the next page printed on its back, and it lands flat on the other half. Comics that read from right to left turn the other way.
+- The shadow beside the sheet is umber (`varqTurnShadowDeep`), or near black where the page is dark (`varqTurnShadowNight`). It stays close to the paper and never tints the whole page.
+- Under a finger the same sheet follows it (`VarqMotion.pageFollow`) and leans toward the corner that was taken hold of. Letting go after 48 pt, or with a flick, turns the page; less than that, or a flick back, returns it (`VarqMotion.pageSettle`). A page zoomed wider than the screen scrolls, and turns with a swipe from its edge.
+- Asking for the next page while one is still moving hurries that one down (`VarqMotion.pageHurry`) and then turns the next. Several at once, as from a held arrow key, go over as one sheet.
 - Prefer spring animations (`'.spring(response:dampingFraction:)'`) over linear/ease-in-out for anything the user directly triggers (swipes, taps) — this is what makes SwiftUI feel "fluid" versus a web-wrapper.
 - Respect `reduceMotion` accessibility setting — a page turn becomes a 120 ms cross-fade with no shadow, and waits for the finger to let go.
 - Opening a book lifts its cover 140 ms, then grows it into the page (`VarqMotion.open`); closing returns it to the shelf. The page's ground fills in behind it, and the shelf keeps its order until the cover has landed. With Reduce Motion both are a 180 ms cross-fade.

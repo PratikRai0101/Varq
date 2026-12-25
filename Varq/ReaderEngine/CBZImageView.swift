@@ -45,6 +45,11 @@ final class CBZImageView: NSScrollView, CBZPageView {
         canvasView.images = []
     }
 
+    var pageFrames: [CGRect] {
+        let origin = contentView.bounds.origin
+        return canvasView.pageFrames.map { $0.offsetBy(dx: canvasView.frame.minX - origin.x, dy: canvasView.frame.minY - origin.y) }
+    }
+
     private func configureScrollView() {
         drawsBackground = false
         hasHorizontalScroller = true
@@ -67,6 +72,8 @@ private final class ComicImageCanvasView: NSView {
 
     private var viewportSize = NSSize(width: 1, height: 1)
     private var layout: ComicCanvasLayout { ComicCanvasLayout(pages: images.map(\.size), fit: pageFit, viewport: viewportSize) }
+
+    var pageFrames: [CGRect] { layout.frames }
 
     override var isFlipped: Bool { true }
 

@@ -13,6 +13,9 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
     private var appearance = ReadingAppearance()
     private var navigationContinuation: CheckedContinuation<Void, Error>?
     private var pendingNavigation: WKNavigation?
+    private var loadingChapters = 0 {
+        didSet { showsText(loadingChapters == 0) }
+    }
     private var storedHighlights: [Highlight] = []
     private var storedNotes: [ReadingNote] = []
     private(set) var pagination = EpubPagination()
@@ -942,6 +945,10 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
             throw BookRendererError.invalidLocator
         }
 
+        // A chapter comes in with its own type and colors, and none of the reader's yet. Quick turns can start loading
+        // the next one before the last is ready.
+        loadingChapters += 1
+        defer { loadingChapters -= 1 }
         let resource = publication.spine[spineIndex]
         try await load(resource, allowingReadAccessTo: publication.rootDirectory)
         try await applyPaginationStyle()
@@ -957,6 +964,16 @@ final class EpubWebRenderer: NSObject, BookRenderer, TextSelectionProviding, Cha
         missingImageCount = (missingImages as? NSNumber)?.intValue ?? 0
         await renderHighlights(storedHighlights)
         await renderNotes(storedNotes)
+        await webView.waitUntilDrawn()
+    }
+
+    private func showsText(_ isShown: Bool) {
+        #if os(macOS)
+        webView.alphaValue = isShown ? 1 : 0
+        #else
+        // The view itself stays, or a finger that comes down meanwhile would miss it.
+        webView.scrollView.alpha = isShown ? 1 : 0
+        #endif
     }
 
     private func load(_ resource: EpubSpineResource, allowingReadAccessTo directory: URL) async throws {
